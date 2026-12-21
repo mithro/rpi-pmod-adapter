@@ -50,6 +50,7 @@ FP_EEPROM = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
+FP_TP = "TestPoint:TestPoint_Pad_D1.5mm"
 
 STUB = 5.08       # a signal stub from a pin to its label
 STUB_VCC = 10.16  # the Pi's 3V3 stub, past the 5V no-connect beside it
@@ -364,9 +365,13 @@ def eeprom(sh: Sheet) -> None:
     c = sh.symbol("C1", "Device", "C", CAP_AT, value="100n", footprint=FP_C)
     sh.power("+3V3", c["1"])
     sh.power("GND", c["2"])
-    jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP to GND", footprint=FP_JUMPER,
-                   description="2-pin header; fit the shunt to allow writing the ID EEPROM")
-    sh.stub(jp["1"], "L", "WP", "JP4/1")
+    # Write protect, as the design guide draws it: WP on a test point for
+    # the factory, and a jumper to short it to GND for rewriting.
+    jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP", footprint=FP_JUMPER,
+                   description="2-pin header; fit the shunt to ground WP and allow writing the ID EEPROM")
+    wp = sh.stub(jp["1"], "L", "WP", "JP4/1")
+    sh.symbol("TP1", "Connector", "TestPoint", wp, value="WP", footprint=FP_TP,
+              description="Test point on the ID EEPROM's write protect pin")
     end = (jp["2"][0] + STUB, jp["2"][1])
     sh.wire(jp["2"], end, "JP4/2")
     sh.power("GND", end, 90)

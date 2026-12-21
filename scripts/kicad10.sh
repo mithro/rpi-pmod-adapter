@@ -4,8 +4,10 @@
 #
 #   scripts/kicad10.sh schematic      write rpi-pmod-adapter.kicad_sch from
 #                                     scripts/pinmap.py (scripts/make_schematic.py)
-#   scripts/kicad10.sh check          ERC, the netlist and the netlist check
-#                                     against the pin map, reports into tmp/
+#   scripts/kicad10.sh check          ERC, the netlist checked against the
+#                                     pin map, and the pin map against the
+#                                     docs; reports into tmp/; fails if any
+#                                     of them does
 #   scripts/kicad10.sh images         the schematic as SVG, into images/
 #   scripts/kicad10.sh py <script>    a script under KiCad's Python
 #   scripts/kicad10.sh -- <args...>   any kicad-cli invocation
@@ -32,10 +34,14 @@ case "${1:-}" in
     run python3 scripts/make_schematic.py
     ;;
   check)
+    status=0
     run kicad-cli sch erc --severity-all --exit-code-violations \
-        -o tmp/erc.txt "$SCH" || echo "ERC reported violations: see tmp/erc.txt"
+        -o tmp/erc.txt "$SCH" || { status=$?; echo "ERC reported violations: see tmp/erc.txt"; }
     run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
-    run python3 scripts/check_schematic.py tmp/netlist.net
+    run python3 scripts/check_schematic.py tmp/netlist.net || status=$?
+    # The docs check needs no KiCad: the host's Python, since uv is not in the image.
+    uv run --no-project python -I scripts/check_pinmap_docs.py || status=$?
+    exit $status
     ;;
   images)
     run kicad-cli sch export svg --no-background-color --exclude-drawing-sheet \

@@ -3,9 +3,9 @@
 
 One sheet: the Raspberry Pi's 40-pin header in the middle, the three Pmod
 plugs down the right with a 2-pin jumper each between the plug's VCC pins
-and the Pi's 3V3 rail, and the HAT ID EEPROM with its pull-ups, decoupling,
-write-protect test point and jumper along the bottom, each in a titled
-box on an A4 sheet.  Every signal is a net label on
+and the Pi's 3V3 rail, and the HAT ID EEPROM with its pull-ups, decoupling and
+write-protect jumper along the bottom, each in a titled box on an A4
+sheet.  Every signal is a net label on
 a short stub from its pin, so the connections are the pin map's and nothing
 else; the Pi's 5V pins and GPIO 2 and 3 carry no-connect flags.
 
@@ -51,7 +51,6 @@ FP_EEPROM = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
-FP_TP = "TestPoint:TestPoint_Pad_D1.5mm"
 
 STUB = 5.08       # a signal stub from a pin to its label
 STUB_VCC = 10.16  # the Pi's 3V3 stub, past the 5V no-connect beside it
@@ -400,16 +399,11 @@ def eeprom(sh: Sheet) -> None:
     c = sh.symbol("C1", "Device", "C", CAP_AT, value="100n", footprint=FP_C)
     sh.power("+3V3", c["1"])
     sh.power("GND", c["2"])
-    # Write protect, as the design guide draws it: WP on a test point for
-    # the factory, and a jumper to short it to GND for rewriting.
+    # Write protect, as the design guide draws it: a jumper to short WP
+    # to GND for rewriting.
     jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP to GND", footprint=FP_JUMPER,
                    description="2-pin header; fit the shunt to ground WP and allow writing the ID EEPROM")
-    tp = (jp["1"][0] - STUB, jp["1"][1])
-    sh.wire(jp["1"], tp, "JP4/1")
-    sh.symbol("TP1", "Connector", "TestPoint", tp, value="WP", footprint=FP_TP, hide_value=True, in_bom=False,
-              description="Test point on the ID EEPROM's write protect pin")
-    sh.stub(tp, "L", "WP", "TP1/1")
-    sh.junction(tp, "TP1/junction")  # the jumper's wire, the stub and the pin meet
+    sh.stub(jp["1"], "L", "WP", "JP4/1", length=2 * STUB)
     corner = (jp["2"][0] + STUB, jp["2"][1])
     sh.wire(jp["2"], corner, "JP4/2")
     end = (corner[0], corner[1] + 2.54)

@@ -32,7 +32,7 @@ def expected_nets() -> dict[str, set[tuple[str, str]]]:
         add(net, ("J1", pinmap.HEADER_PIN[g]))
     add("ID_SD", ("U1", 5), ("R1", 2))
     add("ID_SC", ("U1", 6), ("R2", 2))
-    add("WP", ("U1", 7), ("R3", 2), ("JP4", 1), ("TP1", 1))
+    add("WP", ("U1", 7), ("R3", 2), ("JP4", 1))
     for plug in pinmap.PLUGS:
         for bit, g in enumerate(plug.gpio):
             add(plug.bit_net(bit), ("J1", pinmap.HEADER_PIN[g]), (plug.ref, pinmap.PMOD_PIN[bit]))
@@ -54,7 +54,6 @@ EXPECTED_PARTS = {
     "JP2": ("VCC_OUT to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP3": ("VCC_BIDIR to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP4": ("WP to GND", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
-    "TP1": ("WP", "TestPoint:TestPoint_Pad_D1.5mm"),
     "U1": ("CAT24C32", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"),
     "R1": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),
     "R2": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),

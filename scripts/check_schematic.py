@@ -53,7 +53,7 @@ EXPECTED_PARTS = {
     "JP1": ("VCC_IN to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP2": ("VCC_OUT to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP3": ("VCC_BIDIR to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
-    "JP4": ("WP", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
+    "JP4": ("WP to GND", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "TP1": ("WP", "TestPoint:TestPoint_Pad_D1.5mm"),
     "U1": ("CAT24C32", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"),
     "R1": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),

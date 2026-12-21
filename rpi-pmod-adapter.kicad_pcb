@@ -100,7 +100,7 @@
 		(descr "Through hole straight pin header, 1x02, 2.54mm pitch, single row")
 		(tags "Through hole pin header THT 1x02 2.54mm single row")
 		(property "Reference" "JP2"
-			(at 120.7 65.9 0)
+			(at 0 4.8 0)
 			(layer "F.SilkS")
 			(uuid "dd291782-ba63-430d-bbc3-7dcb1c4d5402")
 			(effects
@@ -330,6 +330,7 @@
 		(property "Reference" "H1"
 			(at 0 -3.9 0)
 			(layer "F.Fab")
+			(hide yes)
 			(uuid "8588d117-d250-4083-8976-8007dded8ac8")
 			(effects
 				(font
@@ -1057,6 +1058,7 @@
 		(property "Reference" "H2"
 			(at 0 -3.9 0)
 			(layer "F.Fab")
+			(hide yes)
 			(uuid "8b4a8363-b4d9-4259-b845-dd17e0107174")
 			(effects
 				(font
@@ -1131,7 +1133,7 @@
 		(descr "Through hole straight pin header, 1x02, 2.54mm pitch, single row")
 		(tags "Through hole pin header THT 1x02 2.54mm single row")
 		(property "Reference" "JP1"
-			(at 97.8 65.9 0)
+			(at 0 4.8 0)
 			(layer "F.SilkS")
 			(uuid "c48d5ba2-948c-4ea8-b53c-e9090df9de33")
 			(effects
@@ -1458,7 +1460,7 @@
 		(descr "Through hole straight pin header, 1x02, 2.54mm pitch, single row")
 		(tags "Through hole pin header THT 1x02 2.54mm single row")
 		(property "Reference" "JP3"
-			(at 141.5 65.9 0)
+			(at 0 4.8 0)
 			(layer "F.SilkS")
 			(uuid "40aa87c6-b274-4a75-b4ac-ed91b5dc532f")
 			(effects

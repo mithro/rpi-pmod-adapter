@@ -72,7 +72,7 @@ W_VIA, W_CROSS, W_STEP = 100, 10, 1
 #: The searches over a patch of the board with the rest fixed: the
 #: patch's half-width in cells for the improvement search, and how long
 #: each solve gets.
-LNS_RADIUS, LNS_SECONDS = 4, 30.0
+LNS_RADIUS, LNS_SECONDS = 3, 20.0
 #: The maze router's negotiation: a contested cell's first price (in
 #: steps, per other net on it), its growth per round, and the grudge a
 #: contested cell gains per round; neither has a ceiling, so a cell
@@ -148,13 +148,17 @@ class Grid:
 
         for pad in data["pads"]:
             self.add_pad(pad)
+        # A net of one pad (an unconnected pin) is nothing to route; a
+        # net of several pads is, whatever its name (the socket's two 5V
+        # pins are one net the schematic leaves unconnected: joined on
+        # the board, as DRC asks, and as they are on the Pi).
+        for net in [n for n, t in self.terminals.items() if len(t) < 2]:
+            del self.terminals[net]
         # The courtyards in the dump are not used: copper under a part's
         # body is fine, and the pads' clearances keep it off the pads.
 
     def add_pad(self, pad: dict) -> None:
         net = pad["net"]
-        if net.startswith("unconnected-"):
-            net = ""
         hx, hy = pad_box(pad)
         tht = pad["drill"] > 0 and len(pad["layers"]) == 2
         c, r, off = nearest(pad["x"], pad["y"])
@@ -674,6 +678,35 @@ def warm_start(grid: Grid, graphs: dict, tries: int, seed: int, say) -> tuple[di
     return best[1], best[2]
 
 
+def load_routes(routes: dict, grid: Grid) -> dict[str, set]:
+    """A routes.json read back as the routing it came from, to improve on."""
+    routed: dict[str, set] = defaultdict(set)
+
+    def node(layer, x, y):
+        c, r, off = nearest(x, y)
+        if off > ON_GRID:
+            return None                       # a stub's end on an off-grid pad
+        return ("P", c, r) if (c, r) in grid.pad_cells else (layer, c, r)
+
+    for track in routes["tracks"]:
+        pts = [node(track["layer"], *pt) for pt in track["points"]]
+        for a, b in zip(pts, pts[1:]):
+            if a is None or b is None:
+                continue
+            dc = (b[1] > a[1]) - (b[1] < a[1])
+            dr = (b[2] > a[2]) - (b[2] < a[2])
+            c, r = a[1], a[2]
+            while (c, r) != (b[1], b[2]):
+                u = ("P", c, r) if (c, r) in grid.pad_cells else (track["layer"], c, r)
+                c, r = c + dc, r + dr
+                v = ("P", c, r) if (c, r) in grid.pad_cells else (track["layer"], c, r)
+                routed[track["net"]].add((u, v) if u < v else (v, u))
+    for via in routes["vias"]:
+        c, r, _ = nearest(via["x"], via["y"])
+        routed[via["net"]].add((("B", c, r), ("F", c, r)))
+    return dict(routed)
+
+
 def node_xy(node, grid: Grid) -> tuple[float, float]:
     if node[0] == "P":
         pad = grid.pad_cells[node[1:]]
@@ -746,15 +779,22 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--tries", type=int, default=4, help="maze routing orders to start from")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--resume", type=Path, help="a routes.json to improve on instead of routing afresh")
     args = ap.parse_args()
     say = lambda msg: print(msg, flush=True)
     grid = Grid(json.loads(args.pads.read_text()))
     graphs = {net: net_graph(grid, net) for net in sorted(grid.terminals)}
     t0 = time.time()
-    routed, order = warm_start(grid, graphs, args.tries, args.seed, say)
-    routed = resolve(grid, graphs, routed, args.workers, args.seed, say)
+    if args.resume:
+        routed = load_routes(json.loads(args.resume.read_text()), grid)
+        order = json.loads(args.resume.read_text())["stats"]["maze"]["order"]
+        if shared_cells(routed) or set(routed) != set(grid.terminals):
+            raise SystemExit(f"{args.resume} does not match the pads")
+    else:
+        routed, order = warm_start(grid, graphs, args.tries, args.seed, say)
+        routed = resolve(grid, graphs, routed, args.workers, args.seed, say)
     maze = score(routed)
-    say(f"maze routing: {maze[0]} vias, {maze[1]} crossings, {maze[2]} steps (objective {cost(routed)})")
+    say(f"{'resumed' if args.resume else 'maze'} routing: {maze[0]} vias, {maze[1]} crossings, {maze[2]} steps (objective {cost(routed)})")
     routed = improve(grid, graphs, routed, args.seconds, args.workers, args.seed, say)
     vias, cross, steps = score(routed)
     routes = emit(routed, grid)

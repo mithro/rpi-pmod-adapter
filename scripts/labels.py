@@ -39,30 +39,31 @@ PLUG_TITLE_Y = 8.3
 JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
 JUMPER_REF_DX = {"JP1": 2.3, "JP2": 2.3, "JP3": -2.3}
-#: The write-protect jumper, on the front in the left strip: pin 1 (WP)
-#: at the lower y', pin 2 (GND) above; labelled below and above, the
-#: reference below the label.  Its test point to the left, named below,
-#: the reference above.
-JP4_X, JP4_Y = 6.52, (16.83, 19.37)
-JP4_LABEL_Y = (14.5, 21.7)
-TP1_AT = (2.71, 16.83)
-TP1_LABEL_Y = 14.9
+#: The write-protect jumper, on the front left of the EEPROM's pull-ups:
+#: pin 1 (WP) up, pin 2 (GND) below; each labelled on its left (the
+#: plug's title is on its right), the reference below the jumper.  Its
+#: test point further left, named on its left, the reference above.
+JP4_X, JP4_Y = 20.49, (11.75, 9.21)
+JP4_LABEL_X = 19.0
+TP1_AT = (15.41, 11.75)
+TP1_LABEL_X = 13.9
 #: Reference texts moved from where their libraries put them, and sized
 #: as the labels: (x', y', angle, size).  U1's on its body, on the back.
 SMALL, SMALL_STROKE = 0.8, 0.12
 REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX["JP1"], 4.13, 90, SMALL),
           "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX["JP2"], 4.13, 90, SMALL),
           "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX["JP3"], 4.13, 90, SMALL),
-          "JP4": (JP4_X, 13.4, 0, SMALL), "TP1": (TP1_AT[0], 18.9, 0, SMALL),
-          "U1": (4.215, 10.51, 0, SMALL)}
+          "JP4": (JP4_X, 6.9, 0, SMALL), "TP1": (TP1_AT[0], 9.9, 0, SMALL),
+          "U1": (24.935, 18.1, 0, SMALL)}
 #: The holes' references would sit over the edge and say nothing; the
 #: cluster's passives have no room for theirs at a legible size (the
 #: assembly drawing names them).
 HIDDEN_REFS = ("H1", "H2", "R1", "R2", "R3", "C1")
 LEGEND_X = 61.5
-#: The title on the back, over the channel, and the EEPROM named beside it.
-TITLE = ("RPi Pmod adapter v0", 33.0, 10.0, 0, "B")
-EEPROM_LABEL = ("ID EEPROM", 11.5, 9.0, 0, "B")
+#: The title on the back, over the channel right of the EEPROM's
+#: pull-ups, and the EEPROM named under its body.
+TITLE = ("RPi Pmod adapter v0", 38.0, 11.0, 0, "B")
+EEPROM_LABEL = ("ID EEPROM", 24.9, 13.9, 0, "B")
 
 TITLE_SIZE, TITLE_STROKE = 1.0, 0.15
 PLUG_TITLE_SIZE = 0.9
@@ -124,9 +125,9 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
         x = JUMPER_X[plug.jumper]
         out.append(("VCC", x, JUMPER_LABEL_Y[0], 0, "center", SMALL, "F"))   # pin 1, the plug's VCC
         out.append(("3V3", x, JUMPER_LABEL_Y[1], 0, "center", SMALL, "F"))   # pin 2
-    out.append(("WP", JP4_X, JP4_LABEL_Y[0], 0, "center", SMALL, "F"))     # JP4 pin 1
-    out.append(("GND", JP4_X, JP4_LABEL_Y[1], 0, "center", SMALL, "F"))    # JP4 pin 2
-    out.append(("WP", TP1_AT[0], TP1_LABEL_Y, 0, "center", SMALL, "F"))    # TP1
+    out.append(("WP", JP4_LABEL_X, JP4_Y[0], 0, "right", SMALL, "F"))      # JP4 pin 1
+    out.append(("GND", JP4_LABEL_X, JP4_Y[1], 0, "right", SMALL, "F"))     # JP4 pin 2
+    out.append(("WP", TP1_LABEL_X, TP1_AT[1], 0, "right", SMALL, "F"))     # TP1
     out.append((EEPROM_LABEL[0], EEPROM_LABEL[1], EEPROM_LABEL[2], EEPROM_LABEL[3], "center", SMALL, EEPROM_LABEL[4]))
     out.append((TITLE[0], TITLE[1], TITLE[2], TITLE[3], "center", TITLE_SIZE, TITLE[4]))
     return out

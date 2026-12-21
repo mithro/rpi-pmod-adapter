@@ -116,27 +116,24 @@ PLACE = {
     "JP1": Placement(GX(13), GY(0), 0),
     "JP2": Placement(GX(31), GY(0), 0),
     "JP3": Placement(GX(49), GY(0), 0),
-    # The ID EEPROM, its capacitor and the pull-ups on the back in the
-    # strip left of the socket, their pads on the grid or a stub from
-    # it; they face the Pi with 11 mm to spare.  U1's pins 5-8 (SDA,
-    # SCL, WP, VCC) on its upper row, 1-4 (GND) on the lower, the body
-    # 0.4 left of the grid so C1 fits beside the VCC pin, its pad 1
-    # (3V3) level with it.  A pin's own column is its only way out of
-    # the row, so each pull-up stands above in its signal's column or
-    # one it can reach, pad 2 (the signal) below pad 1 (3V3): SDA's at
-    # the board's edge in column 0, SCL's in column 2, WP's above that
-    # one, up column 3 from its pin.  On the front, WP's jumper in
-    # column 4 (two clear of the resistors: a header pad and a 0603 pad
-    # in neighbouring columns would touch), pin 2 (GND) up, and its
-    # test point in column 1, where a probe reaches it with the board
-    # on the Pi.
-    "U1": Placement(GX(2.5) - 0.4, GY(4) + 0.03, 90, flip=True),
-    "C1": Placement(GX(5), GY(6) - 0.775, -90, flip=True),
-    "R1": Placement(GX(0), GY(9), -90, flip=True),
-    "R2": Placement(GX(2), GY(9), -90, flip=True),
-    "R3": Placement(GX(2), GY(12), -90, flip=True),
-    "JP4": Placement(GX(4), GY(9), 180),
-    "TP1": Placement(GX(1), GY(9), 0),
+    # The ID EEPROM on the back right under the socket's ID_SD and ID_SC
+    # pins (27 and 28, column 18), its pins 1-4 (GND) in the upper row
+    # towards the socket's GND pins, 5-8 (SDA, SCL, WP, VCC) in the
+    # lower row at columns 20 to 17, each leaving straight down its
+    # column; below each signal its pull-up, pad 2 (the signal) up and
+    # pad 1 (3V3) down: SDA's and WP's side by side at rows 4-6, SCL's
+    # below between them at rows 1-3 (0.2 up, clear of the plug's
+    # back silk); C1 left of the chip between the VCC and GND pins, 0.4
+    # off the grid so the courtyards clear.  On the front, the
+    # write-protect jumper left of the pull-ups, pin 1 (WP) up, and its
+    # test point left of that, above JP1.
+    "U1": Placement(GX(18.5), GY(10), -90, flip=True),
+    "C1": Placement(GX(16) - 0.4, GY(10), 90, flip=True),
+    "R1": Placement(GX(20), GY(5), 90, flip=True),
+    "R3": Placement(GX(18), GY(5), 90, flip=True),
+    "R2": Placement(GX(19), GY(2) + 0.2, 90, flip=True),
+    "JP4": Placement(GX(15), GY(5), 0),
+    "TP1": Placement(GX(11), GY(5), 0),
 }
 
 #: Tracks and vias, as route_pcb.py sizes them.

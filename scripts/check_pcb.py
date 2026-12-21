@@ -70,20 +70,20 @@ HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
 #: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
 GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
-#: frame and its angle: a VCC jumper lying along the plug edge in each
+#: frame and its angle: a VCC jumper standing in the plug rows in each
 #: gap between the plug fields and past the last one; the ID EEPROM,
-#: its passives and the test point on the back in the strip left of the
-#: socket, WP's jumper on the front there.
+#: its passives on the back under the socket's ID_SD and ID_SC pins,
+#: WP's jumper and test point on the front beside them.
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
-    "U1": (4.215, 10.51, 90), "C1": (7.79, 12.245, -90),
-    "R1": (1.44, 16.83, -90), "R2": (3.98, 16.83, -90), "R3": (3.98, 20.64, -90),
-    "JP4": (6.52, 16.83, 180), "TP1": (2.71, 16.83, 0),
+    "U1": (24.935, 18.10, -90), "C1": (21.36, 18.10, 90),
+    "R1": (26.84, 11.75, 90), "R3": (24.30, 11.75, 90), "R2": (25.57, 8.14, 90),
+    "JP4": (20.49, 11.75, 0), "TP1": (15.41, 11.75, 0),
 }
 BACK = ("J1", "U1", "C1", "R1", "R2", "R3")
-#: The strip left of the socket: x' up to the socket's first column less
-#: its pad, y' from above the plug pads to the socket's courtyard.
-STRIP = (0.0, 8.65, 6.25, 22.68)
+#: Where the EEPROM cluster sits: from the J2-J3 gap to the middle
+#: of J3's field, from above the plug pads to the socket's courtyard.
+CLUSTER = (14.0, 28.0, 6.3, 22.68)
 GAPS = {"JP1": (14.14, 24.30), "JP2": (37.00, 47.16), "JP3": (59.86, 65.65)}  # pad field edges, and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
@@ -108,9 +108,9 @@ PLUG_LINES = (6.9, 1.15)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
-JP4_X, JP4_LABEL_Y = 6.52, (14.5, 21.7)
-TP1_X, TP1_LABEL_Y = 2.71, 14.9
-BACK_TEXTS = {SILK: (33.0, 10.0), "ID EEPROM": (11.5, 9.0)}
+JP4_LABEL_X, JP4_Y = 19.0, (11.75, 9.21)
+TP1_LABEL_X, TP1_Y = 13.9, 11.75
+BACK_TEXTS = {SILK: (38.0, 11.0), "ID EEPROM": (24.9, 13.9)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
 #: own GND pads and its unmirrored reference (the library's), and the
@@ -442,8 +442,8 @@ def test_references(board, fps):
 def test_placed(fps):
     """The schematic's own parts where the layout puts them: at the table's
     origin and angle, each VCC jumper between its plug's pad field and
-    the next below the plugs' courtyards, the EEPROM cluster in the
-    strip left of the socket."""
+    the next below the plugs' courtyards, the EEPROM cluster under the
+    socket's ID pins."""
     for ref, (x, y, angle) in PLACED.items():
         fp = fps[ref]
         got = tab(fp.x, fp.y)
@@ -456,9 +456,9 @@ def test_placed(fps):
             if min(xs) < lo or max(xs) > hi or max(ys) > GAP_TOP:
                 fail(f"{ref}'s courtyard x' {min(xs):.2f}..{max(xs):.2f} up to y' {max(ys):.2f} "
                      f"is not in the gap {lo}..{hi} below y' {GAP_TOP}")
-        elif min(xs) < STRIP[0] or max(xs) > STRIP[1] or min(ys) < STRIP[2] or max(ys) > STRIP[3]:
+        elif min(xs) < CLUSTER[0] or max(xs) > CLUSTER[1] or min(ys) < CLUSTER[2] or max(ys) > CLUSTER[3]:
             fail(f"{ref}'s courtyard x' {min(xs):.2f}..{max(xs):.2f} y' {min(ys):.2f}..{max(ys):.2f} "
-                 f"is not in the strip {STRIP}")
+                 f"is not in the cluster's place {CLUSTER}")
 
 
 def on_grid(p) -> bool:
@@ -560,9 +560,9 @@ def test_labels(board):
         jx = JUMPERS[plug.jumper]
         expect("VCC", jx, JUMPER_LABEL_Y[0])
         expect("3V3", jx, JUMPER_LABEL_Y[1])
-    expect("WP", JP4_X, JP4_LABEL_Y[0])       # JP4 pin 1
-    expect("GND", JP4_X, JP4_LABEL_Y[1])      # JP4 pin 2
-    expect("WP", TP1_X, TP1_LABEL_Y)          # TP1
+    expect("WP", JP4_LABEL_X, JP4_Y[0])       # JP4 pin 1
+    expect("GND", JP4_LABEL_X, JP4_Y[1])      # JP4 pin 2
+    expect("WP", TP1_LABEL_X, TP1_Y)          # TP1
     for label, (x, y) in BACK_TEXTS.items():
         expect(label, x, y, 0, "B")
 

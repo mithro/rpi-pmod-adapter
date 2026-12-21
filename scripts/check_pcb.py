@@ -73,19 +73,20 @@ HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
 GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
 #: frame and its angle: a VCC jumper standing in the plug rows left of
-#: each plug (its VCC side); the ID EEPROM on the front under the
-#: socket's ID_SD and ID_SC pins, its pull-ups above it, C1 beside it
-#: and WP's jumper left of it.
+#: each plug (its VCC side); the ID EEPROM on the back just below the
+#: socket's body, its pull-ups and C1 below it, and WP's jumper on the
+#: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
     "JP1": (2.71, 5.40, 0), "JP2": (23.03, 5.40, 0), "JP3": (43.35, 5.40, 0),
-    "U1": (23.665, 11.8135, 90), "C1": (19.855, 13.655, 90),
-    "R1": (25.57, 17.084, -90), "R2": (28.11, 17.084, -90), "R3": (23.03, 17.084, -90),
-    "JP4": (29.38, 13.02, 0),
+    "U1": (28.745, 18.1635, 90), "C1": (34.46, 12.766, 90),
+    "R1": (26.84, 12.766, 90), "R2": (29.38, 12.766, 90), "R3": (31.92, 12.766, 90),
+    "JP4": (24.30, 19.37, 180),
 }
-BACK = ("J1",)
-#: Where the EEPROM cluster sits: in and right of the J2-J3 gap, from
-#: above the plugs' courtyards to below the socket's label bands.
-CLUSTER = (19.0, 31.3, 7.3, 18.7)
+BACK = ("J1", "U1", "C1", "R1", "R2", "R3")
+#: Where the EEPROM cluster sits: under the socket's middle, from above
+#: the plugs' courtyards to the socket's body on the back and the pads
+#: on the front.
+CLUSTER = (22.4, 35.4, 11.0, 23.8)
 GAPS = {"JP1": (0.0, 6.52), "JP2": (19.22, 26.84), "JP3": (39.62, 47.16)}  # the board's start and pad field edges
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
@@ -110,9 +111,9 @@ PLUG_LINES = (6.9, 1.15)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 2.71, "JP2": 23.03, "JP3": 43.35}
 JUMPER_LABEL_Y = (7.35, 0.9)
-JP4_LABEL_X, JP4_Y = 31.0, (13.02, 10.48)
-FRONT_TEXTS = {"ID EEPROM": (17.5, 9.6)}
-BACK_TEXTS = {SILK: (41.0, 12.0)}
+JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 17.4, (27, 28)
+FRONT_TEXTS = {}
+BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (29.4, 9.9)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
 #: own GND pads and its unmirrored reference (the library's), and the
@@ -437,7 +438,7 @@ def test_parts(fps, parts, nets):
 
 #: The angle of each reference the layout places: the jumpers' upright
 #: beside their vertical bodies, the rest along the board.
-REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 90, "U1": 0}
+REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 0, "U1": 0}
 
 
 def test_references(board, fps):
@@ -612,6 +613,10 @@ def test_labels(board):
             fail(f"label {label!r} at {(x, y)} angle {angle} side {side}: {texts.get(label, [])}")
     for pin in range(1, 41):
         x = SOCKET_PIN1[0] - PITCH * ((pin - 1) // 2)
+        if pin in JP4_PINS:
+            if socket_label(pin) in texts:
+                fail(f"pin {pin} is labelled, where JP4 stands")
+            continue
         expect(socket_label(pin), x, BANDS[pin % 2], 90)
     for plug, x1 in zip(pinmap.PLUGS, (19.22, 39.62, 59.86)):
         for pin in range(1, 13):
@@ -622,8 +627,7 @@ def test_labels(board):
         jx = JUMPERS[plug.jumper]
         expect("VCC", jx, JUMPER_LABEL_Y[0])
         expect("3V3", jx, JUMPER_LABEL_Y[1])
-    expect("WP", JP4_LABEL_X, JP4_Y[0])       # JP4 pin 1
-    expect("GND", JP4_LABEL_X, JP4_Y[1])      # JP4 pin 2
+    expect("WP", JP4_X, JP4_LABEL_Y)         # JP4
     for label, (x, y) in FRONT_TEXTS.items():
         expect(label, x, y)
     for label, (x, y) in BACK_TEXTS.items():

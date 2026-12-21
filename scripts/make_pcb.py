@@ -118,24 +118,22 @@ PLACE = {
     "JP1": Placement(GX(1), GY(0), 0),
     "JP2": Placement(GX(17), GY(0), 0),
     "JP3": Placement(GX(33), GY(0), 0),
-    # The ID EEPROM on the front under the socket's ID_SD and ID_SC pins
-    # (27 and 28, column 18), its pins along the rows: 5-8 (SDA, SCL,
-    # WP, VCC) in the upper row at columns 19 down to 16, SCL straight
-    # below pin 28 and SDA beside it under the channel to pin 27, 1-4
-    # (GND) in the lower row.  The pull-ups above the chip, pad 2 (the
-    # signal) down and pad 1 (3V3) up, just clear of its courtyard:
-    # SDA's and WP's over their pins, two columns apart as 0603
-    # courtyards need, SCL's right of the chip; C1 left of the chip by
-    # the VCC pin, half a column off the grid so the courtyards clear
-    # and half a row so its pads are within a stub of their cells.
-    # The write-protect jumper right of the chip over J3's GND column,
-    # pin 1 (WP) up, pin 2 (GND) below.
-    "U1": Placement(GX(17.5), GY(5.05), 90),
-    "R1": Placement(GX(19), GY(9.2), -90),
-    "R2": Placement(GX(21), GY(9.2), -90),
-    "R3": Placement(GX(17), GY(9.2), -90),
-    "C1": Placement(GX(14.5), GY(6.5), 90),
-    "JP4": Placement(GX(22), GY(6), 0),
+    # The ID EEPROM on the back just below the socket's body, its pins
+    # along the rows: 5-8 (SDA, SCL, WP, VCC) in the row nearest the
+    # socket at columns 20 to 23, two columns right of the ID_SD and
+    # ID_SC pins (27 and 28, column 18) whose place on the front the
+    # write-protect jumper takes, 1-4 (GND) in the lower row.  Below
+    # the chip its pull-ups, pad 2 (the signal) up and pad 1 (3V3)
+    # down, two columns apart as 0603 courtyards need, and C1 beside
+    # them.  The write-protect jumper on the front in the socket's
+    # label bands under pins 27 and 28: pin 1 (WP) below, pin 2 (GND)
+    # above, nearest the socket.
+    "U1": Placement(GX(21.5), GY(10.05), 90, flip=True),
+    "R1": Placement(GX(20), GY(5.8), 90, flip=True),
+    "R2": Placement(GX(22), GY(5.8), 90, flip=True),
+    "R3": Placement(GX(24), GY(5.8), 90, flip=True),
+    "C1": Placement(GX(26), GY(5.8), 90, flip=True),
+    "JP4": Placement(GX(18), GY(11), 180),
 }
 
 #: Tracks and vias, as route_pcb.py sizes them.

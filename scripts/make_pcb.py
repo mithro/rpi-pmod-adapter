@@ -35,6 +35,8 @@ import pcbnew
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
 
+import labels  # noqa: E402
+
 import sexp
 from sexp import find, find_all
 
@@ -67,8 +69,8 @@ UNDER_PLUG_MODEL = ("${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/
 
 EDGE_WIDTH = 0.05
 THICKNESS = 1.6
-SILK_AT = (30.0, 18.5)  # between the socket and the jumpers' reference text
-SILK_SIZE, SILK_STROKE = 1.5, 0.25
+JUSTIFY = {"left": pcbnew.GR_TEXT_H_ALIGN_LEFT, "center": pcbnew.GR_TEXT_H_ALIGN_CENTER,
+           "right": pcbnew.GR_TEXT_H_ALIGN_RIGHT}
 
 
 class Placement(NamedTuple):
@@ -214,6 +216,10 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     fp.SetReference(part.ref)
     fp.SetValue(part.value)
     fp.SetPath(pcbnew.KIID_PATH("/" + part.uuid))
+    if part.ref in labels.JUMPER_X:
+        # The library puts the reference above the header, under the
+        # socket's label bands: below it instead.
+        fp.Reference().SetPosition(at(p.x, labels.JUMPER_REF_Y))
     # The symbol's text fields, so KiCad's parity check finds them equal.
     for field in fp.GetFields():
         if field.GetName() in part.fields:
@@ -237,14 +243,19 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     return fp
 
 
-def add_silk(board: pcbnew.BOARD, text: str) -> None:
-    item = pcbnew.PCB_TEXT(board)
-    item.SetText(text)
-    item.SetLayer(pcbnew.F_SilkS)
-    item.SetTextSize(pcbnew.VECTOR2I_MM(SILK_SIZE, SILK_SIZE))
-    item.SetTextThickness(pcbnew.FromMM(SILK_STROKE))
-    item.SetPosition(at(*SILK_AT))
-    board.Add(item)
+def add_labels(board: pcbnew.BOARD) -> None:
+    """The silk, from labels.py: every hole and pad named."""
+    for text, x, y, angle, justify, size in labels.labels():
+        item = pcbnew.PCB_TEXT(board)
+        item.SetText(text)
+        item.SetLayer(pcbnew.F_SilkS)
+        item.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
+        item.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size == labels.SMALL
+                                            else labels.TITLE_STROKE))
+        item.SetTextAngle(pcbnew.EDA_ANGLE(angle, pcbnew.DEGREES_T))
+        item.SetHorizJustify(JUSTIFY[justify])
+        item.SetPosition(at(x, y))
+        board.Add(item)
 
 
 def build(netlist: Path, pcb: Path) -> None:
@@ -271,7 +282,7 @@ def build(netlist: Path, pcb: Path) -> None:
     add_outline(board, OUTLINE)
     for part in sorted(parts, key=lambda p: p.ref):
         add_part(board, part, nets)
-    add_silk(board, f"{TITLE} {REV}")
+    add_labels(board)
 
     pcbnew.SaveBoard(str(pcb), board)
     # The local settings (open layers, last view) are the user's, not the

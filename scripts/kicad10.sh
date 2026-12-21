@@ -85,7 +85,7 @@ case "${1:-}" in
   assembly)
     # The board on a simplified Pi 4B and Arty A7: the models from the
     # host's CadQuery, the copy of the board from pcbnew, the renders.
-    uv run --no-project --with cadquery python -I scripts/make_models.py
+    uv run --no-project --with 'cadquery==2.8.0' python -I scripts/make_models.py
     run python3 scripts/render_assembly.py
     A=tmp/assembly/rpi-pmod-adapter.kicad_pcb
     # No floor: KiCad lays it at the board's underside, and the Pi and

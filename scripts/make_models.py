@@ -57,12 +57,13 @@ PI_THICK = 1.41
 ARTY_ABOVE_PI = 2.70
 ARTY_TOP_Z = PI_TOP_Z + ARTY_ABOVE_PI
 ARTY_THICK = 1.6
-#: The Arty's frame to the adapter's: JB (centre x 43.0) on J3 (centre x'
-#: 30.65); the top edge, y 87, at y' -2.7, so the host faces at y 86.88
-#: sit 0.25 from the plug bodies, whose faces are at y' -2.57.
-ARTY_SHIFT = (30.65 - 43.0, -2.7 - 87.0)
 HOST_PITCH = 22.8
 HOST_CENTRES = (20.2, 43.0, 65.8, 88.6)
+#: The Arty's frame to the adapter's: JC (centre x 65.8) on J3 (centre x'
+#: 30.65), so the plugs are in JB, JC and JD and the Pi lies within the
+#: Arty's width; the top edge, y 87, at y' -2.7, so the host faces at
+#: y 86.88 sit 0.25 from the plug bodies, whose faces are at y' -2.57.
+ARTY_SHIFT = (30.65 - HOST_CENTRES[2], -2.7 - 87.0)
 HOST_BODY = (15.24, 73.32, 86.88, 3.3, 5.0)  # width, y0, y1, legs, height
 ARTY_FEET = ((5.0, 5.0), (5.0, 82.0), (104.0, 5.0), (104.0, 82.0))
 ARTY_FEET_DIA, ARTY_FEET_TALL = 8.7, 3.7
@@ -143,7 +144,7 @@ def main() -> int:
     arty = placed(arty_a7(), 0, (ARTY_SHIFT[0], ARTY_SHIFT[1], ARTY_TOP_Z))
     for a, name in ((pi, "rpi4b"), (arty, "arty-a7")):
         path = OUT / f"{name}.step"
-        a.save(str(path), exportType="STEP")
+        a.export(str(path))
         print(f"wrote {path.relative_to(ROOT)}")
     return 0
 

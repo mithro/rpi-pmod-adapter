@@ -41,18 +41,19 @@ JUMPER_LABEL_Y = (7.35, 0.9)
 JUMPER_REF_DX = {"JP1": 2.3, "JP2": 2.3, "JP3": -2.3}
 #: The write-protect jumper, on the front in the left strip: pin 1 (WP)
 #: at the lower y', pin 2 (GND) above; labelled below and above, the
-#: reference upright on its right.  Its test point to the right, named.
-JP4_X, JP4_Y = 2.71, (16.83, 19.37)
-JP4_LABEL_Y = (14.5, 21.75)
-TP1_AT = (6.52, 18.10)
-TP1_LABEL_Y = 16.0
+#: reference below the label.  Its test point to the left, named below,
+#: the reference above.
+JP4_X, JP4_Y = 6.52, (16.83, 19.37)
+JP4_LABEL_Y = (14.5, 21.7)
+TP1_AT = (2.71, 16.83)
+TP1_LABEL_Y = 14.9
 #: Reference texts moved from where their libraries put them, and sized
 #: as the labels: (x', y', angle, size).  U1's on its body, on the back.
 SMALL, SMALL_STROKE = 0.8, 0.12
 REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX["JP1"], 4.13, 90, SMALL),
           "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX["JP2"], 4.13, 90, SMALL),
           "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX["JP3"], 4.13, 90, SMALL),
-          "JP4": (4.75, 18.10, 90, SMALL), "TP1": (TP1_AT[0], 20.2, 0, SMALL),
+          "JP4": (JP4_X, 13.4, 0, SMALL), "TP1": (TP1_AT[0], 18.9, 0, SMALL),
           "U1": (4.215, 10.51, 0, SMALL)}
 #: The holes' references would sit over the edge and say nothing; the
 #: cluster's passives have no room for theirs at a legible size (the

@@ -77,8 +77,8 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (4.215, 10.51, 90), "C1": (7.79, 12.245, -90),
-    "R1": (5.35, 16.83, -90), "R3": (7.79, 16.83, -90), "R2": (7.79, 20.64, -90),
-    "JP4": (2.71, 16.83, 180), "TP1": (6.52, 18.10, 0),
+    "R1": (1.44, 16.83, -90), "R2": (3.98, 16.83, -90), "R3": (3.98, 20.64, -90),
+    "JP4": (6.52, 16.83, 180), "TP1": (2.71, 16.83, 0),
 }
 BACK = ("J1", "U1", "C1", "R1", "R2", "R3")
 #: The strip left of the socket: x' up to the socket's first column less
@@ -108,8 +108,8 @@ PLUG_LINES = (6.9, 1.15)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
-JP4_X, JP4_LABEL_Y = 2.71, (14.5, 21.75)
-TP1_X, TP1_LABEL_Y = 6.52, 16.0
+JP4_X, JP4_LABEL_Y = 6.52, (14.5, 21.7)
+TP1_X, TP1_LABEL_Y = 2.71, 14.9
 BACK_TEXTS = {SILK: (33.0, 10.0), "ID EEPROM": (11.5, 9.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its

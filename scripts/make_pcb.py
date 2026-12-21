@@ -121,18 +121,22 @@ PLACE = {
     # it; they face the Pi with 11 mm to spare.  U1's pins 5-8 (SDA,
     # SCL, WP, VCC) on its upper row, 1-4 (GND) on the lower, the body
     # 0.4 left of the grid so C1 fits beside the VCC pin, its pad 1
-    # (3V3) level with it; the pull-ups above, pad 2 (the signal) below
-    # pad 1 (3V3): SDA's in column 3 (0.1 right, clear of the jumper's
-    # courtyard), WP's and above it SCL's in column 5.  On the front,
-    # WP's jumper in column 1, pin 2 (GND) up, and its test point in
-    # column 4, where a probe reaches it with the board on the Pi.
+    # (3V3) level with it.  A pin's own column is its only way out of
+    # the row, so each pull-up stands above in its signal's column or
+    # one it can reach, pad 2 (the signal) below pad 1 (3V3): SDA's at
+    # the board's edge in column 0, SCL's in column 2, WP's above that
+    # one, up column 3 from its pin.  On the front, WP's jumper in
+    # column 4 (two clear of the resistors: a header pad and a 0603 pad
+    # in neighbouring columns would touch), pin 2 (GND) up, and its
+    # test point in column 1, where a probe reaches it with the board
+    # on the Pi.
     "U1": Placement(GX(2.5) - 0.4, GY(4) + 0.03, 90, flip=True),
     "C1": Placement(GX(5), GY(6) - 0.775, -90, flip=True),
-    "R1": Placement(GX(3) + 0.1, GY(9), -90, flip=True),
-    "R3": Placement(GX(5), GY(9), -90, flip=True),
-    "R2": Placement(GX(5), GY(12), -90, flip=True),
-    "JP4": Placement(GX(1), GY(9), 180),
-    "TP1": Placement(GX(4), GY(10), 0),
+    "R1": Placement(GX(0), GY(9), -90, flip=True),
+    "R2": Placement(GX(2), GY(9), -90, flip=True),
+    "R3": Placement(GX(2), GY(12), -90, flip=True),
+    "JP4": Placement(GX(4), GY(9), 180),
+    "TP1": Placement(GX(1), GY(9), 0),
 }
 
 #: Tracks and vias, as route_pcb.py sizes them.

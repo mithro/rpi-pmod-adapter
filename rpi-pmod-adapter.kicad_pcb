@@ -96,11 +96,11 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.5mm"
 		(layer "F.Cu")
 		(uuid "2d6a559a-f930-4cc5-b929-89baf1052eea")
-		(at 85.12 55)
+		(at 81.31 56.27)
 		(descr "SMD pad as test Point, diameter 1.5mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP1"
-			(at 0 -2.1 0)
+			(at 0 -2.07 0)
 			(layer "F.SilkS")
 			(uuid "bbb13d71-cb03-4358-be46-c9a3d229fd02")
 			(effects
@@ -272,11 +272,11 @@
 	(footprint "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 		(layer "F.Cu")
 		(uuid "5c9a9713-9ff3-48f9-9477-b5b18f25ec5e")
-		(at 81.31 56.27 180)
+		(at 85.12 56.27 180)
 		(descr "Through hole straight pin header, 1x02, 2.54mm pitch, single row")
 		(tags "Through hole pin header THT 1x02 2.54mm single row")
 		(property "Reference" "JP4"
-			(at -2.04 1.27 -90)
+			(at 0 -3.43 -180)
 			(layer "F.SilkS")
 			(uuid "0d283972-18ff-4c9b-90c9-2e75185cf70a")
 			(effects
@@ -4855,7 +4855,7 @@
 	(footprint "Resistor_SMD:R_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "430a2e67-60c6-46cf-bf60-b8b675a739ee")
-		(at 83.95 56.27 -90)
+		(at 80.04 56.27 -90)
 		(descr "Resistor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R1"
@@ -5009,7 +5009,7 @@
 	(footprint "Resistor_SMD:R_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "68c8d6af-c26d-4f63-85a7-14e4452240fe")
-		(at 86.39 56.27 -90)
+		(at 82.58 52.46 -90)
 		(descr "Resistor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R3"
@@ -5163,7 +5163,7 @@
 	(footprint "Resistor_SMD:R_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "8d1fe8ae-105f-49ba-92ee-91b8bfb2ea87")
-		(at 86.39 52.46 -90)
+		(at 82.58 56.27 -90)
 		(descr "Resistor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R2"
@@ -6562,21 +6562,10 @@
 			)
 		)
 	)
-	(gr_text "GND"
-		(at 81.31 51.35 0)
-		(layer "F.SilkS")
-		(uuid "0f8e0219-e820-4c15-a336-6409a628d082")
-		(effects
-			(font
-				(size 0.8 0.8)
-				(thickness 0.12)
-			)
-		)
-	)
 	(gr_text "WP"
-		(at 81.31 58.6 0)
+		(at 81.31 58.2 0)
 		(layer "F.SilkS")
-		(uuid "87c8b9f4-f559-48cc-aa39-5469b407d471")
+		(uuid "498b7a94-9c90-4b19-9555-bb80e4c7ea00")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -6606,10 +6595,21 @@
 			)
 		)
 	)
-	(gr_text "WP"
-		(at 85.12 57.1 0)
+	(gr_text "GND"
+		(at 85.12 51.4 0)
 		(layer "F.SilkS")
-		(uuid "498b7a94-9c90-4b19-9555-bb80e4c7ea00")
+		(uuid "0f8e0219-e820-4c15-a336-6409a628d082")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(gr_text "WP"
+		(at 85.12 58.6 0)
+		(layer "F.SilkS")
+		(uuid "87c8b9f4-f559-48cc-aa39-5469b407d471")
 		(effects
 			(font
 				(size 0.8 0.8)

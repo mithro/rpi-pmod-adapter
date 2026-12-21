@@ -6831,6 +6831,12 @@
 		)
 		(uuid "10020f85-5379-5d59-ae74-2547160637b1")
 	)
+	(junction
+		(at 152.4 161.29)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "f559ffa0-4fa6-5aae-8fb7-14a1f9249ad5")
+	)
 	(wire
 		(pts
 			(xy 167.64 161.29)

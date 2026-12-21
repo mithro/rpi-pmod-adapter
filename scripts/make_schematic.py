@@ -409,6 +409,7 @@ def eeprom(sh: Sheet) -> None:
     sh.symbol("TP1", "Connector", "TestPoint", tp, value="WP", footprint=FP_TP, hide_value=True, in_bom=False,
               description="Test point on the ID EEPROM's write protect pin")
     sh.stub(tp, "L", "WP", "TP1/1")
+    sh.junction(tp, "TP1/junction")  # the jumper's wire, the stub and the pin meet
     corner = (jp["2"][0] + STUB, jp["2"][1])
     sh.wire(jp["2"], corner, "JP4/2")
     end = (corner[0], corner[1] + 2.54)

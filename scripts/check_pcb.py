@@ -15,7 +15,7 @@ the ten parts the schematic adds each at its place, the EEPROM cluster
 on the tab and each VCC jumper in its plug gap, every pad 0.5 mm in from
 the edge and every courtyard on the board (the plugs' excepted, they
 overhang the plug edge by design), no two courtyards overlapping, the
-title block and the silk line, the committed board byte for byte equal
+title block and every hole's and pad's label, the committed board byte for byte equal
 to a fresh one, and KiCad's DRC report with 0 parity issues and nothing
 but the plug footprint's own back-side silk warnings and the unrouted
 connections, counted.
@@ -33,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
 
+import pinmap
 import sexp
 from sexp import find, find_all
 
@@ -84,6 +85,14 @@ OVERHANGS = ("J2", "J3", "J4")
 TITLE_BLOCK = {"title": "RPi Pmod adapter", "rev": "v0", "date": "2026-12-21", "company": f"mithro/{NAME}"}
 THICKNESS = 1.6
 SILK = "RPi Pmod adapter v0"
+#: What each socket hole's label says, from the pin map on its own: the
+#: Tiny Tapeout signal and the BCM GPIO, or the rail.
+SIGNAL = {"ui_in": "ui", "uo_out": "uo", "uio": "io"}
+SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
+#: The label bands below the socket (even pins nearer), the plug label
+#: lines (pins 1-6 above their row, 7-12 below theirs), tab frame.
+BANDS = {0: 21.0, 1: 15.95}
+PLUG_LINES = (6.9, 1.15)
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
 #: own GND pads and its unmirrored reference (the library's), and the
@@ -428,9 +437,50 @@ def test_nothing_else(board):
         if isinstance(node, list) and node and isinstance(node[0], sexp.Sym) and node[0].name.startswith("gr_") \
                 and child(node, "layer") and COPPER.match(layer(node)):
             fail(f"a {node[0].name} on {layer(node)}")
-    texts = children(board, "gr_text")
-    if len(texts) != 1 or text(texts[0][1]) != SILK or layer(texts[0]) != "F.SilkS":
-        fail(f"the board's text is {[(text(t[1]), layer(t)) for t in texts]}, not one {SILK!r} on F.SilkS")
+
+
+def socket_label(pin: int) -> str:
+    if pin in pinmap.HEADER_3V3:
+        return "3V3"
+    if pin in pinmap.HEADER_5V:
+        return "5V nc"
+    if pin in pinmap.HEADER_GND:
+        return "GND"
+    gpio = {p: g for g, p in pinmap.HEADER_PIN.items()}[pin]
+    if gpio in pinmap.ID_EEPROM:
+        return f"{pinmap.ID_EEPROM[gpio].removeprefix('ID_')} G{gpio}"
+    if gpio in pinmap.OPEN:
+        return f"G{gpio} nc"
+    plug = next(p for p in pinmap.PLUGS if gpio in p.gpio)
+    return f"{SIGNAL[plug.bank]}{plug.gpio.index(gpio)} G{gpio}"
+
+
+def test_labels(board):
+    """Every socket hole and plug pad named on the front silk, at its own
+    column, the socket's in the band for its row and the plug's on the
+    line for its row; the title on the silk too."""
+    texts = {}
+    for t in children(board, "gr_text"):
+        if layer(t) != "F.SilkS":
+            fail(f"text {text(t[1])!r} on {layer(t)}")
+        texts.setdefault(text(t[1]), []).append(tab(*nums(child(t, "at"))[:2]))
+    def expect(label, x, y):
+        hits = [p for p in texts.get(label, []) if close(p, (x, y))]
+        if len(hits) != 1:
+            fail(f"label {label!r} at {(x, y)}: {texts.get(label, [])}")
+    for pin in range(1, 41):
+        x = SOCKET_PIN1[0] - PITCH * ((pin - 1) // 2)
+        expect(socket_label(pin), x, BANDS[pin % 2])
+    for plug, x1 in zip(pinmap.PLUGS, (14.14, 37.00, 59.86)):
+        for pin in range(1, 13):
+            x = x1 - PITCH * ((pin - 1) % 6)
+            label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
+                     else f"{SIGNAL[plug.bank]}{pinmap.PMOD_PIN.index(pin)}")
+            expect(label, x, PLUG_LINES[0 if pin <= 6 else 1])
+        if plug.vcc_net not in texts or "3V3" not in texts:
+            fail(f"{plug.jumper}'s labels {plug.vcc_net!r} and '3V3' are not both on the silk")
+    if SILK not in texts:
+        fail(f"the title {SILK!r} is not on the silk")
 
 
 def pad_outline(fp: Footprint, pad) -> list[tuple[float, float]]:
@@ -571,13 +621,14 @@ def main() -> int:
     test_parts(fps, parts, nets)
     test_placed(fps)
     test_nothing_else(board)
+    test_labels(board)
     test_edge_clearance(board, fps)
     test_courtyards(board, fps)
     test_header(board)
     test_regenerated()
     got = test_drc(DRC_REPORT, unrouted)
     print(f"{PCB.name}: outline, {len(fps)} footprints placed, {len(nets)} pad nets, courtyards, "
-          f"edge clearance, title block, regeneration and DRC checked: OK ({got} connections still to route)")
+          f"edge clearance, labels, title block, regeneration and DRC checked: OK ({got} connections still to route)")
     return 0
 
 

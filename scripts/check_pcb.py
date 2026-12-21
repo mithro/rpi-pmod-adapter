@@ -61,7 +61,7 @@ TOL = 0.01
 #: The outline, counter-clockwise, (x', y', corner radius).
 OUTLINE = [(0.0, 0, 1.5), (65.65, 0, 1.5), (65.65, 29.5, 1.5), (0.0, 29.5, 1.5)]
 SOCKET = ("Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical", "B.Cu")
-PLUG = ("TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER", "F.Cu")
+PLUG = ("rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered", "F.Cu")
 #: The Pi's pins 1, 2 and 39, where the socket's pads of those numbers sit.
 SOCKET_PADS = {"1": (57.28, 27.04), "2": (57.28, 24.50), "39": (9.02, 27.04)}
 #: The plug pad fields, one per plug: six columns 2.54 apart by the rows
@@ -109,9 +109,9 @@ SILK = "RPi Pmod adapter v0"
 SIGNAL = {"ui_in": "ui", "uo_out": "uo", "uio": "io"}
 SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 #: The label bands below the socket (even pins nearer), the plug label
-#: lines (pins 1-6 above their row, 7-12 below theirs), tab frame.
+#: lines (pins 1-6 below their row, 7-12 above theirs), tab frame.
 BANDS = {0: 22.3, 1: 19.7}
-PLUG_LINES = (6.9, 1.15)
+PLUG_LINES = (1.15, 6.9)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 2.71, "JP2": 23.03, "JP3": 43.35}
 JUMPER_LABEL_Y = (7.35, 0.9)

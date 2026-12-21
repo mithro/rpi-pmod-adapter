@@ -5,7 +5,7 @@ frame, the side "F" or "B".  The socket's forty holes get two bands of
 text turned upright below the even row, the nearer band the even pins'
 and the farther the odd pins', each the Tiny Tapeout signal the Pi's
 pin carries ("ui0") or the rail; a plug's pads get the Pi's GPIO
-("G16") above the pin 1-6 row and below the 7-12 row, and the plug
+("G16") below the pin 1-6 row and above the 7-12 row, and the plug
 its Tiny Tapeout name; each jumper's pins say what they are.
 """
 
@@ -30,8 +30,8 @@ BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
 #: The plugs' pad 1 x' (make_pcb.py's routing grid, columns 14, 30 and
 #: 46: x' = 1.44 + 1.27 c), the rows, and the label lines beside each row.
 PLUG_PIN1_X = tuple(round(1.44 + 1.27 * c, 2) for c in (14, 30, 46))
-PLUG_ROWS = (5.40, 2.86)
-PLUG_LABEL_Y = (6.9, 1.15)
+PLUG_ROWS = (2.86, 5.40)
+PLUG_LABEL_Y = (1.15, 6.9)
 PLUG_TITLE_Y = 8.3
 #: The VCC jumpers stand in the plug rows at x' here, left of each plug:
 #: pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner;

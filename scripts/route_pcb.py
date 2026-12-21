@@ -5,7 +5,7 @@ The copper runs on a 1.27 mm grid, half the 2.54 pitch of the socket and
 the plugs, so that a track fits between two neighbouring holes: column
 c is at x' 1.44 + 1.27 c (J2's pad 6 is column 0, the socket's pin 39
 column 6, J4's pad 1 column 46), row r at y' 5.40 + 1.27 r (the plugs'
-pin 1-6 row is row 0, their 7-12 row -2, the socket's even row 15 and
+pin 7-12 row is row 0, their 1-6 row -2, the socket's even row 15 and
 odd row 17).  Row -3 runs along the plug edge under the pins, row 16
 between the socket's two rows, row 18 above them under the far edge.
 

@@ -47,9 +47,9 @@ def expected_nets() -> dict[str, set[tuple[str, str]]]:
 
 EXPECTED_PARTS = {
     "J1": ("40-pin header, 2x20 socket", "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"),
-    "J2": ("In Pmod (ui_in)", "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"),
-    "J3": ("Out Pmod (uo_out)", "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"),
-    "J4": ("Bidir Pmod (uio)", "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"),
+    "J2": ("In Pmod (ui_in)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "J3": ("Out Pmod (uo_out)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "J4": ("Bidir Pmod (uio)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
     "JP1": ("VCC_IN to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP2": ("VCC_OUT to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP3": ("VCC_BIDIR to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),

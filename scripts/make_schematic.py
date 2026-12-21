@@ -45,7 +45,7 @@ TT_SYMBOLS = ROOT / "tinytapeout-kicad-libs/symbols/TinyTapeout.kicad_sym"
 
 #: Footprints for the parts.
 FP_HEADER = "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"
-FP_PLUG = "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"
+FP_PLUG = "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"
 FP_JUMPER = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_EEPROM = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 FP_R = "Resistor_SMD:R_0603_1608Metric"

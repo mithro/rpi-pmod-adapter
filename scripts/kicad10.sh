@@ -44,8 +44,7 @@ case "${1:-}" in
     exit $status
     ;;
   images)
-    run kicad-cli sch export svg --no-background-color --exclude-drawing-sheet \
-        -o tmp/svg "$SCH"
+    run kicad-cli sch export svg -o tmp/svg "$SCH"
     mv tmp/svg/rpi-pmod-adapter.svg images/schematic.svg
     rmdir tmp/svg
     ;;

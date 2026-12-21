@@ -13,8 +13,12 @@ Every net is a path or a tree over the grid's cells on the two copper
 layers: a cell is one net's or nobody's on each layer, a net steps
 between neighbouring cells on a layer or through a via between the
 layers, and a through-hole pad joins both layers for its net.  The
-routing minimises, in this order of weight, the vias, the crossings (a
-cell carrying two different nets, one on each layer) and the copper's
+Pi joins its own header pins of a net (its eight GND pins, its two
+3V3 pins), so the socket's pads of a net count as one place, reached
+through any of them and never joined to each other by copper: every
+other pad of the net is routed to some socket pad.  The routing
+minimises, in this order of weight, the vias, the crossings (a cell
+carrying two different nets, one on each layer) and the copper's
 length.
 
 OR-tools' CP-SAT solver picks the routes, a patch of the board at a
@@ -65,6 +69,8 @@ MARGIN = 0.025   # on top of every clearance, so a rounded coordinate still pass
 ON_GRID = 0.15
 #: An SMD pad may sit this far off its cell and reach it by a stub.
 STUB = 0.7
+#: The socket: its pads of one net are joined on the Pi, not here.
+SOCKET = "J1"
 #: How many columns beyond its pads' span a two-pad net may wander.
 WANDER = 8
 #: The objective's weights: a via, a crossing, a grid step of track.
@@ -148,12 +154,19 @@ class Grid:
 
         for pad in data["pads"]:
             self.add_pad(pad)
-        # A net of one pad (an unconnected pin) is nothing to route; a
-        # net of several pads is, whatever its name (the socket's two 5V
-        # pins are one net the schematic leaves unconnected: joined on
-        # the board, as DRC asks, and as they are on the Pi).
-        for net in [n for n, t in self.terminals.items() if len(t) < 2]:
-            del self.terminals[net]
+        # The socket's pads of a net are one terminal, the socket node
+        # ("S", net, 0), joined to each of them: the Pi joins them.  A net
+        # with nothing but socket pads (its 5V pins, an unconnected
+        # GPIO) or one pad is nothing to route.
+        for net in list(self.terminals):
+            terms = self.terminals[net]
+            socket = [t for t in terms if t["ref"] == SOCKET]
+            rest = [t for t in terms if t["ref"] != SOCKET]
+            if not rest or len(terms) < 2:
+                del self.terminals[net]
+            elif socket:
+                self.terminals[net] = rest + [{"node": ("S", net, 0), "x": None, "y": None, "layer": None,
+                                               "ref": SOCKET, "pad": "*", "pads": [t["node"] for t in socket]}]
         # The courtyards in the dump are not used: copper under a part's
         # body is fine, and the pads' clearances keep it off the pads.
 
@@ -205,19 +218,24 @@ class Grid:
         return owner is None or owner == net
 
 
+def pad_nodes_of(terms: list) -> list:
+    """The pad nodes of a net's terminals, the socket node's pads included."""
+    return [n for t in terms for n in (t["pads"] if t["node"][0] == "S" else [t["node"]])]
+
+
 def net_graph(grid: Grid, net: str) -> tuple[set, set, list, int]:
-    """A net's nodes, edges, terminals and k (its pads less one)."""
+    """A net's nodes, edges, terminals and k (its terminals less one)."""
     terms = grid.terminals[net]
-    tnodes = [t["node"] for t in terms]
+    tnodes = pad_nodes_of(terms)
     if len(set(tnodes)) != len(tnodes):
         raise SystemExit(f"{net}: two pads on one cell")
     k = len(terms) - 1
     if k == 0:
         raise SystemExit(f"{net}: one pad only")
     # The cells this net may use: around its pads, the whole height.
-    cs = [t["node"][1] for t in terms]
+    cs = [n[1] for n in tnodes]
     lo, hi = (min(cs) - WANDER, max(cs) + WANDER) if k == 1 else (min(COLS), max(COLS))
-    pad_nodes = {t["node"] for t in terms if t["node"][0] == "P"}
+    pad_nodes = {n for n in tnodes if n[0] == "P"}
     nodes = set(pad_nodes)
     for c in COLS:
         if not lo <= c <= hi:
@@ -227,7 +245,7 @@ def net_graph(grid: Grid, net: str) -> tuple[set, set, list, int]:
                 if grid.allowed(net, layer, c, r):
                     nodes.add((layer, c, r))
     for t in terms:
-        if t["node"] not in nodes:
+        if t["node"][0] != "S" and t["node"] not in nodes:
             raise SystemExit(f"{net}: {t['ref']} pad {t['pad']} cell {t['node']} is not free for it")
 
     def layer_node(layer, c, r):
@@ -255,11 +273,21 @@ def net_graph(grid: Grid, net: str) -> tuple[set, set, list, int]:
             a, b = ("F", c, r), ("B", c, r)
             if a in nodes and b in nodes:
                 edges.add((a, b) if a < b else (b, a))
+    for t in terms:
+        if t["node"][0] == "S":        # the socket node, an edge to each of its pads
+            nodes.add(t["node"])
+            for pad in t["pads"]:
+                edges.add((pad, t["node"]))
     return nodes, edges, terms, k
 
 
 def is_via(a, b) -> bool:
-    return a[0] != "P" and b[0] != "P" and a[1:] == b[1:]
+    return a[0] in LAYERS and b[0] in LAYERS and a[1:] == b[1:]
+
+
+def is_cell(node) -> bool:
+    """A cell on a layer: not a through-hole pad, not the socket node."""
+    return node[0] in LAYERS
 
 
 def other_layer(node):
@@ -296,17 +324,17 @@ def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_RO
                 adj[b].append(a)
 
             def enter_cost(a, b):
-                if b[0] != "P" and fixed.get(b, net) != net:
+                if is_cell(b) and fixed.get(b, net) != net:
                     return math.inf
                 cost = W_STEP
                 if is_via(a, b):
                     cost += W_VIA
-                elif b[0] != "P":
+                elif is_cell(b):
                     other = other_layer(b)
                     others = (holders[other] | ({fixed[other]} if other in fixed else set())) - {net}
                     if others:
                         cost += W_CROSS
-                if b[0] != "P":
+                if is_cell(b):
                     cost += (price * len(holders[b] - {net}) + grudge[b]) * W_STEP
                 return cost
 
@@ -342,7 +370,7 @@ def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_RO
                     v = u
                 left.discard(found)
             for v in tree:
-                if v[0] != "P":
+                if is_cell(v):
                     holders[v].add(net)
             routed[net] = used
         contested = [v for v, nets in holders.items() if len(nets) > 1]
@@ -384,7 +412,7 @@ def holders_of(routed: dict[str, set]) -> dict[tuple, str]:
     for net, used in routed.items():
         for a, b in used:
             for v in (a, b):
-                if v[0] != "P":
+                if is_cell(v):
                     taken[v] = net
     return taken
 
@@ -410,7 +438,7 @@ class Model:
         hint = holders_of(warm) if warm else {}
         for net in nets:
             nodes, edges, terms, k = graphs[net]
-            nodes = {v for v in nodes if v[0] == "P" or fixed.get(v) in (None, net)}
+            nodes = {v for v in nodes if not is_cell(v) or fixed.get(v) in (None, net)}
             root = terms[0]["node"]
             used = warm.get(net, set()) if warm else set()
             used_nodes = {v for ed in used for v in ed}
@@ -426,7 +454,7 @@ class Model:
             pinned_nodes = {v for ed in pinned for v in ed}
             for v in nodes:
                 self.x[(net, v)] = model.NewBoolVar(f"x[{net}]{v}")
-                if v[0] != "P":
+                if is_cell(v):
                     cell_users[v].append((self.x[(net, v)], v in pinned_nodes))
                     pinned_users[v] += v in pinned_nodes
                 if warm:
@@ -545,7 +573,7 @@ def shared_cells(routed: dict[str, set]) -> dict[tuple, list[str]]:
     for net, used in routed.items():
         for a, b in used:
             for v in (a, b):
-                if v[0] != "P":
+                if is_cell(v):
                     holders[v].add(net)
     return {v: sorted(nets) for v, nets in sorted(holders.items()) if len(nets) > 1}
 
@@ -654,8 +682,8 @@ def warm_start(grid: Grid, graphs: dict, tries: int, seed: int, say) -> tuple[di
     nets = sorted(grid.terminals)
 
     def span(net):
-        terms = graphs[net][2]
-        return max(abs(a["node"][1] - b["node"][1]) + abs(a["node"][2] - b["node"][2]) for a in terms for b in terms)
+        pads = pad_nodes_of(graphs[net][2])
+        return max(abs(a[1] - b[1]) + abs(a[2] - b[2]) for a in pads for b in pads)
 
     two = sorted((n for n in nets if graphs[n][3] == 1), key=span, reverse=True)
     rest = sorted((n for n in nets if graphs[n][3] > 1), key=lambda n: len(graphs[n][2]))
@@ -704,6 +732,14 @@ def load_routes(routes: dict, grid: Grid) -> dict[str, set]:
     for via in routes["vias"]:
         c, r, _ = nearest(via["x"], via["y"])
         routed[via["net"]].add((("B", c, r), ("F", c, r)))
+    # The socket node's edges: to each socket pad the copper reaches.
+    for net, terms in grid.terminals.items():
+        for t in terms:
+            if t["node"][0] == "S":
+                reached = {v for a, b in routed.get(net, ()) for v in (a, b)}
+                for pad in t["pads"]:
+                    if pad in reached:
+                        routed[net].add((pad, t["node"]))
     return dict(routed)
 
 
@@ -726,6 +762,8 @@ def emit(routed: dict[str, set], grid: Grid) -> dict:
                 x, y = node_xy(a, grid)
                 vias.append({"net": net, "x": round(x, 3), "y": round(y, 3), "size": VIA, "drill": VIA_DRILL})
                 continue
+            if a[0] == "S" or b[0] == "S":
+                continue       # the socket node's edges are the Pi's copper
             layer = a[0] if a[0] != "P" else b[0]
             if layer == "P":   # pad to pad: neighbouring holes of one net; copper on both layers, draw on F
                 layer = "F"

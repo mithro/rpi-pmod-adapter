@@ -17,7 +17,9 @@ every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
 courtyards on one side overlapping, the title block and every hole's
 and pad's label, the copper: every track the routes.json width on a
-copper layer with a net, on the routing grid or ending on a pad, every
+copper layer with a net, on the routing grid or ending on a pad, no
+copper between two of the socket's pads of one net (the Pi joins its
+own pins), every
 via the routes.json size, all of it 0.5 mm in from the edge, and as
 many of each as routes.json holds; the committed board byte for byte
 equal to a fresh one; and KiCad's DRC report with 0 parity issues and
@@ -64,27 +66,27 @@ SOCKET_PADS = {"1": (57.28, 27.04), "2": (57.28, 24.50), "39": (9.02, 27.04)}
 #: 2.86 and 5.40, the Pmod pitch from a Tiny Tapeout demoboard's hosts.
 PLUG_FIELDS = {
     ref: {(round(x0 + 2.54 * i, 2), y) for i in range(6) for y in (2.86, 5.40)}
-    for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
+    for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))
 }
 HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
 #: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
 GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
-#: frame and its angle: a VCC jumper standing in the plug rows in each
-#: gap between the plug fields and past the last one; the ID EEPROM,
-#: its passives on the back under the socket's ID_SD and ID_SC pins,
-#: WP's jumper and test point on the front beside them.
+#: frame and its angle: a VCC jumper standing in the plug rows left of
+#: each plug (its VCC side); the ID EEPROM on the front under the
+#: socket's ID_SD and ID_SC pins, its pull-ups above it, C1 beside it
+#: and WP's jumper left of it.
 PLACED = {
-    "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
-    "U1": (24.935, 18.10, -90), "C1": (21.36, 18.10, 90),
-    "R1": (26.84, 11.75, 90), "R3": (24.30, 11.75, 90), "R2": (25.57, 8.14, 90),
-    "JP4": (20.49, 11.75, 0), "TP1": (15.41, 11.75, 0),
+    "JP1": (2.71, 5.40, 0), "JP2": (23.03, 5.40, 0), "JP3": (43.35, 5.40, 0),
+    "U1": (23.665, 11.8135, 90), "C1": (19.855, 13.655, 90),
+    "R1": (25.57, 17.084, -90), "R2": (28.11, 17.084, -90), "R3": (23.03, 17.084, -90),
+    "JP4": (29.38, 13.02, 0),
 }
-BACK = ("J1", "U1", "C1", "R1", "R2", "R3")
-#: Where the EEPROM cluster sits: from the J2-J3 gap to the middle
-#: of J3's field, from above the plug pads to the socket's courtyard.
-CLUSTER = (14.0, 28.0, 6.3, 22.68)
-GAPS = {"JP1": (14.14, 24.30), "JP2": (37.00, 47.16), "JP3": (59.86, 65.65)}  # pad field edges, and the board's end
+BACK = ("J1",)
+#: Where the EEPROM cluster sits: in and right of the J2-J3 gap, from
+#: above the plugs' courtyards to below the socket's label bands.
+CLUSTER = (19.0, 31.3, 7.3, 18.7)
+GAPS = {"JP1": (0.0, 6.52), "JP2": (19.22, 26.84), "JP3": (39.62, 47.16)}  # the board's start and pad field edges
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
 TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
@@ -103,14 +105,14 @@ SIGNAL = {"ui_in": "ui", "uo_out": "uo", "uio": "io"}
 SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 #: The label bands below the socket (even pins nearer), the plug label
 #: lines (pins 1-6 above their row, 7-12 below theirs), tab frame.
-BANDS = {0: 21.0, 1: 15.95}
+BANDS = {0: 22.3, 1: 19.7}
 PLUG_LINES = (6.9, 1.15)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
-JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
+JUMPERS = {"JP1": 2.71, "JP2": 23.03, "JP3": 43.35}
 JUMPER_LABEL_Y = (7.35, 0.9)
-JP4_LABEL_X, JP4_Y = 19.0, (11.75, 9.21)
-TP1_LABEL_X, TP1_Y = 13.9, 11.75
-BACK_TEXTS = {SILK: (38.0, 11.0), "ID EEPROM": (24.9, 13.9)}
+JP4_LABEL_X, JP4_Y = 31.0, (13.02, 10.48)
+FRONT_TEXTS = {"ID EEPROM": (17.5, 9.6)}
+BACK_TEXTS = {SILK: (41.0, 12.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
 #: own GND pads and its unmirrored reference (the library's), and the
@@ -435,7 +437,7 @@ def test_parts(fps, parts, nets):
 
 #: The angle of each reference the layout places: the jumpers' upright
 #: beside their vertical bodies, the rest along the board.
-REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 0, "TP1": 0, "U1": 0}
+REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 90, "U1": 0}
 
 
 def test_references(board, fps):
@@ -528,20 +530,68 @@ def test_copper(board, fps, routes):
     return len(segments), len(vias)
 
 
+def test_pi_joined(board, fps):
+    """No copper joins two of the socket's pads of one net: the Pi joins
+    its own header pins (its GND pins, its 3V3 pins), so the board only
+    reaches each net's socket pads, and a track from one socket pad to
+    another would be copper for nothing.  Followed through the tracks,
+    the vias and the through-hole pads, every piece of a net's copper
+    touches at most one socket pad."""
+    parent: dict = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def union(a, b):
+        parent[find(a)] = find(b)
+
+    def key(layer_, p):
+        return (layer_, round(p[0], 2), round(p[1], 2))
+
+    for seg in children(board, "segment"):
+        union(key(layer(seg), nums(child(seg, "start"))), key(layer(seg), nums(child(seg, "end"))))
+    for via in children(board, "via"):
+        at_ = nums(child(via, "at"))
+        union(key("F.Cu", at_), key("B.Cu", at_))
+    socket_pads: dict[str, list] = {}
+    for ref, fp in fps.items():
+        for pad in fp.pads():
+            if "*.Cu" not in [text(l) for l in child(pad, "layers")[1:]]:
+                continue
+            at_ = nums(child(pad, "at"))[:2]
+            # the file's frame: the footprint's place() gives the tab frame
+            x, y = fp.place(*at_)
+            kx, ky = x + FX, FY - y
+            union(key("F.Cu", (kx, ky)), key("B.Cu", (kx, ky)))
+            net = child(pad, "net")
+            if ref == "J1" and net:
+                socket_pads.setdefault(text(net[-1]), []).append((text(pad[1]), find(key("F.Cu", (kx, ky)))))
+    for net, pads in socket_pads.items():
+        seen: dict = {}
+        for pin, root in pads:
+            if root in seen:
+                fail(f"copper joins the socket's pads {seen[root]} and {pin} of {net}: the Pi joins them already")
+            seen[root] = pin
+    return sum(max(0, len(pads) - 1) for pads in socket_pads.values())
+
+
 def socket_label(pin: int) -> str:
     if pin in pinmap.HEADER_3V3:
         return "3V3"
     if pin in pinmap.HEADER_5V:
-        return "5V nc"
+        return "5V"
     if pin in pinmap.HEADER_GND:
         return "GND"
     gpio = {p: g for g, p in pinmap.HEADER_PIN.items()}[pin]
     if gpio in pinmap.ID_EEPROM:
-        return f"{pinmap.ID_EEPROM[gpio].removeprefix('ID_')} G{gpio}"
+        return pinmap.ID_EEPROM[gpio].removeprefix("ID_")
     if gpio in pinmap.OPEN:
-        return f"G{gpio} nc"
+        return "nc"
     plug = next(p for p in pinmap.PLUGS if gpio in p.gpio)
-    return f"{SIGNAL[plug.bank]}{plug.gpio.index(gpio)} G{gpio}"
+    return f"{SIGNAL[plug.bank]}{plug.gpio.index(gpio)}"
 
 
 def test_labels(board):
@@ -563,18 +613,19 @@ def test_labels(board):
     for pin in range(1, 41):
         x = SOCKET_PIN1[0] - PITCH * ((pin - 1) // 2)
         expect(socket_label(pin), x, BANDS[pin % 2], 90)
-    for plug, x1 in zip(pinmap.PLUGS, (14.14, 37.00, 59.86)):
+    for plug, x1 in zip(pinmap.PLUGS, (19.22, 39.62, 59.86)):
         for pin in range(1, 13):
             x = x1 - PITCH * ((pin - 1) % 6)
             label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
-                     else f"{SIGNAL[plug.bank]}{pinmap.PMOD_PIN.index(pin)}")
+                     else f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}")
             expect(label, x, PLUG_LINES[0 if pin <= 6 else 1])
         jx = JUMPERS[plug.jumper]
         expect("VCC", jx, JUMPER_LABEL_Y[0])
         expect("3V3", jx, JUMPER_LABEL_Y[1])
     expect("WP", JP4_LABEL_X, JP4_Y[0])       # JP4 pin 1
     expect("GND", JP4_LABEL_X, JP4_Y[1])      # JP4 pin 2
-    expect("WP", TP1_LABEL_X, TP1_Y)          # TP1
+    for label, (x, y) in FRONT_TEXTS.items():
+        expect(label, x, y)
     for label, (x, y) in BACK_TEXTS.items():
         expect(label, x, y, 0, "B")
 
@@ -676,10 +727,15 @@ def test_regenerated():
         fail(f"{PCB.name} differs from a fresh {REGEN.relative_to(ROOT)}: regenerate and commit it")
 
 
-def test_drc(report: Path, unrouted: int):
+SOCKET_PAD = re.compile(r'^PTH pad \d+ \[[^\]]*\] of J1$')
+
+
+def test_drc(report: Path, unrouted: int, pi_joined: int | None):
     """KiCad's DRC found nothing but the accepted kinds, and exactly the
-    unrouted connections expected: none once routes.json is on the board,
-    else all the netlist implies."""
+    unrouted connections expected: all the netlist implies before
+    routing; once routes.json is on the board, only the ones between
+    the socket's own pads of a net, which the Pi makes (pi_joined of
+    them, from test_pi_joined)."""
     if not report.exists():
         fail(f"{report.relative_to(ROOT)} is missing: run scripts/kicad10.sh pcb-check")
     lines = report.read_text().splitlines()
@@ -695,17 +751,21 @@ def test_drc(report: Path, unrouted: int):
         elif findings and (m := re.match(r'^    @\([^)]*\): (.*)$', line)):
             findings[-1][1].append(m.group(1))
     bad: dict[str, int] = {}
+    got = 0
     for kind, items in findings:
         if kind == "unconnected_items":
-            continue      # counted below
+            if pi_joined is not None and not (items and all(SOCKET_PAD.match(item) for item in items)):
+                fail(f"DRC finds a connection unrouted that is not between the socket's own pads: {items}")
+            got += 1
+            continue
         accept = DRC_ACCEPTED.get(kind)
         if accept is None or not items or not all(accept.match(item) for item in items):
             bad[kind] = bad.get(kind, 0) + 1
     if bad:
         fail(f"DRC reports {', '.join(f'{n} {k}' for k, n in bad.items())}; see {report.relative_to(ROOT)}")
-    got = sum(1 for kind, _ in findings if kind == "unconnected_items")
-    if got != unrouted:
-        fail(f"DRC counts {got} unrouted connections, the netlist implies {unrouted}")
+    expected = unrouted if pi_joined is None else pi_joined
+    if got != expected:
+        fail(f"DRC counts {got} unrouted connections, {'the netlist implies' if pi_joined is None else 'the Pi makes'} {expected}")
     # Parity findings (footprint_symbol_mismatch and the like) are kinds
     # not accepted above; kicad-cli prints their count, the report only lists them.
     return got
@@ -724,13 +784,15 @@ def main() -> int:
     test_references(board, fps)
     routes = json.loads(ROUTES.read_text()) if ROUTES.exists() else None
     segments, vias = test_copper(board, fps, routes)
+    pi_joined = test_pi_joined(board, fps)
     test_labels(board)
     test_edge_clearance(board, fps)
     test_courtyards(board, fps)
     test_header(board)
     test_regenerated()
-    got = test_drc(DRC_REPORT, 0 if routes else unrouted)
-    copper = (f"{segments} track segments and {vias} vias (routes.json counts {routes['stats']['crossings']} crossings), every connection routed"
+    got = test_drc(DRC_REPORT, unrouted, pi_joined if routes else None)
+    copper = (f"{segments} track segments and {vias} vias (routes.json counts {routes['stats']['crossings']} crossings), "
+              f"every connection routed but the {got} the Pi makes between its own pins"
               if routes else f"{got} connections still to route")
     print(f"{PCB.name}: outline, {len(fps)} footprints placed, {len(nets)} pad nets, courtyards, "
           f"edge clearance, labels, title block, regeneration and DRC checked: OK; {copper}")

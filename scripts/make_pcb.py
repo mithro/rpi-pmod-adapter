@@ -94,9 +94,11 @@ class Placement(NamedTuple):
 
 #: The plugs' pad 1, one plug per Pmod: at -90 the plug puts pads 1 to 6
 #: along y' 5.40 from x' here down, 7 to 12 at 2.86, so the pad fields
-#: are x' 1.44-14.14, 24.30-37.00 and 47.16-59.86.
-PLUG_PIN1_X = (14.14, 37.00, 59.86)
-PLUG_PIN1_Y = 5.40
+#: are x' 6.52-19.22, 26.84-39.62 and 47.16-59.86 (routing grid columns
+#: 4-14, 20-30 and 36-46), each with its VCC jumper three columns left
+#: of its VCC pads.
+PLUG_PIN1_X = (GX(14), GX(30), GX(46))
+PLUG_PIN1_Y = GY(0)
 
 PLACE = {
     # Flipped left-right and turned 90 puts pad 2 towards the plugs and
@@ -108,32 +110,32 @@ PLACE = {
     "H1": Placement(4.15, 25.81, 0),
     "H2": Placement(62.15, 25.81, 0),
     # The VCC jumpers stand in the plug rows like one more plug column,
-    # in the gaps between the plug pad fields and past the last one:
-    # pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner,
-    # on the routing grid (see route_pcb.py: x' 1.44 + 1.27 c, y' 5.40
-    # + 1.27 r), three columns past the field so the courtyards clear,
-    # out of the channel between the socket and the plugs.
-    "JP1": Placement(GX(13), GY(0), 0),
-    "JP2": Placement(GX(31), GY(0), 0),
-    "JP3": Placement(GX(49), GY(0), 0),
-    # The ID EEPROM on the back right under the socket's ID_SD and ID_SC
-    # pins (27 and 28, column 18), its pins 1-4 (GND) in the upper row
-    # towards the socket's GND pins, 5-8 (SDA, SCL, WP, VCC) in the
-    # lower row at columns 20 to 17, each leaving straight down its
-    # column; below each signal its pull-up, pad 2 (the signal) up and
-    # pad 1 (3V3) down: SDA's and WP's side by side at rows 4-6, SCL's
-    # below between them at rows 1-3 (0.2 up, clear of the plug's
-    # back silk); C1 left of the chip between the VCC and GND pins, 0.4
-    # off the grid so the courtyards clear.  On the front, the
-    # write-protect jumper left of the pull-ups, pin 1 (WP) up, and its
-    # test point left of that, above JP1.
-    "U1": Placement(GX(18.5), GY(10), -90, flip=True),
-    "C1": Placement(GX(16) - 0.4, GY(10), 90, flip=True),
-    "R1": Placement(GX(20), GY(5), 90, flip=True),
-    "R3": Placement(GX(18), GY(5), 90, flip=True),
-    "R2": Placement(GX(19), GY(2) + 0.2, 90, flip=True),
-    "JP4": Placement(GX(15), GY(5), 0),
-    "TP1": Placement(GX(11), GY(5), 0),
+    # on the VCC side of each plug (its pads 6 and 12, at the left seen
+    # from above): pin 1 (the plug's VCC) in the outer row, pin 2 (3V3)
+    # in the inner, on the routing grid (see route_pcb.py: x' 1.44 +
+    # 1.27 c, y' 5.40 + 1.27 r), three columns before the field so the
+    # courtyards clear, out of the channel between the socket and the plugs.
+    "JP1": Placement(GX(1), GY(0), 0),
+    "JP2": Placement(GX(17), GY(0), 0),
+    "JP3": Placement(GX(33), GY(0), 0),
+    # The ID EEPROM on the front under the socket's ID_SD and ID_SC pins
+    # (27 and 28, column 18), its pins along the rows: 5-8 (SDA, SCL,
+    # WP, VCC) in the upper row at columns 19 down to 16, SCL straight
+    # below pin 28 and SDA beside it under the channel to pin 27, 1-4
+    # (GND) in the lower row.  The pull-ups above the chip, pad 2 (the
+    # signal) down and pad 1 (3V3) up, just clear of its courtyard:
+    # SDA's and WP's over their pins, two columns apart as 0603
+    # courtyards need, SCL's right of the chip; C1 left of the chip by
+    # the VCC pin, half a column off the grid so the courtyards clear
+    # and half a row so its pads are within a stub of their cells.
+    # The write-protect jumper right of the chip over J3's GND column,
+    # pin 1 (WP) up, pin 2 (GND) below.
+    "U1": Placement(GX(17.5), GY(5.05), 90),
+    "R1": Placement(GX(19), GY(9.2), -90),
+    "R2": Placement(GX(21), GY(9.2), -90),
+    "R3": Placement(GX(17), GY(9.2), -90),
+    "C1": Placement(GX(14.5), GY(6.5), 90),
+    "JP4": Placement(GX(22), GY(6), 0),
 }
 
 #: Tracks and vias, as route_pcb.py sizes them.

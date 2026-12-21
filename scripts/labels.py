@@ -1,12 +1,12 @@
 """The board's silk labels, from the pin map: what each hole and pad carries.
 
 Every label is (text, x', y', angle, justify, size, side) in the tab
-frame, the side "F" or "B".  The
-socket's forty holes get two bands of text turned upright below the even
-row, the nearer band the even pins' and the farther the odd pins', each
-the Tiny Tapeout signal and the BCM GPIO ("ui0 G16"); a plug's pads get
-the signal above the pin 1-6 row and below the 7-12 row; each jumper's
-pins say what they are, the test point what it is.
+frame, the side "F" or "B".  The socket's forty holes get two bands of
+text turned upright below the even row, the nearer band the even pins'
+and the farther the odd pins', each the Tiny Tapeout signal the Pi's
+pin carries ("ui0") or the rail; a plug's pads get the Pi's GPIO
+("G16") above the pin 1-6 row and below the 7-12 row, and the plug
+its Tiny Tapeout name; each jumper's pins say what they are.
 """
 
 from __future__ import annotations
@@ -23,50 +23,50 @@ import pinmap
 SOCKET_PIN1 = (57.28, 27.04)
 SOCKET_ROWS = (27.04, 24.50)
 PITCH = 2.54
-#: The two label bands below the socket, y' of each band's centre.
-BAND_EVEN_Y, BAND_ODD_Y = 21.0, 15.95  # 7 characters at 0.8 run 4.9: clear of the pads and the jumpers' silk
+#: The two label bands below the socket, y' of each band's centre: three
+#: characters at 0.8 run about 2.4, the even band just clear of the
+#: pads and the odd band of it and of the pull-ups' pads below.
+BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
 #: The plugs' pad 1 x', the rows, and the label lines beside each row.
-PLUG_PIN1_X = (14.14, 37.00, 59.86)
+PLUG_PIN1_X = (19.22, 39.62, 59.86)
 PLUG_ROWS = (5.40, 2.86)
 PLUG_LABEL_Y = (6.9, 1.15)
 PLUG_TITLE_Y = 8.3
-#: The VCC jumpers stand in the plug rows at x' here: pin 1 (the plug's
-#: VCC) in the outer row, pin 2 (3V3) in the inner; so they are labelled
-#: as the plug pads are, "VCC" above and "3V3" below (a little further
-#: out, clear of the jumper's own silk), and the reference stands
-#: upright beside them: to the right, or left of the last, which ends
-#: at the board's edge.
-JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
+#: The VCC jumpers stand in the plug rows at x' here, left of each plug:
+#: pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner;
+#: so they are labelled as the plug pads are, "VCC" above and "3V3"
+#: below (a little further out, clear of the jumper's own silk), and
+#: the reference stands upright between the jumper and the plug.
+JUMPER_X = {"JP1": 2.71, "JP2": 23.03, "JP3": 43.35}
 JUMPER_LABEL_Y = (7.35, 0.9)
-JUMPER_REF_DX = {"JP1": 2.3, "JP2": 2.3, "JP3": -2.3}
-#: The write-protect jumper, on the front left of the EEPROM's pull-ups:
-#: pin 1 (WP) up, pin 2 (GND) below; each labelled on its left (the
-#: plug's title is on its right), the reference below the jumper.  Its
-#: test point further left, named on its left, the reference above.
-JP4_X, JP4_Y = 20.49, (11.75, 9.21)
-JP4_LABEL_X = 19.0
-TP1_AT = (15.41, 11.75)
-TP1_LABEL_X = 13.9
+JUMPER_REF_DX, JUMPER_REF_Y = 2.2, 4.13
+#: The write-protect jumper, on the front right of the EEPROM: pin 1
+#: (WP) up, pin 2 (GND) below; each labelled on its right, the
+#: reference upright on its left, between it and the chip.
+JP4_X, JP4_Y = 29.38, (13.02, 10.48)
+JP4_LABEL_X = 31.0
+JP4_REF_AT = (27.2, 11.75)
 #: Reference texts moved from where their libraries put them, and sized
-#: as the labels: (x', y', angle, size).  U1's on its body, on the back.
+#: as the labels: (x', y', angle, size).  U1's on its body.
 SMALL, SMALL_STROKE = 0.8, 0.12
-REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX["JP1"], 4.13, 90, SMALL),
-          "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX["JP2"], 4.13, 90, SMALL),
-          "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX["JP3"], 4.13, 90, SMALL),
-          "JP4": (JP4_X, 6.9, 0, SMALL), "TP1": (TP1_AT[0], 9.9, 0, SMALL),
-          "U1": (24.935, 18.1, 0, SMALL)}
+REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
+          "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
+          "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
+          "JP4": (JP4_REF_AT[0], JP4_REF_AT[1], 90, SMALL),
+          "U1": (23.665, 11.81, 0, SMALL)}
 #: The holes' references would sit over the edge and say nothing; the
 #: cluster's passives have no room for theirs at a legible size (the
 #: assembly drawing names them).
 HIDDEN_REFS = ("H1", "H2", "R1", "R2", "R3", "C1")
 LEGEND_X = 61.5
-#: The title on the back, over the channel right of the EEPROM's
-#: pull-ups, and the EEPROM named under its body.
-TITLE = ("RPi Pmod adapter v0", 38.0, 11.0, 0, "B")
-EEPROM_LABEL = ("ID EEPROM", 24.9, 13.9, 0, "B")
+LEGEND_Y = (19.3, 20.6, 21.9)   # "pins 1-39", "G = GPIO", "pins 2-40"
+#: The title on the back, clear of the write-protect jumper's holes,
+#: and the EEPROM named on the front left of the chip.
+TITLE = ("RPi Pmod adapter v0", 41.0, 12.0, 0, "B")
+EEPROM_LABEL = ("ID EEPROM", 17.5, 9.6, 0, "F")
 
 TITLE_SIZE, TITLE_STROKE = 1.0, 0.15
-PLUG_TITLE_SIZE = 0.9
+PLUG_TITLE_SIZE = 0.8   # at 0.9 the Out Pmod's title reaches the EEPROM's pads
 
 SHORT = {"ui_in": "ui", "uo_out": "uo", "uio": "io"}
 
@@ -76,17 +76,17 @@ def socket_pin_text(pin: int) -> str:
     if pin in pinmap.HEADER_3V3:
         return "3V3"
     if pin in pinmap.HEADER_5V:
-        return "5V nc"
+        return "5V"
     if pin in pinmap.HEADER_GND:
         return "GND"
     gpio = next(g for g, p in pinmap.HEADER_PIN.items() if p == pin)
     if gpio in pinmap.ID_EEPROM:
-        return f"{pinmap.ID_EEPROM[gpio][3:]} G{gpio}"   # ID_SD -> SD
+        return pinmap.ID_EEPROM[gpio][3:]   # ID_SD -> SD
     if gpio in pinmap.OPEN:
-        return f"G{gpio} nc"
+        return "nc"
     for plug in pinmap.PLUGS:
         if gpio in plug.gpio:
-            return f"{SHORT[plug.bank]}{plug.gpio.index(gpio)} G{gpio}"
+            return f"{SHORT[plug.bank]}{plug.gpio.index(gpio)}"
     raise ValueError(f"header pin {pin} is unaccounted for")
 
 
@@ -95,11 +95,12 @@ def socket_pin_at(pin: int) -> tuple[float, float]:
 
 
 def plug_pin_text(plug: pinmap.Plug, pin: int) -> str:
+    """The Pi's GPIO a plug pad goes to, or the rail."""
     if pin in pinmap.PMOD_GND:
         return "GND"
     if pin in pinmap.PMOD_VCC:
         return "VCC"
-    return f"{SHORT[plug.bank]}{pinmap.PMOD_PIN.index(pin)}"
+    return f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}"
 
 
 def plug_pin_at(index: int, pin: int) -> tuple[float, float]:
@@ -113,9 +114,9 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
         x, _ = socket_pin_at(pin)
         y = BAND_ODD_Y if pin % 2 else BAND_EVEN_Y
         out.append((socket_pin_text(pin), x, y, 90, "center", SMALL, "F"))
-    out.append(("pins 1-39", LEGEND_X, BAND_ODD_Y, 0, "center", SMALL, "F"))
-    out.append(("pins 2-40", LEGEND_X, BAND_EVEN_Y, 0, "center", SMALL, "F"))
-    out.append(("G = GPIO", LEGEND_X, (BAND_ODD_Y + BAND_EVEN_Y) / 2, 0, "center", SMALL, "F"))
+    out.append(("pins 1-39", LEGEND_X, LEGEND_Y[0], 0, "center", SMALL, "F"))
+    out.append(("G = GPIO", LEGEND_X, LEGEND_Y[1], 0, "center", SMALL, "F"))
+    out.append(("pins 2-40", LEGEND_X, LEGEND_Y[2], 0, "center", SMALL, "F"))
     for i, plug in enumerate(pinmap.PLUGS):
         for pin in range(1, 13):
             x, _ = plug_pin_at(i, pin)
@@ -125,9 +126,8 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
         x = JUMPER_X[plug.jumper]
         out.append(("VCC", x, JUMPER_LABEL_Y[0], 0, "center", SMALL, "F"))   # pin 1, the plug's VCC
         out.append(("3V3", x, JUMPER_LABEL_Y[1], 0, "center", SMALL, "F"))   # pin 2
-    out.append(("WP", JP4_LABEL_X, JP4_Y[0], 0, "right", SMALL, "F"))      # JP4 pin 1
-    out.append(("GND", JP4_LABEL_X, JP4_Y[1], 0, "right", SMALL, "F"))     # JP4 pin 2
-    out.append(("WP", TP1_LABEL_X, TP1_AT[1], 0, "right", SMALL, "F"))     # TP1
+    out.append(("WP", JP4_LABEL_X, JP4_Y[0], 0, "left", SMALL, "F"))       # JP4 pin 1
+    out.append(("GND", JP4_LABEL_X, JP4_Y[1], 0, "left", SMALL, "F"))      # JP4 pin 2
     out.append((EEPROM_LABEL[0], EEPROM_LABEL[1], EEPROM_LABEL[2], EEPROM_LABEL[3], "center", SMALL, EEPROM_LABEL[4]))
     out.append((TITLE[0], TITLE[1], TITLE[2], TITLE[3], "center", TITLE_SIZE, TITLE[4]))
     return out

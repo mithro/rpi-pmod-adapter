@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+"""Prove rpi-pmod-adapter.kicad_pcb is what it was meant to be.
+
+scripts/make_pcb.py builds the board with KiCad's own Python; this reads
+the .kicad_pcb text it wrote, on the host, without pcbnew, so the check
+does not lean on the code that made the board.  It asserts the geometry
+itself: the outline corner by corner with its arcs (the Raspmod THT
+board's), the Pi socket's pads 1, 2 and 39 where the Pi's pins are (a
+flipped footprint can mirror pad 2 to the wrong side of pad 1 and still
+look right from above), the plugs' twelve pads each on the Pmod pad
+field, the two holes on the Pi's MT4 and MT3, the socket under the board
+and everything else on top, every pad's net the schematic's (from the
+netlist kicad-cli exported), every footprint carrying its symbol's uuid,
+every pad 0.5 mm in from the edge and every courtyard on the board (the
+plugs' excepted, they overhang the plug edge by design), no two
+courtyards overlapping, the title block and the silk line, the committed
+board byte for byte equal to a fresh one, and KiCad's DRC report free of
+errors other than the unrouted connections, counted.
+
+Run: scripts/kicad10.sh pcb-check
+     (which writes tmp/drc.txt, tmp/netlist.net and tmp/regen.kicad_pcb first)
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
+
+import sexp
+from sexp import find, find_all
+
+ROOT = Path(__file__).resolve().parent.parent
+NAME = "rpi-pmod-adapter"
+PCB = ROOT / f"{NAME}.kicad_pcb"
+REGEN = ROOT / "tmp/regen.kicad_pcb"
+NETLIST = ROOT / "tmp/netlist.net"
+DRC_REPORT = ROOT / "tmp/drc.txt"
+
+#: Tab frame: x' along the header, y' up from the plug edge; KiCad's y
+#: runs down.  Pin 1 of the Pi's header is at (57.28, 27.04).
+FX, FY = 78.6, 73.1
+TOL = 0.01
+
+#: The outline, counter-clockwise, (x', y', corner radius).
+OUTLINE = [(-19.35, 0, 2), (65.65, 0, 2), (65.65, 29.5, 2), (0.65, 29.5, 2),
+           (0.65, 22.0, 1), (-19.35, 22.0, 2)]
+SOCKET = ("Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical", "B.Cu")
+PLUG = ("TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER", "F.Cu")
+#: The Pi's pins 1, 2 and 39, where the socket's pads of those numbers sit.
+SOCKET_PADS = {"1": (57.28, 27.04), "2": (57.28, 24.50), "39": (9.02, 27.04)}
+#: The plug pad fields, one per plug: six columns 2.54 apart by the rows
+#: 2.86 and 5.40, the Pmod pitch from a Tiny Tapeout demoboard's hosts.
+PLUG_FIELDS = {
+    ref: {(round(x0 + 2.54 * i, 2), y) for i in range(6) for y in (2.86, 5.40)}
+    for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
+}
+HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
+HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
+HOLE_DRILL = 2.75
+#: Copper this far in from the edge; the plugs' pads are exempt, they sit
+#: at the plug edge by design, and so are their courtyards.
+EDGE_CLEARANCE = 0.5
+OVERHANGS = ("J2", "J3", "J4")
+TITLE_BLOCK = {"title": "RPi Pmod adapter", "rev": "v0", "date": "2026-12-21", "company": f"mithro/{NAME}"}
+THICKNESS = 1.6
+SILK = "RPi Pmod adapter v0"
+#: DRC findings the board accepts: the plug footprint's own silk (the
+#: library's, on the back), and the connections not yet routed.
+DRC_ACCEPTED = {"silk_over_copper", "nonmirrored_text_on_back_layer", "unconnected_items"}
+DRC_SEVERITIES = ("error", "warning", "info", "exclusion", "ignore")
+COPPER = re.compile(r'^[FB]\.Cu$|^In\d+\.Cu$|^\*\.Cu$')
+
+
+def fail(msg: str) -> None:
+    raise SystemExit(f"FAIL {msg}")
+
+
+# ---------------------------------------------------------------------------
+# the s-expressions, as sexp.py reads them: strings are str, numbers are
+# int or _Num (a float), bare tokens are Sym
+# ---------------------------------------------------------------------------
+
+def children(node, head: str) -> list:
+    return find_all(node, head)
+
+
+def child(node, head: str):
+    return find(node, head)
+
+
+def nums(node) -> list[float]:
+    return [float(v) for v in node[1:] if not isinstance(v, (sexp.Sym, str))] if node else []
+
+
+def text(v) -> str:
+    return str(v)
+
+
+def layer(node) -> str:
+    return text(child(node, "layer")[1])
+
+
+def tab(kx: float, ky: float) -> tuple[float, float]:
+    """KiCad millimetres to the tab frame."""
+    return kx - FX, FY - ky
+
+
+def close(a, b) -> bool:
+    return math.dist(a, b) <= TOL
+
+
+# ---------------------------------------------------------------------------
+# footprints: KiCad keeps a footprint's pads and graphics in its own frame,
+# already mirrored if it was flipped; the board position is the footprint's
+# origin plus that point turned by the footprint's angle (KiCad's angles
+# run anticlockwise on screen, with y down).
+# ---------------------------------------------------------------------------
+
+class Footprint:
+    def __init__(self, node):
+        self.node = node
+        self.lib = text(node[1])
+        self.layer = layer(node)
+        at = nums(child(node, "at"))
+        self.x, self.y = at[0], at[1]
+        self.angle = at[2] if len(at) > 2 else 0.0
+        props = {text(p[1]): text(p[2]) for p in children(node, "property") if len(p) > 2}
+        self.ref = props["Reference"]
+        self.value = props.get("Value", "")
+        self.path = text(child(node, "path")[1]) if child(node, "path") else ""
+
+    def place(self, lx: float, ly: float) -> tuple[float, float]:
+        """A point in the footprint's frame to the tab frame."""
+        a = math.radians(self.angle)
+        kx = self.x + lx * math.cos(a) + ly * math.sin(a)
+        ky = self.y - lx * math.sin(a) + ly * math.cos(a)
+        return tab(kx, ky)
+
+    def pads(self) -> list:
+        return children(self.node, "pad")
+
+    def pad_centre(self, pad) -> tuple[float, float]:
+        return self.place(*nums(child(pad, "at"))[:2])
+
+    def drawing(self, match) -> list:
+        """The footprint's lines and circles on the layers match accepts."""
+        return [g for g in self.node if isinstance(g, list) and g
+                and g[0] in (sexp.Sym(h) for h in ("fp_line", "fp_circle", "fp_rect", "fp_poly", "fp_arc"))
+                and child(g, "layer") and match(layer(g))]
+
+
+def footprints(board) -> dict[str, Footprint]:
+    out = {}
+    for node in children(board, "footprint"):
+        fp = Footprint(node)
+        if fp.ref in out:
+            fail(f"two footprints are {fp.ref}")
+        out[fp.ref] = fp
+    return out
+
+
+# ---------------------------------------------------------------------------
+# outline geometry
+# ---------------------------------------------------------------------------
+
+def circle_through(a, b, c) -> tuple[tuple[float, float], float]:
+    (ax, ay), (bx, by), (cx, cy) = a, b, c
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-12:
+        fail(f"arc {a} {b} {c} is straight")
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay)
+          + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx)
+          + (cx * cx + cy * cy) * (bx - ax)) / d
+    return (ux, uy), math.dist((ux, uy), a)
+
+
+def arc_points(start, mid, end, step=math.radians(1)) -> list[tuple[float, float]]:
+    """An arc from start through mid to end, as points a degree apart."""
+    c, r = circle_through(start, mid, end)
+    a0, am, a1 = (math.atan2(p[1] - c[1], p[0] - c[0]) for p in (start, mid, end))
+    sweep = (a1 - a0) % math.tau
+    if (am - a0) % math.tau > sweep:          # mid not on the anticlockwise way
+        sweep -= math.tau
+    n = max(2, math.ceil(abs(sweep) / step))
+    return [(c[0] + r * math.cos(a0 + sweep * i / n), c[1] + r * math.sin(a0 + sweep * i / n))
+            for i in range(n + 1)]
+
+
+def edges(board) -> tuple[list, list]:
+    """The Edge.Cuts lines and arcs, tab frame: [(start, end)], [(start, mid, end)]."""
+    lines, arcs = [], []
+    for node in board:
+        if not (isinstance(node, list) and node and isinstance(node[0], sexp.Sym)
+                and node[0].name.startswith("gr_") and child(node, "layer") and layer(node) == "Edge.Cuts"):
+            continue
+        pts = {k: tab(*nums(child(node, k))) for k in ("start", "mid", "end") if child(node, k)}
+        if node[0].name == "gr_line":
+            lines.append((pts["start"], pts["end"]))
+        elif node[0].name == "gr_arc":
+            arcs.append((pts["start"], pts["mid"], pts["end"]))
+        else:
+            fail(f"Edge.Cuts has a {node[0].name}")
+    return lines, arcs
+
+
+def outline_chain(board) -> list[tuple[float, float]]:
+    """The Edge.Cuts pieces joined end to end into one closed polyline."""
+    lines, arcs = edges(board)
+    pieces = [[a, b] for a, b in lines] + [arc_points(*a) for a in arcs]
+    chain = pieces.pop(0)
+    while pieces:
+        for i, piece in enumerate(pieces):
+            if close(piece[0], chain[-1]):
+                chain.extend(piece[1:])
+            elif close(piece[-1], chain[-1]):
+                chain.extend(reversed(piece[:-1]))
+            else:
+                continue
+            pieces.pop(i)
+            break
+        else:
+            fail("the outline does not join up")
+    if not close(chain[0], chain[-1]):
+        fail("the outline is not closed")
+    return chain
+
+
+def inside(poly, p) -> bool:
+    x, y = p
+    hit = False
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+            hit = not hit
+    return hit
+
+
+def point_segment(p, a, b) -> float:
+    (px, py), (ax, ay), (bx, by) = p, a, b
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.dist(p, (ax + t * dx, ay + t * dy))
+
+
+def edge_distance(chain, p) -> float:
+    return min(point_segment(p, a, b) for a, b in zip(chain, chain[1:]))
+
+
+# ---------------------------------------------------------------------------
+# the tests
+# ---------------------------------------------------------------------------
+
+def test_outline(board):
+    """Each corner's arc tangent to its two sides, at its radius, the right
+    way round, and a straight line between consecutive corners' arcs."""
+    want = OUTLINE
+    lines, arcs = edges(board)
+    n = len(want)
+    if len(lines) != n or len(arcs) != n:
+        fail(f"Edge.Cuts has {len(lines)} lines and {len(arcs)} arcs, not {n} and {n}")
+    tangents = []
+    for i, (vx, vy, r) in enumerate(want):
+        v = (vx, vy)
+        ends = []
+        for j in (i - 1, (i + 1) % n):
+            q = want[j][:2]
+            length = math.dist(v, q)
+            ends.append((vx + r * (q[0] - vx) / length, vy + r * (q[1] - vy) / length))
+        tangents.append(ends)
+    chamfered = [p for t1, t2 in tangents for p in (t1, t2)]
+    for i, (vx, vy, r) in enumerate(want):
+        t1, t2 = tangents[i]
+        arc = next((a for a in arcs if (close(a[0], t1) and close(a[2], t2))
+                    or (close(a[0], t2) and close(a[2], t1))), None)
+        if arc is None:
+            fail(f"no arc from {t1} to {t2} at corner ({vx}, {vy})")
+        c, radius = circle_through(*arc)
+        if abs(radius - r) > TOL:
+            fail(f"corner ({vx}, {vy}) has radius {radius:.3f}, not {r}")
+        for t, side_end in ((t1, want[i - 1][:2]), (t2, want[(i + 1) % n][:2])):
+            dx, dy = side_end[0] - vx, side_end[1] - vy
+            along = ((c[0] - t[0]) * dx + (c[1] - t[1]) * dy) / math.hypot(dx, dy)
+            if abs(along) > TOL:
+                fail(f"the arc at ({vx}, {vy}) is not tangent to the side to {side_end}")
+        (px, py), (nx, ny) = want[i - 1][:2], want[(i + 1) % n][:2]
+        convex = (vx - px) * (ny - vy) - (vy - py) * (nx - vx) > 0
+        out = not inside(chamfered, arc[1])
+        if out != convex:
+            fail(f"the arc at ({vx}, {vy}) bends the wrong way (mid-point {arc[1][0]:.3f}, {arc[1][1]:.3f})")
+        a, b = t2, tangents[(i + 1) % n][0]
+        if not any((close(p, a) and close(q, b)) or (close(p, b) and close(q, a)) for p, q in lines):
+            fail(f"no edge line from {a} to {b}")
+
+
+def _k(p):
+    return (round(p[0], 2), round(p[1], 2))
+
+
+def test_socket(fps):
+    lib, side = SOCKET
+    fp = fps.get("J1")
+    if fp is None or fp.lib != lib or fp.layer != side:
+        fail(f"J1 is {fp and (fp.lib, fp.layer)}, not {(lib, side)}")
+    for number, want in SOCKET_PADS.items():
+        holes = [fp.pad_centre(p) for p in fp.pads() if text(p[1]) == number and text(p[2]) == "thru_hole"]
+        if len(holes) != 1 or not close(holes[0], want):
+            fail(f"J1 pad {number} is at {holes}, not {want}")
+
+
+def test_plugs(fps):
+    lib, side = PLUG
+    for ref, field in PLUG_FIELDS.items():
+        fp = fps.get(ref)
+        if fp is None or fp.lib != lib or fp.layer != side:
+            fail(f"{ref} is {fp and (fp.lib, fp.layer)}, not {(lib, side)}")
+        # A model the image cannot resolve renders as bare pads.
+        models = [text(m[1]) for m in children(fp.node, "model")]
+        if not models or not all(m.startswith("${KICAD10_3DMODEL_DIR}/") and m.endswith(".step") for m in models):
+            fail(f"{ref}'s 3D model is {models}, not a KiCad 10 STEP")
+        got = sorted(fp.pad_centre(p) for p in fp.pads())
+        want = sorted(field)
+        if len(got) != 12 or not all(close(g, w) for g, w in zip(got, want)):
+            fail(f"{ref}'s pads are at {[_k(g) for g in got]}, not {want}")
+
+
+def test_holes(fps):
+    for ref, want in HOLES.items():
+        fp = fps.get(ref)
+        if fp is None or fp.lib != HOLE:
+            fail(f"{ref} is {fp and fp.lib}, not {HOLE}")
+        pads = fp.pads()
+        drills = [nums(child(p, "drill"))[0] for p in pads]
+        if len(pads) != 1 or not close(fp.pad_centre(pads[0]), want) or drills != [HOLE_DRILL]:
+            fail(f"{ref}'s hole is {[fp.pad_centre(p) for p in pads]} drill {drills}, not {want} drill {HOLE_DRILL}")
+
+
+def read_netlist(path: Path):
+    """(ref -> (value, footprint, uuid), (ref, pad) -> net name, unrouted count)."""
+    doc = sexp.parse(path.read_text())
+    parts, nets, unrouted = {}, {}, 0
+    for comp in children(child(doc, "components"), "comp"):
+        parts[text(child(comp, "ref")[1])] = (text(child(comp, "value")[1]), text(child(comp, "footprint")[1]),
+                                              text(child(comp, "tstamps")[1]))
+    for net in children(child(doc, "nets"), "net"):
+        name = text(child(net, "name")[1])
+        nodes = children(net, "node")
+        unrouted += max(0, len(nodes) - 1)
+        for node in nodes:
+            nets[(text(child(node, "ref")[1]), text(child(node, "pin")[1]))] = name
+    return parts, nets, unrouted
+
+
+def test_parts(fps, parts, nets):
+    """The schematic's parts and no others, each its symbol's footprint and
+    value, carrying the symbol's uuid, the socket under the board and all
+    else on top, and every pad on the schematic's net."""
+    if set(fps) != set(parts):
+        fail(f"the footprints are {sorted(fps)}, the schematic's parts {sorted(parts)}")
+    for ref, fp in fps.items():
+        value, footprint, uuid = parts[ref]
+        if fp.lib != footprint or fp.value != value:
+            fail(f"{ref} is {fp.lib} {fp.value!r}, the schematic says {footprint} {value!r}")
+        if fp.path != "/" + uuid:
+            fail(f"{ref}'s path is {fp.path!r}, its symbol's uuid {uuid}")
+        if fp.layer != ("B.Cu" if ref == "J1" else "F.Cu"):
+            fail(f"{ref} is on {fp.layer}")
+        for pad in fp.pads():
+            number = text(pad[1])
+            net = child(pad, "net")
+            got = text(net[-1]) if net else ""  # KiCad 10 writes (net "name")
+            want = nets.get((ref, number), "")
+            if number == "":
+                continue  # a hole's land has no number and no net
+            if got != want:
+                fail(f"{ref} pad {number} is on {got!r}, the schematic says {want!r}")
+
+
+def test_nothing_else(board):
+    for head in ("segment", "arc", "via", "zone"):
+        if children(board, head):
+            fail(f"the board has {len(children(board, head))} {head}(s)")
+    for node in board:
+        if isinstance(node, list) and node and isinstance(node[0], sexp.Sym) and node[0].name.startswith("gr_") \
+                and child(node, "layer") and COPPER.match(layer(node)):
+            fail(f"a {node[0].name} on {layer(node)}")
+    texts = children(board, "gr_text")
+    if len(texts) != 1 or text(texts[0][1]) != SILK or layer(texts[0]) != "F.SilkS":
+        fail(f"the board's text is {[(text(t[1]), layer(t)) for t in texts]}, not one {SILK!r} on F.SilkS")
+
+
+def pad_outline(fp: Footprint, pad) -> list[tuple[float, float]]:
+    """A pad's corners (its bounding box in its own frame), tab frame."""
+    x, y = nums(child(pad, "at"))[:2]
+    w, h = nums(child(pad, "size"))[:2]
+    prot = nums(child(pad, "at"))[2] if len(nums(child(pad, "at"))) > 2 else fp.angle
+    a = math.radians(prot - fp.angle)
+    out = []
+    for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)):
+        lx = x + dx * math.cos(a) + dy * math.sin(a)
+        ly = y - dx * math.sin(a) + dy * math.cos(a)
+        out.append(fp.place(lx, ly))
+    return out
+
+
+def courtyard(fp: Footprint) -> list[tuple[float, float]]:
+    """The courtyard's bounding box corners, tab frame; empty without one."""
+    pts = []
+    for g in fp.drawing(lambda l: l.endswith(".CrtYd")):
+        for key in ("start", "end", "center"):
+            if child(g, key):
+                pts.append(fp.place(*nums(child(g, key))[:2]))
+        if child(g, "pts"):
+            for xy in children(child(g, "pts"), "xy"):
+                pts.append(fp.place(*nums(xy)))
+    if not pts:
+        return []
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]
+
+
+def test_edge_clearance(board, fps):
+    chain = outline_chain(board)
+    for ref, fp in fps.items():
+        for pad in fp.pads():
+            for p in pad_outline(fp, pad):
+                if not inside(chain, p):
+                    if ref in OVERHANGS:
+                        continue
+                    fail(f"{ref} pad {text(pad[1])} is off the board at {_k(p)}")
+                d = edge_distance(chain, p)
+                if d < EDGE_CLEARANCE - TOL and ref not in OVERHANGS:
+                    fail(f"{ref} pad {text(pad[1])} is {d:.2f} from the edge at {_k(p)}")
+
+
+def test_courtyards(board, fps):
+    chain = outline_chain(board)
+    boxes = {}
+    for ref, fp in fps.items():
+        box = courtyard(fp)
+        if not box:
+            fail(f"{ref} has no courtyard")
+        boxes[ref] = box
+        if ref not in OVERHANGS and not all(inside(chain, p) for p in box):
+            fail(f"{ref}'s courtyard leaves the board: {[_k(p) for p in box]}")
+    refs = sorted(boxes)
+    for i, a in enumerate(refs):
+        for b in refs[i + 1:]:
+            (ax0, ay0), _, (ax1, ay1), _ = boxes[a]
+            (bx0, by0), _, (bx1, by1), _ = boxes[b]
+            if ax0 < bx1 - TOL and bx0 < ax1 - TOL and ay0 < by1 - TOL and by0 < ay1 - TOL:
+                fail(f"{a}'s and {b}'s courtyards overlap")
+
+
+def test_header(board):
+    tb = child(board, "title_block")
+    got = {text(x[0]): text(x[1]) for x in tb[1:] if isinstance(x, list) and len(x) == 2} if tb else {}
+    for key, want in TITLE_BLOCK.items():
+        if got.get(key) != want:
+            fail(f"title block {key} is {got.get(key)!r}, not {want!r}")
+    thickness = nums(child(child(board, "general"), "thickness"))
+    if thickness != [THICKNESS]:
+        fail(f"board thickness is {thickness}, not {THICKNESS}")
+
+
+def test_regenerated():
+    if not REGEN.exists():
+        fail(f"{REGEN.relative_to(ROOT)} is missing: run scripts/kicad10.sh pcb-check")
+    if REGEN.read_bytes() != PCB.read_bytes():
+        fail(f"{PCB.name} differs from a fresh {REGEN.relative_to(ROOT)}: regenerate and commit it")
+
+
+def test_drc(report: Path, unrouted: int):
+    """KiCad's DRC found nothing but the accepted kinds, and exactly the
+    unrouted connections the netlist implies."""
+    if not report.exists():
+        fail(f"{report.relative_to(ROOT)} is missing: run scripts/kicad10.sh pcb-check")
+    lines = report.read_text().splitlines()
+    if not lines or not lines[0].startswith("** Drc report for"):
+        fail(f"{report} is not a KiCad DRC report")
+    kinds: dict[str, list[str]] = {}
+    for i, line in enumerate(lines):
+        m = re.match(r'^\[(\w+)\]: (.*)$', line)
+        if m:
+            sev = next((lines[j] for j in (i + 1, i + 2) if j < len(lines) and lines[j].startswith("    ; ")), "")
+            kinds.setdefault(m.group(1), []).append(sev.strip("; "))
+    bad = {k: v for k, v in kinds.items() if k not in DRC_ACCEPTED}
+    if bad:
+        fail(f"DRC reports {', '.join(f'{len(v)} {k}' for k, v in bad.items())}; see {report.relative_to(ROOT)}")
+    got = len(kinds.get("unconnected_items", []))
+    if got != unrouted:
+        fail(f"DRC counts {got} unrouted connections, the netlist implies {unrouted}")
+    parity = next((l for l in lines if "parity" in l.lower() and "Found" in l), None)
+    return got, parity
+
+
+def main() -> int:
+    board = sexp.parse(PCB.read_text())
+    fps = footprints(board)
+    parts, nets, unrouted = read_netlist(NETLIST)
+    test_outline(board)
+    test_socket(fps)
+    test_plugs(fps)
+    test_holes(fps)
+    test_parts(fps, parts, nets)
+    test_nothing_else(board)
+    test_edge_clearance(board, fps)
+    test_courtyards(board, fps)
+    test_header(board)
+    test_regenerated()
+    got, _ = test_drc(DRC_REPORT, unrouted)
+    print(f"{PCB.name}: outline, {len(fps)} footprints, {len(nets)} pad nets, courtyards, "
+          f"edge clearance, title block, regeneration and DRC checked: OK ({got} connections still to route)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

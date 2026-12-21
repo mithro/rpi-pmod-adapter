@@ -58,7 +58,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,12p "$0"
+    sed -n 2,13p "$0"
     exit 2
     ;;
 esac

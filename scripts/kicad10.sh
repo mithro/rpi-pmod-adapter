@@ -15,6 +15,8 @@
 #                                     scripts/check_pcb.py; reports into tmp/
 #   scripts/kicad10.sh pcb-images     3D renders top, bottom, iso and side-on,
 #                                     into images/
+#   scripts/kicad10.sh assembly       3D renders of the board on a simplified
+#                                     Pi 4B and Arty A7, into images/
 #   scripts/kicad10.sh py <script>    a script under KiCad's Python
 #   scripts/kicad10.sh -- <args...>   any kicad-cli invocation
 #
@@ -80,6 +82,26 @@ case "${1:-}" in
     run kicad-cli pcb render --rotate -90,0,0 -w 1600 -h 900 --quality high \
         --floor --background opaque -o images/pcb-side.png "$PCB"
     ;;
+  assembly)
+    # The board on a simplified Pi 4B and Arty A7: the models from the
+    # host's CadQuery, the copy of the board from pcbnew, the renders.
+    uv run --no-project --with cadquery python -I scripts/make_models.py
+    run python3 scripts/render_assembly.py
+    A=tmp/assembly/rpi-pmod-adapter.kicad_pcb
+    # No floor: KiCad lays it at the board's underside, and the Pi and
+    # the Arty are below that.
+    run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.6 -w 1600 -h 1000 \
+        --quality high --background opaque -o images/assembly-iso.png "$A"
+    run kicad-cli pcb render --side top --zoom 0.38 -w 1600 -h 1000 --quality high \
+        --background opaque -o images/assembly-top.png "$A"
+    # Along the header from the pin-1 end: the Pi, the adapter and the
+    # Arty stacked, plugs into hosts.
+    run kicad-cli pcb render --rotate -90,0,-90 --zoom 0.75 -w 1600 -h 600 --quality high \
+        --background opaque -o images/assembly-end.png "$A"
+    # From over the Arty, looking back at the plugs going into its hosts.
+    run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
+        --quality high --background opaque -o images/assembly-plugs.png "$A"
+    ;;
   py)
     shift
     run python3 "$@"
@@ -89,7 +111,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,19p "$0"
+    sed -n 2,21p "$0"
     exit 2
     ;;
 esac

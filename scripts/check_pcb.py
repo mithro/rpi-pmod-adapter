@@ -731,7 +731,11 @@ def test_regenerated():
         fail(f"{PCB.name} differs from a fresh {REGEN.relative_to(ROOT)}: regenerate and commit it")
 
 
-SOCKET_PAD = re.compile(r'^PTH pad \d+ \[[^\]]*\] of J1$')
+#: What DRC names at each end of a connection the Pi makes: a socket pad
+#: or the nearest track or via of that pad's island (never another
+#: part's pad: an island without a socket pad would be one more
+#: unrouted connection than the Pi makes, which the count catches).
+SOCKET_PAD = re.compile(r'^(PTH pad \d+ \[[^\]]*\] of J1|Track \[[^\]]*\] on [FB]\.Cu, length [\d.]+ mm|Via \[[^\]]*\] .*)$')
 
 
 def test_drc(report: Path, unrouted: int, pi_joined: int | None):

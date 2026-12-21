@@ -26,15 +26,18 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   the plug's Tiny Tapeout name above.
 - Routed by `scripts/route_pcb.py` on a 1.27 mm grid over the two copper
   layers, every through-hole pad on the grid and the SMD pads within a
-  short stub of it: a negotiated-congestion maze router (each
-  net by Dijkstra, over and over with the others in place, a cell two nets
-  want priced higher each round) gives a nearly legal routing; OR-tools'
+  short stub of it: a negotiated-congestion maze router (each net by
+  Dijkstra, over and over with the others in place, a cell two nets want
+  priced higher each round) gives a nearly legal routing; OR-tools'
   CP-SAT re-solves a patch of the board around each cell still shared,
   with the rest fixed, until none is; then it keeps re-solving random
-  patches, keeping each result that is no worse, to cut vias, crossings (a
-  cell carrying one net per layer) and copper length, in that order of
-  weight.  The result, `routes.json`, is 99 tracks and 25 vias for the 33
-  nets, which `make_pcb.py` lays onto the board.
+  patches, keeping each result that is no worse, to cut vias, crossings
+  (a cell carrying one net per layer) and copper length, in that order
+  of weight.  The Pi joins its own header pins of a net (its GND pins,
+  its 3V3 pins), so the board routes every other pad to some socket pin
+  and never one socket pin to another.  The result, `routes.json`, is
+  84 tracks and 24 vias for the 32 nets, which `make_pcb.py` lays onto
+  the board.
 
 ![The board from above](images/pcb-top.png)
 ![The board from below](images/pcb-bottom.png)

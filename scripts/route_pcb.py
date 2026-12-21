@@ -663,11 +663,15 @@ def resolve(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, seed
             else:
                 order = list(subset)
                 random.Random(seed + attempts).shuffle(order)
-                found = maze_route(grid, order, graphs, rounds=300, seed=seed + attempts, fixed=fixed)
-                still = shared_cells({**others, **found})
-                status = "clean" if not still else f"{len(still)} cells still shared"
-                if len(still) >= len(shared):
-                    found = None
+                try:
+                    found = maze_route(grid, order, graphs, rounds=300, seed=seed + attempts, fixed=fixed)
+                except SystemExit as boxed:    # a net walled in by the fixed copper
+                    found, status = None, str(boxed)
+                else:
+                    still = shared_cells({**others, **found})
+                    status = "clean" if not still else f"{len(still)} cells still shared"
+                    if len(still) >= len(shared):
+                        found = None
             say(f"  cell {cell} shared by {', '.join(fighting)}: {len(subset)} nets within {radius} "
                 f"{'re-solved' if how == 'sat' else 're-negotiated'}, {status} in {round(time.time() - t0)} s "
                 f"({len(shared)} shared cells left)")

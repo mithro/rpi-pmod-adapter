@@ -75,6 +75,9 @@ def check() -> None:
         if g in seen:
             raise ValueError(f"GPIO{g} on both {seen[g]} and {net}")
         seen[g] = net
+    for plug in PLUGS:
+        if len(plug.gpio) != len(PMOD_PIN):
+            raise ValueError(f"{plug.ref} lists {len(plug.gpio)} GPIOs for {len(PMOD_PIN)} bits")
     missing = sorted(set(range(28)) - set(seen) - set(OPEN))
     if missing:
         raise ValueError(f"GPIO with no net and not listed as open: {missing}")

@@ -185,6 +185,8 @@ class Sheet:
             px, py, prot = float(lat[1]), float(lat[2]), int(lat[3])
             if pname in prop_at:
                 px, py = prop_at[pname]
+            if rot == 180:  # the text follows the symbol to its other side
+                px, py = -px, -py
             node = [S("property"), pname, pvalue, [S("at"), mm(sx + px), mm(sy - py), prot]]
             if hide:
                 node.append([S("hide"), S("yes")])

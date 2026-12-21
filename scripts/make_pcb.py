@@ -216,10 +216,6 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     fp.SetReference(part.ref)
     fp.SetValue(part.value)
     fp.SetPath(pcbnew.KIID_PATH("/" + part.uuid))
-    if part.ref in labels.JUMPER_X:
-        # The library puts the reference above the header, under the
-        # socket's label bands: below it instead.
-        fp.Reference().SetPosition(at(p.x, labels.JUMPER_REF_Y))
     # The symbol's text fields, so KiCad's parity check finds them equal.
     for field in fp.GetFields():
         if field.GetName() in part.fields:
@@ -231,6 +227,15 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     if p.flip:
         fp.Flip(pos, pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
     fp.SetOrientationDegrees(p.rot)
+    if part.ref in labels.JUMPER_X:
+        # The library puts the reference above the header, under the
+        # socket's label bands: below it instead.  After the placement:
+        # SetPosition moves the footprint's texts along with it.
+        fp.Reference().SetPosition(at(p.x, labels.JUMPER_REF_Y))
+    if part.ref in ("H1", "H2"):
+        # Their references would sit above the lands, over the edge, and
+        # say nothing a hole needs said.
+        fp.Reference().SetVisible(False)
     for pad in fp.Pads():
         net = part.nets.get(pad.GetNumber())
         if net is not None:

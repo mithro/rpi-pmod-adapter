@@ -93,6 +93,7 @@ SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 #: lines (pins 1-6 above their row, 7-12 below theirs), tab frame.
 BANDS = {0: 21.0, 1: 15.95}
 PLUG_LINES = (6.9, 1.15)
+JUMPERS = {"JP1": 19.20, "JP2": 42.10, "JP3": 62.90}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
 #: own GND pads and its unmirrored reference (the library's), and the
@@ -160,6 +161,10 @@ class Footprint:
         self.angle = at[2] if len(at) > 2 else 0.0
         props = {text(p[1]): text(p[2]) for p in children(node, "property") if len(p) > 2}
         self.ref = props["Reference"]
+        ref = next(p for p in children(node, "property") if text(p[1]) == "Reference")
+        #: The reference text's position, tab frame, or None when hidden.
+        self.ref_at = None if child(ref, "hide") and text(child(ref, "hide")[1]) == "yes" \
+            else self.place(*nums(child(ref, "at"))[:2])
         self.value = props.get("Value", "")
         self.path = text(child(node, "path")[1]) if child(node, "path") else ""
 
@@ -409,6 +414,15 @@ def test_parts(fps, parts, nets):
                 fail(f"{ref} pad {number} is on {got!r}, the schematic says {want!r}")
 
 
+def test_references(board, fps):
+    """Every visible reference designator on the board: a text moved before
+    its footprint is placed lands far outside, and no DRC check says so."""
+    chain = outline_chain(board)
+    for ref, fp in fps.items():
+        if fp.ref_at is not None and not inside(chain, fp.ref_at):
+            fail(f"{ref}'s reference text is off the board at {_k(fp.ref_at)}")
+
+
 def test_placed(fps):
     """The schematic's own parts where the layout puts them: at the table's
     origin and angle, the EEPROM cluster on the tab, each VCC jumper
@@ -463,22 +477,25 @@ def test_labels(board):
     for t in children(board, "gr_text"):
         if layer(t) != "F.SilkS":
             fail(f"text {text(t[1])!r} on {layer(t)}")
-        texts.setdefault(text(t[1]), []).append(tab(*nums(child(t, "at"))[:2]))
-    def expect(label, x, y):
-        hits = [p for p in texts.get(label, []) if close(p, (x, y))]
+        at_ = nums(child(t, "at"))
+        texts.setdefault(text(t[1]), []).append((*tab(*at_[:2]), at_[2] if len(at_) > 2 else 0.0))
+    def expect(label, x, y, angle=0):
+        hits = [p for p in texts.get(label, []) if close(p[:2], (x, y)) and p[2] % 360 == angle]
         if len(hits) != 1:
-            fail(f"label {label!r} at {(x, y)}: {texts.get(label, [])}")
+            fail(f"label {label!r} at {(x, y)} angle {angle}: {texts.get(label, [])}")
     for pin in range(1, 41):
         x = SOCKET_PIN1[0] - PITCH * ((pin - 1) // 2)
-        expect(socket_label(pin), x, BANDS[pin % 2])
+        expect(socket_label(pin), x, BANDS[pin % 2], 90)
     for plug, x1 in zip(pinmap.PLUGS, (14.14, 37.00, 59.86)):
         for pin in range(1, 13):
             x = x1 - PITCH * ((pin - 1) % 6)
             label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
                      else f"{SIGNAL[plug.bank]}{pinmap.PMOD_PIN.index(pin)}")
             expect(label, x, PLUG_LINES[0 if pin <= 6 else 1])
-        if plug.vcc_net not in texts or "3V3" not in texts:
-            fail(f"{plug.jumper}'s labels {plug.vcc_net!r} and '3V3' are not both on the silk")
+        jx = JUMPERS[plug.jumper]
+        side = -1.7 if plug.jumper == "JP3" else 1.7   # the last jumper is labelled on its left
+        expect(plug.vcc_net, jx + side, 12.0)
+        expect("3V3", jx + side, 12.0 - PITCH)
     if SILK not in texts:
         fail(f"the title {SILK!r} is not on the silk")
 
@@ -620,6 +637,7 @@ def main() -> int:
     test_holes(fps)
     test_parts(fps, parts, nets)
     test_placed(fps)
+    test_references(board, fps)
     test_nothing_else(board)
     test_labels(board)
     test_edge_clearance(board, fps)

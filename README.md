@@ -12,16 +12,31 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
 
 ![The schematic](images/schematic.svg)
 
+- [Board](rpi-pmod-adapter.kicad_pcb), placed by `scripts/make_pcb.py` from
+  the schematic's netlist on the Raspmod THT outline: the 2x20 socket under
+  the board onto the Pi, the three Pmod plugs under the far edge, the ID
+  EEPROM on the tab beside pin 40, a VCC jumper beside each plug.  Not yet
+  routed.
+
+![The board from above](images/pcb-top.png)
+![The board from below](images/pcb-bottom.png)
+![The board, isometric](images/pcb-iso.png)
+![The board side-on](images/pcb-side.png)
+
 ## Working on it
 
-The schematic is generated, so change `scripts/pinmap.py` or
-`scripts/make_schematic.py` rather than the `.kicad_sch`.  KiCad 10 runs
+The schematic and the board are generated, so change `scripts/pinmap.py`,
+`scripts/make_schematic.py` or `scripts/make_pcb.py` rather than the
+`.kicad_sch` or `.kicad_pcb`.  KiCad 10 runs
 from its Docker image, through `scripts/kicad10.sh`:
 
 ```sh
 scripts/kicad10.sh schematic   # rewrite rpi-pmod-adapter.kicad_sch
 scripts/kicad10.sh check       # ERC, then the netlist against the pin map
 scripts/kicad10.sh images      # images/schematic.svg
+scripts/kicad10.sh pcb         # rewrite rpi-pmod-adapter.kicad_pcb from the netlist
+scripts/kicad10.sh pcb-check   # DRC with schematic parity, then the board against its spec
+scripts/kicad10.sh pcb-images  # images/pcb-*.png
 ```
 
 The Tiny Tapeout Pmod symbol and footprint come from the

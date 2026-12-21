@@ -2,19 +2,22 @@
 """Build rpi-pmod-adapter.kicad_pcb from the schematic's netlist, under
 KiCad's own Python.
 
-The shape is the Raspmod THT board's (mithro/tinytapeout-demoboard-to-raspi,
-boards/tht): a body along the Pi's 40-pin header with the three Pmod plugs
-on its far edge, a tab out past pin 40 that stands clear of a Pi 3B+/4B's
-PoE header, every corner rounded, R2 outside and R1 inside.  The socket
-goes on the underside onto the Pi, the plugs' bodies sit under the board,
-and the two M2.5 holes land on the Pi's MT4 and MT3.  The new parts go on
-top: the ID EEPROM with its passives, test point and write-protect jumper
-on the tab, and a VCC jumper in the gap beside each plug.
+The shape is the HAT's: 65 mm along the Pi's 40-pin header by 29.5 mm,
+every corner R2, the socket along one long edge and the three Pmod plugs
+along the other, as on the Raspmod THT board (mithro/tinytapeout-
+demoboard-to-raspi, boards/tht) less its tab.  The socket goes on the
+underside onto the Pi, the plugs' bodies sit under the board, and the two
+M2.5 holes land on the Pi's MT4 and MT3.  A VCC jumper lies in the gap
+beside each plug; the ID EEPROM, its passives and test point are on the
+back in the strip left of the socket, with the write-protect jumper on
+the front above them.
 
 Every footprint carries its schematic symbol's uuid as its path and every
 pad its net, both read from the netlist kicad-cli exported from the
 schematic (tmp/netlist.net), so KiCad's schematic parity check holds.
-No tracks yet: routing is the next step.
+The tracks and vias come from routes.json, which scripts/route_pcb.py
+solves from the pads this script dumps to tmp/pads.json; without it the
+board is placed but unrouted.
 
 KIID's generator is seeded so a rerun writes the same uuids;
 scripts/check_pcb.py proves what is on the board.
@@ -53,8 +56,7 @@ FX, FY = 78.6, 73.1
 
 #: Counter-clockwise, (x', y', corner radius): the body from x' 0.65 to
 #: 65.65 by y' 0 to 29.5, the tab out to -19.35 up to y' 22.
-OUTLINE = [(-19.35, 0, 2), (65.65, 0, 2), (65.65, 29.5, 2), (0.65, 29.5, 2),
-           (0.65, 22.0, 1), (-19.35, 22.0, 2)]
+OUTLINE = [(0.0, 0, 1.5), (65.65, 0, 1.5), (65.65, 29.5, 1.5), (0.0, 29.5, 1.5)]
 
 #: Footprint libraries: the project's own two, then KiCad's.
 LIBS = {
@@ -71,6 +73,16 @@ EDGE_WIDTH = 0.05
 THICKNESS = 1.6
 JUSTIFY = {"left": pcbnew.GR_TEXT_H_ALIGN_LEFT, "center": pcbnew.GR_TEXT_H_ALIGN_CENTER,
            "right": pcbnew.GR_TEXT_H_ALIGN_RIGHT}
+
+
+def GX(c: float) -> float:
+    """The routing grid's column c, tab frame x'."""
+    return 1.44 + 1.27 * c
+
+
+def GY(r: float) -> float:
+    """The routing grid's row r, tab frame y'."""
+    return 5.40 + 1.27 * r
 
 
 class Placement(NamedTuple):
@@ -95,23 +107,37 @@ PLACE = {
     "J4": Placement(PLUG_PIN1_X[2], PLUG_PIN1_Y, -90),
     "H1": Placement(4.15, 25.81, 0),
     "H2": Placement(62.15, 25.81, 0),
-    # The VCC jumpers, in the gaps between the plug pad fields and past
-    # the last one, pin 1 (the plug's VCC) above pin 2 (3V3), their
-    # courtyards above the plugs' (which reach y' 7.24).
-    "JP1": Placement(19.20, 12.0, 0),
-    "JP2": Placement(42.10, 12.0, 0),
-    "JP3": Placement(62.90, 12.0, 0),
-    # The ID EEPROM on the tab: pin 1 top left, VCC (pin 8) top right with
-    # C1 beside it, the pull-ups in a row below, WP's jumper and test
-    # point along the bottom.
-    "U1": Placement(-10.0, 15.5, 0),
-    "C1": Placement(-4.0, 17.4, 0),
-    "R1": Placement(-15.0, 9.5, 90),
-    "R2": Placement(-12.0, 9.5, 90),
-    "R3": Placement(-9.0, 9.5, 90),
-    "JP4": Placement(-3.0, 9.5, 0),
-    "TP1": Placement(-16.5, 4.0, 0),
+    # The VCC jumpers stand in the plug rows like one more plug column,
+    # in the gaps between the plug pad fields and past the last one:
+    # pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner,
+    # on the routing grid (see route_pcb.py: x' 1.44 + 1.27 c, y' 5.40
+    # + 1.27 r), three columns past the field so the courtyards clear,
+    # out of the channel between the socket and the plugs.
+    "JP1": Placement(GX(13), GY(0), 0),
+    "JP2": Placement(GX(31), GY(0), 0),
+    "JP3": Placement(GX(49), GY(0), 0),
+    # The ID EEPROM, its capacitor and the pull-ups on the back in the
+    # strip left of the socket, their pads on the grid or a stub from
+    # it; they face the Pi with 11 mm to spare.  U1's pins 5-8 (SDA,
+    # SCL, WP, VCC) on its upper row, 1-4 (GND) on the lower, the body
+    # 0.4 left of the grid so C1 fits beside the VCC pin, its pad 1
+    # (3V3) level with it; the pull-ups above, pad 2 (the signal) below
+    # pad 1 (3V3): SDA's in column 3 (0.1 right, clear of the jumper's
+    # courtyard), WP's and above it SCL's in column 5.  On the front,
+    # WP's jumper in column 1, pin 2 (GND) up, and its test point in
+    # column 4, where a probe reaches it with the board on the Pi.
+    "U1": Placement(GX(2.5) - 0.4, GY(4) + 0.03, 90, flip=True),
+    "C1": Placement(GX(5), GY(6) - 0.775, -90, flip=True),
+    "R1": Placement(GX(3) + 0.1, GY(9), -90, flip=True),
+    "R3": Placement(GX(5), GY(9), -90, flip=True),
+    "R2": Placement(GX(5), GY(12), -90, flip=True),
+    "JP4": Placement(GX(1), GY(9), 180),
+    "TP1": Placement(GX(4), GY(10), 0),
 }
+
+#: Tracks and vias, as route_pcb.py sizes them.
+TRACK_WIDTH = 0.25
+VIA_SIZE, VIA_DRILL = 0.6, 0.3
 
 
 def at(x: float, y: float) -> pcbnew.VECTOR2I:
@@ -227,14 +253,20 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     if p.flip:
         fp.Flip(pos, pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
     fp.SetOrientationDegrees(p.rot)
-    if part.ref in labels.JUMPER_X:
-        # The library puts the reference above the header, under the
-        # socket's label bands: below it instead.  After the placement:
-        # SetPosition moves the footprint's texts along with it.
-        fp.Reference().SetPosition(at(p.x, labels.JUMPER_REF_Y))
-    if part.ref in ("H1", "H2"):
-        # Their references would sit above the lands, over the edge, and
-        # say nothing a hole needs said.
+    if part.ref in labels.REF_AT:
+        # Where the library's reference position would meet a label or
+        # another part, and small enough to fit there.  After the
+        # placement: SetPosition moves the footprint's texts along with
+        # it; the angle is in the footprint's frame, hence the flip.
+        x, y, angle, size = labels.REF_AT[part.ref]
+        ref = fp.Reference()
+        ref.SetPosition(at(x, y))
+        ref.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
+        ref.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size <= labels.SMALL else labels.TITLE_STROKE))
+        ref.SetTextAngleDegrees((-angle if p.flip else angle) - p.rot)
+    if part.ref in labels.HIDDEN_REFS:
+        # The holes' references would sit over the edge and say nothing
+        # a hole needs said; the passives' have no room in the cluster.
         fp.Reference().SetVisible(False)
     for pad in fp.Pads():
         net = part.nets.get(pad.GetNumber())
@@ -250,10 +282,12 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
 
 def add_labels(board: pcbnew.BOARD) -> None:
     """The silk, from labels.py: every hole and pad named."""
-    for text, x, y, angle, justify, size in labels.labels():
+    for text, x, y, angle, justify, size, side in labels.labels():
         item = pcbnew.PCB_TEXT(board)
         item.SetText(text)
-        item.SetLayer(pcbnew.F_SilkS)
+        item.SetLayer(pcbnew.F_SilkS if side == "F" else pcbnew.B_SilkS)
+        if side == "B":
+            item.SetMirrored(True)
         item.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
         item.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size == labels.SMALL
                                             else labels.TITLE_STROKE))
@@ -263,7 +297,65 @@ def add_labels(board: pcbnew.BOARD) -> None:
         board.Add(item)
 
 
-def build(netlist: Path, pcb: Path) -> None:
+def tab(pos: pcbnew.VECTOR2I) -> tuple[float, float]:
+    """KiCad's nanometres back to the tab frame."""
+    return (round(pcbnew.ToMM(pos.x) - FX, 3), round(FY - pcbnew.ToMM(pos.y), 3))
+
+
+def dump_pads(board: pcbnew.BOARD, path: Path) -> None:
+    """Every pad and every SMD part's courtyard, tab frame, for the router:
+    where copper already is and which net each piece of it belongs to."""
+    pads = []
+    for fp in board.Footprints():
+        for pad in fp.Pads():
+            x, y = tab(pad.GetPosition())
+            size = pad.GetSize()
+            layers = [s for s, layer in (("F", pcbnew.F_Cu), ("B", pcbnew.B_Cu)) if pad.IsOnLayer(layer)]
+            pads.append({"ref": fp.GetReference(), "pad": pad.GetNumber(), "net": pad.GetNetname(),
+                         "x": x, "y": y, "sx": round(pcbnew.ToMM(size.x), 3), "sy": round(pcbnew.ToMM(size.y), 3),
+                         "rot": pad.GetOrientation().AsDegrees() % 180, "layers": layers,
+                         "drill": round(pcbnew.ToMM(pad.GetDrillSize().x), 3)})
+    courtyards = []
+    for fp in board.Footprints():
+        if fp.GetAttributes() & pcbnew.FP_SMD:
+            layer = pcbnew.B_CrtYd if fp.IsFlipped() else pcbnew.F_CrtYd
+            bb = fp.GetCourtyard(layer).BBox()
+            x0, y1 = tab(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
+            x1, y0 = tab(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
+            courtyards.append({"ref": fp.GetReference(), "side": "B" if fp.IsFlipped() else "F",
+                               "x0": x0, "y0": y0, "x1": x1, "y1": y1})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"outline": OUTLINE, "pads": pads, "courtyards": courtyards}, indent=1) + "\n")
+
+
+def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO_ITEM]) -> tuple[int, int]:
+    """The tracks and vias routes.json holds, each on its net."""
+    layer = {"F": pcbnew.F_Cu, "B": pcbnew.B_Cu}
+    segments = 0
+    for track in routes["tracks"]:
+        points = [at(x, y) for x, y in track["points"]]
+        for a, b in zip(points, points[1:]):
+            seg = pcbnew.PCB_TRACK(board)
+            seg.SetStart(a)
+            seg.SetEnd(b)
+            seg.SetWidth(pcbnew.FromMM(track["width"]))
+            seg.SetLayer(layer[track["layer"]])
+            seg.SetNet(nets[track["net"]])
+            board.Add(seg)
+            segments += 1
+    for via in routes["vias"]:
+        v = pcbnew.PCB_VIA(board)
+        v.SetPosition(at(via["x"], via["y"]))
+        v.SetViaType(pcbnew.VIATYPE_THROUGH)
+        v.SetWidth(pcbnew.FromMM(via["size"]))
+        v.SetDrill(pcbnew.FromMM(via["drill"]))
+        v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+        v.SetNet(nets[via["net"]])
+        board.Add(v)
+    return segments, len(routes["vias"])
+
+
+def build(netlist: Path, pcb: Path, pads: Path, routes: Path) -> None:
     parts = read_netlist(netlist)
     missing = sorted(set(p.ref for p in parts) - set(PLACE))
     extra = sorted(set(PLACE) - set(p.ref for p in parts))
@@ -288,20 +380,27 @@ def build(netlist: Path, pcb: Path) -> None:
     for part in sorted(parts, key=lambda p: p.ref):
         add_part(board, part, nets)
     add_labels(board)
+    dump_pads(board, pads)
+    routed = ""
+    if routes.exists():
+        segments, vias = add_routes(board, json.loads(routes.read_text()), nets)
+        routed = f", {segments} track segments, {vias} vias"
 
     pcbnew.SaveBoard(str(pcb), board)
     # The local settings (open layers, last view) are the user's, not the
     # board's.
     pcb.with_suffix(".kicad_prl").unlink(missing_ok=True)
-    print(f"wrote {pcb}: {len(parts)} parts, {len(nets)} nets")
+    print(f"wrote {pcb}: {len(parts)} parts, {len(nets)} nets{routed}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--netlist", type=Path, default=ROOT / "tmp/netlist.net")
     ap.add_argument("--out", type=Path, default=ROOT / f"{NAME}.kicad_pcb")
+    ap.add_argument("--pads", type=Path, default=ROOT / "tmp/pads.json", help="written, for the router")
+    ap.add_argument("--routes", type=Path, default=ROOT / "routes.json", help="read if it exists")
     args = ap.parse_args()
-    build(args.netlist, args.out)
+    build(args.netlist, args.out, args.pads, args.routes)
 
 
 if __name__ == "__main__":

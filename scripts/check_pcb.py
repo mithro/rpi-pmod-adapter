@@ -4,21 +4,25 @@
 scripts/make_pcb.py builds the board with KiCad's own Python; this reads
 the .kicad_pcb text it wrote, on the host, without pcbnew, so the check
 does not lean on the code that made the board.  It asserts the geometry
-itself: the outline corner by corner with its arcs (the Raspmod THT
-board's), the Pi socket's pads 1, 2 and 39 where the Pi's pins are (a
+itself: the outline corner by corner with its arcs (the HAT's 65 mm by
+29.5, R2), the Pi socket's pads 1, 2 and 39 where the Pi's pins are (a
 flipped footprint can mirror pad 2 to the wrong side of pad 1 and still
 look right from above), the plugs' twelve pads each on the Pmod pad
 field, the two holes on the Pi's MT4 and MT3, the socket under the board
 and everything else on top, every pad's net the schematic's (from the
 netlist kicad-cli exported), every footprint carrying its symbol's uuid,
 the ten parts the schematic adds each at its place, the EEPROM cluster
-on the tab and each VCC jumper in its plug gap, every pad 0.5 mm in from
-the edge and every courtyard on the board (the plugs' excepted, they
-overhang the plug edge by design), no two courtyards overlapping, the
-title block and every hole's and pad's label, the committed board byte for byte equal
-to a fresh one, and KiCad's DRC report with 0 parity issues and nothing
-but the plug footprint's own back-side silk warnings and the unrouted
-connections, counted.
+in the strip left of the socket and each VCC jumper in its plug gap,
+every pad 0.5 mm in from the edge and every courtyard on the board (the
+plugs' excepted, they overhang the plug edge by design), no two
+courtyards on one side overlapping, the title block and every hole's
+and pad's label, the copper: every track the routes.json width on a
+copper layer with a net, on the routing grid or ending on a pad, every
+via the routes.json size, all of it 0.5 mm in from the edge, and as
+many of each as routes.json holds; the committed board byte for byte
+equal to a fresh one; and KiCad's DRC report with 0 parity issues and
+nothing but the plug footprint's own back-side silk warnings, every
+connection routed.
 
 Run: scripts/kicad10.sh pcb-check
      (which writes tmp/drc.txt, tmp/netlist.net and tmp/regen.kicad_pcb first)
@@ -26,6 +30,7 @@ Run: scripts/kicad10.sh pcb-check
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import sys
@@ -50,8 +55,7 @@ FX, FY = 78.6, 73.1
 TOL = 0.01
 
 #: The outline, counter-clockwise, (x', y', corner radius).
-OUTLINE = [(-19.35, 0, 2), (65.65, 0, 2), (65.65, 29.5, 2), (0.65, 29.5, 2),
-           (0.65, 22.0, 1), (-19.35, 22.0, 2)]
+OUTLINE = [(0.0, 0, 1.5), (65.65, 0, 1.5), (65.65, 29.5, 1.5), (0.0, 29.5, 1.5)]
 SOCKET = ("Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical", "B.Cu")
 PLUG = ("TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER", "F.Cu")
 #: The Pi's pins 1, 2 and 39, where the socket's pads of those numbers sit.
@@ -63,19 +67,27 @@ PLUG_FIELDS = {
     for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
 }
 HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
+#: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
+GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
-#: frame and its angle: the ID EEPROM and its passives on the tab (x' <
-#: 0.65), a VCC jumper in each gap between the plug fields and past the
-#: last one, above the plugs' courtyards (y' > 7.24).
+#: frame and its angle: a VCC jumper lying along the plug edge in each
+#: gap between the plug fields and past the last one; the ID EEPROM,
+#: its passives and the test point on the back in the strip left of the
+#: socket, WP's jumper on the front there.
 PLACED = {
-    "JP1": (19.20, 12.0, 0), "JP2": (42.10, 12.0, 0), "JP3": (62.90, 12.0, 0),
-    "U1": (-10.0, 15.5, 0), "C1": (-4.0, 17.4, 0),
-    "R1": (-15.0, 9.5, 90), "R2": (-12.0, 9.5, 90), "R3": (-9.0, 9.5, 90),
-    "JP4": (-3.0, 9.5, 0), "TP1": (-16.5, 4.0, 0),
+    "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
+    "U1": (4.215, 10.51, 90), "C1": (7.79, 12.245, -90),
+    "R1": (5.35, 16.83, -90), "R3": (7.79, 16.83, -90), "R2": (7.79, 20.64, -90),
+    "JP4": (2.71, 16.83, 180), "TP1": (6.52, 18.10, 0),
 }
-TAB_X = 0.65      # the tab is x' < TAB_X, where the body's edge turns
-PLUG_TOP = 7.24   # the plugs' courtyards reach up to here
-GAPS = {"JP1": (14.14, 24.30), "JP2": (37.00, 47.16), "JP3": (59.86, 65.65)}  # pad field edges
+BACK = ("J1", "U1", "C1", "R1", "R2", "R3")
+#: The strip left of the socket: x' up to the socket's first column less
+#: its pad, y' from above the plug pads to the socket's courtyard.
+STRIP = (0.0, 8.65, 6.25, 22.68)
+GAPS = {"JP1": (14.14, 24.30), "JP2": (37.00, 47.16), "JP3": (59.86, 65.65)}  # pad field edges, and the board's end
+GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
+ROUTES = ROOT / "routes.json"
+TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
 HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 HOLE_DRILL = 2.75
 #: Copper this far in from the edge; the plugs' pads are exempt, they sit
@@ -93,7 +105,12 @@ SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 #: lines (pins 1-6 above their row, 7-12 below theirs), tab frame.
 BANDS = {0: 21.0, 1: 15.95}
 PLUG_LINES = (6.9, 1.15)
-JUMPERS = {"JP1": 19.20, "JP2": 42.10, "JP3": 62.90}
+#: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
+JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
+JUMPER_LABEL_Y = (7.35, 0.9)
+JP4_X, JP4_LABEL_Y = 2.71, (14.5, 21.75)
+TP1_X, TP1_LABEL_Y = 6.52, 16.0
+BACK_TEXTS = {SILK: (33.0, 10.0), "ID EEPROM": (11.5, 9.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
 #: own GND pads and its unmirrored reference (the library's), and the
@@ -101,7 +118,6 @@ JUMPERS = {"JP1": 19.20, "JP2": 42.10, "JP3": 62.90}
 DRC_ACCEPTED = {
     "silk_over_copper": re.compile(r'^(Segment of J[234] on B\.Silkscreen|PTH pad (5|11) \[GND\] of J[234])$'),
     "nonmirrored_text_on_back_layer": re.compile(r'^Reference field of J[234]$'),
-    "unconnected_items": re.compile(r'.'),
 }
 COPPER = re.compile(r'^[FB]\.Cu$|^In\d+\.Cu$|^\*\.Cu$')
 
@@ -401,7 +417,7 @@ def test_parts(fps, parts, nets):
             fail(f"{ref} is {fp.lib} {fp.value!r}, the schematic says {footprint} {value!r}")
         if fp.path != "/" + uuid:
             fail(f"{ref}'s path is {fp.path!r}, its symbol's uuid {uuid}")
-        if fp.layer != ("B.Cu" if ref == "J1" else "F.Cu"):
+        if fp.layer != ("B.Cu" if ref in BACK else "F.Cu"):
             fail(f"{ref} is on {fp.layer}")
         for pad in fp.pads():
             number = text(pad[1])
@@ -425,8 +441,9 @@ def test_references(board, fps):
 
 def test_placed(fps):
     """The schematic's own parts where the layout puts them: at the table's
-    origin and angle, the EEPROM cluster on the tab, each VCC jumper
-    between its plug's pad field and the next, clear above the plugs."""
+    origin and angle, each VCC jumper between its plug's pad field and
+    the next below the plugs' courtyards, the EEPROM cluster in the
+    strip left of the socket."""
     for ref, (x, y, angle) in PLACED.items():
         fp = fps[ref]
         got = tab(fp.x, fp.y)
@@ -436,21 +453,67 @@ def test_placed(fps):
         xs, ys = [p[0] for p in box], [p[1] for p in box]
         if ref in GAPS:
             lo, hi = GAPS[ref]
-            if min(xs) < lo or max(xs) > hi or min(ys) < PLUG_TOP:
-                fail(f"{ref}'s courtyard x' {min(xs):.2f}..{max(xs):.2f} y' from {min(ys):.2f} "
-                     f"is not in the gap {lo}..{hi} above y' {PLUG_TOP}")
-        elif max(xs) > TAB_X:
-            fail(f"{ref}'s courtyard reaches x' {max(xs):.2f}, off the tab (x' < {TAB_X})")
+            if min(xs) < lo or max(xs) > hi or max(ys) > GAP_TOP:
+                fail(f"{ref}'s courtyard x' {min(xs):.2f}..{max(xs):.2f} up to y' {max(ys):.2f} "
+                     f"is not in the gap {lo}..{hi} below y' {GAP_TOP}")
+        elif min(xs) < STRIP[0] or max(xs) > STRIP[1] or min(ys) < STRIP[2] or max(ys) > STRIP[3]:
+            fail(f"{ref}'s courtyard x' {min(xs):.2f}..{max(xs):.2f} y' {min(ys):.2f}..{max(ys):.2f} "
+                 f"is not in the strip {STRIP}")
 
 
-def test_nothing_else(board):
-    for head in ("segment", "arc", "via", "zone"):
+def on_grid(p) -> bool:
+    cx = (p[0] - GRID_X0) / GRID
+    ry = (p[1] - GRID_Y0) / GRID
+    return abs(cx - round(cx)) < TOL / GRID and abs(ry - round(ry)) < TOL / GRID
+
+
+def test_copper(board, fps, routes):
+    """The tracks and vias: on the copper layers, the routes' sizes, each
+    with a net, every track end on the routing grid or on a pad's centre,
+    all of it clear of the edge, and as many as routes.json holds."""
+    chain = outline_chain(board)
+    pad_centres = {ref: [fp.place(*nums(child(pad, "at"))[:2]) for pad in fp.pads()] for ref, fp in fps.items()}
+    centres = [p for ps in pad_centres.values() for p in ps]
+    for head in ("arc", "zone"):
         if children(board, head):
             fail(f"the board has {len(children(board, head))} {head}(s)")
     for node in board:
         if isinstance(node, list) and node and isinstance(node[0], sexp.Sym) and node[0].name.startswith("gr_") \
                 and child(node, "layer") and COPPER.match(layer(node)):
             fail(f"a {node[0].name} on {layer(node)}")
+    segments = children(board, "segment")
+    vias = children(board, "via")
+    if routes is None:
+        if segments or vias:
+            fail(f"{len(segments)} segments and {len(vias)} vias on the board, but no {ROUTES.name}")
+        return 0, 0
+    want = sum(len(t["points"]) - 1 for t in routes["tracks"])
+    if len(segments) != want or len(vias) != len(routes["vias"]):
+        fail(f"{len(segments)} segments and {len(vias)} vias on the board, {ROUTES.name} has {want} and {len(routes['vias'])}")
+    for seg in segments:
+        if layer(seg) not in ("F.Cu", "B.Cu"):
+            fail(f"a segment on {layer(seg)}")
+        if nums(child(seg, "width")) != [TRACK_WIDTH]:
+            fail(f"a segment of width {nums(child(seg, 'width'))}")
+        if child(seg, "net") is None:
+            fail("a segment with no net")
+        for end in ("start", "end"):
+            p = tab(*nums(child(seg, end)))
+            if not on_grid(p) and not any(close(p, q) for q in centres):
+                fail(f"a segment end at {_k(p)} is neither on the grid nor on a pad")
+            if edge_distance(chain, p) < EDGE_CLEARANCE + TRACK_WIDTH / 2 - TOL:
+                fail(f"a segment end at {_k(p)} is too near the edge")
+    for via in vias:
+        if nums(child(via, "size")) != [VIA_SIZE] or nums(child(via, "drill")) != [VIA_DRILL]:
+            fail(f"a via of size {nums(child(via, 'size'))} drill {nums(child(via, 'drill'))}")
+        if child(via, "net") is None:
+            fail("a via with no net")
+        p = tab(*nums(child(via, "at")))
+        if not on_grid(p):
+            fail(f"a via at {_k(p)} is off the grid")
+        if edge_distance(chain, p) < EDGE_CLEARANCE + VIA_SIZE / 2 - TOL:
+            fail(f"a via at {_k(p)} is too near the edge")
+    return len(segments), len(vias)
 
 
 def socket_label(pin: int) -> str:
@@ -475,14 +538,16 @@ def test_labels(board):
     line for its row; the title on the silk too."""
     texts = {}
     for t in children(board, "gr_text"):
-        if layer(t) != "F.SilkS":
+        if layer(t) not in ("F.SilkS", "B.SilkS"):
             fail(f"text {text(t[1])!r} on {layer(t)}")
+        if layer(t) == "B.SilkS" and text(t[1]) not in BACK_TEXTS:
+            fail(f"text {text(t[1])!r} on the back")
         at_ = nums(child(t, "at"))
-        texts.setdefault(text(t[1]), []).append((*tab(*at_[:2]), at_[2] if len(at_) > 2 else 0.0))
-    def expect(label, x, y, angle=0):
-        hits = [p for p in texts.get(label, []) if close(p[:2], (x, y)) and p[2] % 360 == angle]
+        texts.setdefault(text(t[1]), []).append((*tab(*at_[:2]), at_[2] if len(at_) > 2 else 0.0, layer(t)[0]))
+    def expect(label, x, y, angle=0, side="F"):
+        hits = [p for p in texts.get(label, []) if close(p[:2], (x, y)) and p[2] % 360 == angle and p[3] == side]
         if len(hits) != 1:
-            fail(f"label {label!r} at {(x, y)} angle {angle}: {texts.get(label, [])}")
+            fail(f"label {label!r} at {(x, y)} angle {angle} side {side}: {texts.get(label, [])}")
     for pin in range(1, 41):
         x = SOCKET_PIN1[0] - PITCH * ((pin - 1) // 2)
         expect(socket_label(pin), x, BANDS[pin % 2], 90)
@@ -493,11 +558,13 @@ def test_labels(board):
                      else f"{SIGNAL[plug.bank]}{pinmap.PMOD_PIN.index(pin)}")
             expect(label, x, PLUG_LINES[0 if pin <= 6 else 1])
         jx = JUMPERS[plug.jumper]
-        side = -1.7 if plug.jumper == "JP3" else 1.7   # the last jumper is labelled on its left
-        expect(plug.vcc_net, jx + side, 12.0)
-        expect("3V3", jx + side, 12.0 - PITCH)
-    if SILK not in texts:
-        fail(f"the title {SILK!r} is not on the silk")
+        expect("VCC", jx, JUMPER_LABEL_Y[0])
+        expect("3V3", jx, JUMPER_LABEL_Y[1])
+    expect("WP", JP4_X, JP4_LABEL_Y[0])       # JP4 pin 1
+    expect("GND", JP4_X, JP4_LABEL_Y[1])      # JP4 pin 2
+    expect("WP", TP1_X, TP1_LABEL_Y)          # TP1
+    for label, (x, y) in BACK_TEXTS.items():
+        expect(label, x, y, 0, "B")
 
 
 def pad_outline(fp: Footprint, pad) -> list[tuple[float, float]]:
@@ -571,6 +638,8 @@ def test_courtyards(board, fps):
     refs = sorted(boxes)
     for i, a in enumerate(refs):
         for b in refs[i + 1:]:
+            if (a in BACK) != (b in BACK):
+                continue     # one each side: KiCad checks courtyards per side, and so does this
             (ax0, ay0), _, (ax1, ay1), _ = boxes[a]
             (bx0, by0), _, (bx1, by1), _ = boxes[b]
             if ax0 < bx1 - TOL and bx0 < ax1 - TOL and ay0 < by1 - TOL and by0 < ay1 - TOL:
@@ -597,7 +666,8 @@ def test_regenerated():
 
 def test_drc(report: Path, unrouted: int):
     """KiCad's DRC found nothing but the accepted kinds, and exactly the
-    unrouted connections the netlist implies."""
+    unrouted connections expected: none once routes.json is on the board,
+    else all the netlist implies."""
     if not report.exists():
         fail(f"{report.relative_to(ROOT)} is missing: run scripts/kicad10.sh pcb-check")
     lines = report.read_text().splitlines()
@@ -614,6 +684,8 @@ def test_drc(report: Path, unrouted: int):
             findings[-1][1].append(m.group(1))
     bad: dict[str, int] = {}
     for kind, items in findings:
+        if kind == "unconnected_items":
+            continue      # counted below
         accept = DRC_ACCEPTED.get(kind)
         if accept is None or not items or not all(accept.match(item) for item in items):
             bad[kind] = bad.get(kind, 0) + 1
@@ -638,15 +710,18 @@ def main() -> int:
     test_parts(fps, parts, nets)
     test_placed(fps)
     test_references(board, fps)
-    test_nothing_else(board)
+    routes = json.loads(ROUTES.read_text()) if ROUTES.exists() else None
+    segments, vias = test_copper(board, fps, routes)
     test_labels(board)
     test_edge_clearance(board, fps)
     test_courtyards(board, fps)
     test_header(board)
     test_regenerated()
-    got = test_drc(DRC_REPORT, unrouted)
+    got = test_drc(DRC_REPORT, 0 if routes else unrouted)
+    copper = (f"{segments} track segments and {vias} vias ({routes['stats']['crossings']} crossings), every connection routed"
+              if routes else f"{got} connections still to route")
     print(f"{PCB.name}: outline, {len(fps)} footprints placed, {len(nets)} pad nets, courtyards, "
-          f"edge clearance, labels, title block, regeneration and DRC checked: OK ({got} connections still to route)")
+          f"edge clearance, labels, title block, regeneration and DRC checked: OK; {copper}")
     return 0
 
 

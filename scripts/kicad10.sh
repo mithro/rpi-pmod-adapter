@@ -10,7 +10,12 @@
 #                                     of them does
 #   scripts/kicad10.sh images         the schematic as SVG, into images/
 #   scripts/kicad10.sh pcb            write rpi-pmod-adapter.kicad_pcb from
-#                                     the schematic's netlist (scripts/make_pcb.py)
+#                                     the schematic's netlist and routes.json
+#                                     (scripts/make_pcb.py); tmp/pads.json too
+#   scripts/kicad10.sh route [args]   solve routes.json from tmp/pads.json with
+#                                     CP-SAT (scripts/route_pcb.py, on the host;
+#                                     --seconds N for the improvement search),
+#                                     then run pcb again
 #   scripts/kicad10.sh pcb-check      DRC with schematic parity, then
 #                                     scripts/check_pcb.py; reports into tmp/
 #   scripts/kicad10.sh pcb-images     3D renders top, bottom, iso and side-on,
@@ -59,6 +64,12 @@ case "${1:-}" in
     ;;
   pcb)
     run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
+    run python3 scripts/make_pcb.py
+    ;;
+  route)
+    shift
+    [ -f tmp/pads.json ] || run python3 scripts/make_pcb.py
+    uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
     ;;
   pcb-check)
@@ -111,7 +122,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,21p "$0"
+    sed -n 2,25p "$0"
     exit 2
     ;;
 esac

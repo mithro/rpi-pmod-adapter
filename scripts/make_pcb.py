@@ -7,10 +7,10 @@ every corner R2, the socket along one long edge and the three Pmod plugs
 along the other, as on the Raspmod THT board (mithro/tinytapeout-
 demoboard-to-raspi, boards/tht) less its tab.  The socket goes on the
 underside onto the Pi, the plugs' bodies sit under the board, and the two
-M2.5 holes land on the Pi's MT4 and MT3.  A VCC jumper lies in the gap
-beside each plug; the ID EEPROM, its passives and test point are on the
-back in the strip left of the socket, with the write-protect jumper on
-the front above them.
+M2.5 holes land on the Pi's MT4 and MT3.  A VCC jumper stands in the plug
+rows past each plug's pad field; the ID EEPROM and its passives are on
+the back right under the socket's ID_SD and ID_SC pins, with the
+write-protect jumper and test point on the front beside them.
 
 Every footprint carries its schematic symbol's uuid as its path and every
 pad its net, both read from the netlist kicad-cli exported from the
@@ -54,8 +54,8 @@ COMPANY = "mithro/rpi-pmod-adapter"
 #: x' + FX, KiCad y = FY - y'.  The Pi's header pin 1 is at (57.28, 27.04).
 FX, FY = 78.6, 73.1
 
-#: Counter-clockwise, (x', y', corner radius): the body from x' 0.65 to
-#: 65.65 by y' 0 to 29.5, the tab out to -19.35 up to y' 22.
+#: Counter-clockwise, (x', y', corner radius): a Pi HAT's rounded
+#: rectangle, x' 0 to 65.65 by y' 0 to 29.5, no tab.
 OUTLINE = [(0.0, 0, 1.5), (65.65, 0, 1.5), (65.65, 29.5, 1.5), (0.0, 29.5, 1.5)]
 
 #: Footprint libraries: the project's own two, then KiCad's.
@@ -264,7 +264,7 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
         ref.SetPosition(at(x, y))
         ref.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
         ref.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size <= labels.SMALL else labels.TITLE_STROKE))
-        ref.SetTextAngleDegrees((-angle if p.flip else angle) - p.rot)
+        ref.SetTextAngleDegrees(angle)        # absolute, not the footprint's
     if part.ref in labels.HIDDEN_REFS:
         # The holes' references would sit over the edge and say nothing
         # a hole needs said; the passives' have no room in the cluster.

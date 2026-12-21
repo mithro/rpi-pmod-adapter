@@ -12,7 +12,7 @@ field, the two holes on the Pi's MT4 and MT3, the socket under the board
 and everything else on top, every pad's net the schematic's (from the
 netlist kicad-cli exported), every footprint carrying its symbol's uuid,
 the ten parts the schematic adds each at its place, the EEPROM cluster
-in the strip left of the socket and each VCC jumper in its plug gap,
+under the socket's ID pins and each VCC jumper past its plug's pads,
 every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
 courtyards on one side overlapping, the title block and every hole's
@@ -181,6 +181,9 @@ class Footprint:
         #: The reference text's position, tab frame, or None when hidden.
         self.ref_at = None if child(ref, "hide") and text(child(ref, "hide")[1]) == "yes" \
             else self.place(*nums(child(ref, "at"))[:2])
+        #: The reference text's angle as the file has it (absolute, so
+        #: the same as drawn whatever the footprint's angle).
+        self.ref_angle = (nums(child(ref, "at")) + [0])[2]
         self.value = props.get("Value", "")
         self.path = text(child(node, "path")[1]) if child(node, "path") else ""
 
@@ -430,13 +433,22 @@ def test_parts(fps, parts, nets):
                 fail(f"{ref} pad {number} is on {got!r}, the schematic says {want!r}")
 
 
+#: The angle of each reference the layout places: the jumpers' upright
+#: beside their vertical bodies, the rest along the board.
+REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 0, "TP1": 0, "U1": 0}
+
+
 def test_references(board, fps):
     """Every visible reference designator on the board: a text moved before
-    its footprint is placed lands far outside, and no DRC check says so."""
+    its footprint is placed lands far outside, and no DRC check says so;
+    and the ones the layout places at the angle it says, which the
+    footprint's own angle must not turn."""
     chain = outline_chain(board)
     for ref, fp in fps.items():
         if fp.ref_at is not None and not inside(chain, fp.ref_at):
             fail(f"{ref}'s reference text is off the board at {_k(fp.ref_at)}")
+        if ref in REF_ANGLES and fp.ref_angle != REF_ANGLES[ref]:
+            fail(f"{ref}'s reference text is at {fp.ref_angle} deg, not {REF_ANGLES[ref]}")
 
 
 def test_placed(fps):
@@ -718,7 +730,7 @@ def main() -> int:
     test_header(board)
     test_regenerated()
     got = test_drc(DRC_REPORT, 0 if routes else unrouted)
-    copper = (f"{segments} track segments and {vias} vias ({routes['stats']['crossings']} crossings), every connection routed"
+    copper = (f"{segments} track segments and {vias} vias (routes.json counts {routes['stats']['crossings']} crossings), every connection routed"
               if routes else f"{got} connections still to route")
     print(f"{PCB.name}: outline, {len(fps)} footprints placed, {len(nets)} pad nets, courtyards, "
           f"edge clearance, labels, title block, regeneration and DRC checked: OK; {copper}")

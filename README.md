@@ -24,7 +24,8 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   Tapeout signal and the BCM GPIO ("ui0 G16"); at each plug, the signal
   above the pin 1-6 row and below the 7-12 row.
 - Routed by `scripts/route_pcb.py` on a 1.27 mm grid over the two copper
-  layers, every pad on the grid: a negotiated-congestion maze router (each
+  layers, every through-hole pad on the grid and the SMD pads within a
+  short stub of it: a negotiated-congestion maze router (each
   net by Dijkstra, over and over with the others in place, a cell two nets
   want priced higher each round) gives a nearly legal routing; OR-tools'
   CP-SAT re-solves a patch of the board around each cell still shared,
@@ -65,7 +66,7 @@ scripts/kicad10.sh schematic   # rewrite rpi-pmod-adapter.kicad_sch
 scripts/kicad10.sh check       # ERC, then the netlist against the pin map
 scripts/kicad10.sh images      # images/schematic.svg
 scripts/kicad10.sh pcb         # rewrite rpi-pmod-adapter.kicad_pcb from the netlist and routes.json
-scripts/kicad10.sh route       # rewrite routes.json (needs tmp/pads.json from pcb --pads tmp/pads.json)
+scripts/kicad10.sh route       # rewrite routes.json from the board's pads, then the board
 scripts/kicad10.sh pcb-check   # DRC with schematic parity, then the board against its spec
 scripts/kicad10.sh pcb-images  # images/pcb-*.png
 scripts/kicad10.sh assembly    # images/assembly-*.png, on a simplified Pi and Arty

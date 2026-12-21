@@ -68,7 +68,10 @@ case "${1:-}" in
     ;;
   route)
     shift
-    [ -f tmp/pads.json ] || run python3 scripts/make_pcb.py
+    if [ ! -f tmp/pads.json ]; then
+      run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
+      run python3 scripts/make_pcb.py
+    fi
     uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
     ;;
@@ -122,7 +125,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,25p "$0"
+    sed -n 2,26p "$0"
     exit 2
     ;;
 esac

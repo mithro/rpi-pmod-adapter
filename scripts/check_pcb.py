@@ -11,11 +11,14 @@ look right from above), the plugs' twelve pads each on the Pmod pad
 field, the two holes on the Pi's MT4 and MT3, the socket under the board
 and everything else on top, every pad's net the schematic's (from the
 netlist kicad-cli exported), every footprint carrying its symbol's uuid,
-every pad 0.5 mm in from the edge and every courtyard on the board (the
-plugs' excepted, they overhang the plug edge by design), no two
-courtyards overlapping, the title block and the silk line, the committed
-board byte for byte equal to a fresh one, and KiCad's DRC report free of
-errors other than the unrouted connections, counted.
+the ten parts the schematic adds each at its place, the EEPROM cluster
+on the tab and each VCC jumper in its plug gap, every pad 0.5 mm in from
+the edge and every courtyard on the board (the plugs' excepted, they
+overhang the plug edge by design), no two courtyards overlapping, the
+title block and the silk line, the committed board byte for byte equal
+to a fresh one, and KiCad's DRC report with 0 parity issues and nothing
+but the plug footprint's own back-side silk warnings and the unrouted
+connections, counted.
 
 Run: scripts/kicad10.sh pcb-check
      (which writes tmp/drc.txt, tmp/netlist.net and tmp/regen.kicad_pcb first)
@@ -59,6 +62,19 @@ PLUG_FIELDS = {
     for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
 }
 HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
+#: The parts the schematic adds, each its footprint origin in the tab
+#: frame and its angle: the ID EEPROM and its passives on the tab (x' <
+#: 0.65), a VCC jumper in each gap between the plug fields and past the
+#: last one, above the plugs' courtyards (y' > 7.24).
+PLACED = {
+    "JP1": (19.20, 12.0, 0), "JP2": (42.10, 12.0, 0), "JP3": (62.90, 12.0, 0),
+    "U1": (-10.0, 15.5, 0), "C1": (-4.0, 17.4, 0),
+    "R1": (-15.0, 9.5, 90), "R2": (-12.0, 9.5, 90), "R3": (-9.0, 9.5, 90),
+    "JP4": (-3.0, 9.5, 0), "TP1": (-16.5, 4.0, 0),
+}
+TAB_X = 0.65      # the tab is x' < TAB_X, where the body's edge turns
+PLUG_TOP = 7.24   # the plugs' courtyards reach up to here
+GAPS = {"JP1": (14.14, 24.30), "JP2": (37.00, 47.16), "JP3": (59.86, 65.65)}  # pad field edges
 HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 HOLE_DRILL = 2.75
 #: Copper this far in from the edge; the plugs' pads are exempt, they sit
@@ -68,10 +84,15 @@ OVERHANGS = ("J2", "J3", "J4")
 TITLE_BLOCK = {"title": "RPi Pmod adapter", "rev": "v0", "date": "2026-12-21", "company": f"mithro/{NAME}"}
 THICKNESS = 1.6
 SILK = "RPi Pmod adapter v0"
-#: DRC findings the board accepts: the plug footprint's own silk (the
-#: library's, on the back), and the connections not yet routed.
-DRC_ACCEPTED = {"silk_over_copper", "nonmirrored_text_on_back_layer", "unconnected_items"}
-DRC_SEVERITIES = ("error", "warning", "info", "exclusion", "ignore")
+#: DRC findings the board accepts, each kind only when every item line of
+#: the finding matches: the plug footprint's own back-side silk over its
+#: own GND pads and its unmirrored reference (the library's), and the
+#: connections not yet routed.
+DRC_ACCEPTED = {
+    "silk_over_copper": re.compile(r'^(Segment of J[234] on B\.Silkscreen|PTH pad (5|11) \[GND\] of J[234])$'),
+    "nonmirrored_text_on_back_layer": re.compile(r'^Reference field of J[234]$'),
+    "unconnected_items": re.compile(r'.'),
+}
 COPPER = re.compile(r'^[FB]\.Cu$|^In\d+\.Cu$|^\*\.Cu$')
 
 
@@ -379,6 +400,26 @@ def test_parts(fps, parts, nets):
                 fail(f"{ref} pad {number} is on {got!r}, the schematic says {want!r}")
 
 
+def test_placed(fps):
+    """The schematic's own parts where the layout puts them: at the table's
+    origin and angle, the EEPROM cluster on the tab, each VCC jumper
+    between its plug's pad field and the next, clear above the plugs."""
+    for ref, (x, y, angle) in PLACED.items():
+        fp = fps[ref]
+        got = tab(fp.x, fp.y)
+        if not close(got, (x, y)) or (fp.angle - angle) % 360 != 0:
+            fail(f"{ref} is at {_k(got)} angle {fp.angle:g}, not {(x, y)} angle {angle}")
+    for ref, box in ((ref, courtyard(fps[ref])) for ref in PLACED):
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        if ref in GAPS:
+            lo, hi = GAPS[ref]
+            if min(xs) < lo or max(xs) > hi or min(ys) < PLUG_TOP:
+                fail(f"{ref}'s courtyard x' {min(xs):.2f}..{max(xs):.2f} y' from {min(ys):.2f} "
+                     f"is not in the gap {lo}..{hi} above y' {PLUG_TOP}")
+        elif max(xs) > TAB_X:
+            fail(f"{ref}'s courtyard reaches x' {max(xs):.2f}, off the tab (x' < {TAB_X})")
+
+
 def test_nothing_else(board):
     for head in ("segment", "arc", "via", "zone"):
         if children(board, head):
@@ -406,16 +447,29 @@ def pad_outline(fp: Footprint, pad) -> list[tuple[float, float]]:
     return out
 
 
-def courtyard(fp: Footprint) -> list[tuple[float, float]]:
-    """The courtyard's bounding box corners, tab frame; empty without one."""
+def courtyard_points(fp: Footprint) -> list[tuple[float, float]]:
+    """Points along the courtyard's drawing, tab frame: line and arc ends,
+    an arc's mid-point, a polygon's corners, a circle's rim 10 degrees apart."""
     pts = []
     for g in fp.drawing(lambda l: l.endswith(".CrtYd")):
-        for key in ("start", "end", "center"):
+        if g[0] == sexp.Sym("fp_circle"):
+            cx, cy = nums(child(g, "center"))[:2]
+            r = math.dist((cx, cy), nums(child(g, "end"))[:2])
+            pts.extend(fp.place(cx + r * math.cos(a), cy + r * math.sin(a))
+                       for a in (math.radians(d) for d in range(0, 360, 10)))
+            continue
+        for key in ("start", "mid", "end"):
             if child(g, key):
                 pts.append(fp.place(*nums(child(g, key))[:2]))
         if child(g, "pts"):
             for xy in children(child(g, "pts"), "xy"):
                 pts.append(fp.place(*nums(xy)))
+    return pts
+
+
+def courtyard(fp: Footprint) -> list[tuple[float, float]]:
+    """The courtyard's bounding box corners, tab frame; empty without one."""
+    pts = courtyard_points(fp)
     if not pts:
         return []
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
@@ -444,8 +498,9 @@ def test_courtyards(board, fps):
         if not box:
             fail(f"{ref} has no courtyard")
         boxes[ref] = box
-        if ref not in OVERHANGS and not all(inside(chain, p) for p in box):
-            fail(f"{ref}'s courtyard leaves the board: {[_k(p) for p in box]}")
+        out = [p for p in courtyard_points(fp) if not inside(chain, p)]
+        if ref not in OVERHANGS and out:
+            fail(f"{ref}'s courtyard leaves the board at {[_k(p) for p in out[:3]]}")
     refs = sorted(boxes)
     for i, a in enumerate(refs):
         for b in refs[i + 1:]:
@@ -481,20 +536,28 @@ def test_drc(report: Path, unrouted: int):
     lines = report.read_text().splitlines()
     if not lines or not lines[0].startswith("** Drc report for"):
         fail(f"{report} is not a KiCad DRC report")
-    kinds: dict[str, list[str]] = {}
-    for i, line in enumerate(lines):
+    # A finding is its "[kind]: ..." line followed by indented lines: the
+    # severity, then one "@(x, y): item" per item involved.
+    findings: list[tuple[str, list[str]]] = []
+    for line in lines:
         m = re.match(r'^\[(\w+)\]: (.*)$', line)
         if m:
-            sev = next((lines[j] for j in (i + 1, i + 2) if j < len(lines) and lines[j].startswith("    ; ")), "")
-            kinds.setdefault(m.group(1), []).append(sev.strip("; "))
-    bad = {k: v for k, v in kinds.items() if k not in DRC_ACCEPTED}
+            findings.append((m.group(1), []))
+        elif findings and (m := re.match(r'^    @\([^)]*\): (.*)$', line)):
+            findings[-1][1].append(m.group(1))
+    bad: dict[str, int] = {}
+    for kind, items in findings:
+        accept = DRC_ACCEPTED.get(kind)
+        if accept is None or not items or not all(accept.match(item) for item in items):
+            bad[kind] = bad.get(kind, 0) + 1
     if bad:
-        fail(f"DRC reports {', '.join(f'{len(v)} {k}' for k, v in bad.items())}; see {report.relative_to(ROOT)}")
-    got = len(kinds.get("unconnected_items", []))
+        fail(f"DRC reports {', '.join(f'{n} {k}' for k, n in bad.items())}; see {report.relative_to(ROOT)}")
+    got = sum(1 for kind, _ in findings if kind == "unconnected_items")
     if got != unrouted:
         fail(f"DRC counts {got} unrouted connections, the netlist implies {unrouted}")
-    parity = next((l for l in lines if "parity" in l.lower() and "Found" in l), None)
-    return got, parity
+    # Parity findings (footprint_symbol_mismatch and the like) are kinds
+    # not accepted above; kicad-cli prints their count, the report only lists them.
+    return got
 
 
 def main() -> int:
@@ -506,13 +569,14 @@ def main() -> int:
     test_plugs(fps)
     test_holes(fps)
     test_parts(fps, parts, nets)
+    test_placed(fps)
     test_nothing_else(board)
     test_edge_clearance(board, fps)
     test_courtyards(board, fps)
     test_header(board)
     test_regenerated()
-    got, _ = test_drc(DRC_REPORT, unrouted)
-    print(f"{PCB.name}: outline, {len(fps)} footprints, {len(nets)} pad nets, courtyards, "
+    got = test_drc(DRC_REPORT, unrouted)
+    print(f"{PCB.name}: outline, {len(fps)} footprints placed, {len(nets)} pad nets, courtyards, "
           f"edge clearance, title block, regeneration and DRC checked: OK ({got} connections still to route)")
     return 0
 

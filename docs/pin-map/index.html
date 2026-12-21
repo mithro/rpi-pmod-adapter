@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RPi Pmod adapter pin map</title>
+<meta name="claude:search" content="Pinout table for a Raspberry Pi to Pmod adapter board that emulates Pmod peripherals for Tiny Tapeout demoboards. Shows each 40-pin header pin with its GPIO, the Pi 4 and Pi 5 hardware function, the Pi 5 PIO role, the Tiny Tapeout bank bit and the Pmod connector pin, colour-coded by type, and which hardware block (SPI slave, UART, PIO) serves each signal. Also a per-connector table for the three Pmods. GPIO map, pin assignment chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: legend, mirrored 40-pin pinout, then the pin matrix (three Pmods, a column group per emulated device) */
+  --bg:#f4f3ef; --panel:#ffffff; --ink:#1d2024; --muted:#5d636b; --line:#d4d2cb; --accent:#1f5f8b; --ok:#1f7a4d;
+  --c-pwr3:#d7503a; --c-pwr5:#8d2318; --c-gnd:#000; --c-rsv:#9a9a95; --c-spare:#c9b24a;
+  --c-in:#2b6cb0; --c-out:#2f8f5b; --c-bd:#7a4fb3; --c-bc:#b06ab3;
+  --c-pwr3-bg:#f9d9d3; --c-pwr5-bg:#efc6bf; --c-gnd-bg:#000; --c-rsv-bg:#e7e7e2; --c-spare-bg:#f4ebc0;
+  --c-in-bg:#d3e3f6; --c-out-bg:#d0eddd; --c-bd-bg:#e3d4f5; --c-bc-bg:#f0dbf1;
+  --hb-uart0:#2f8f5b; --hb-uart0-bg:#cfeede; --hb-uartb:#6e9a2b; --hb-uartb-bg:#e4f0c8; --hb-spis:#7a4fb3; --hb-spis-bg:#e3d4f5; --hb-spi:#b06ab3; --hb-spi-bg:#f0dbf1;
+  --hb-pwm:#d97706; --hb-pwm-bg:#fde4c8; --hb-gpclk:#b89a2a; --hb-gpclk-bg:#f4ebc0; --hb-pcm:#0e8f98; --hb-pcm-bg:#cdeef0; --hb-sd:#8a6d4a; --hb-sd-bg:#e8dfd3; --hb-pio:#2b6cb0; --hb-pio-bg:#d3e3f6; --hb-i2c:#c2417a; --hb-i2c-bg:#fbe0ea;
+  --pr-out:#2b6cb0; --pr-out-bg:#d3e3f6; --pr-set:#0e7fb0; --pr-set-bg:#cfe9f7; --pr-in:#4338ca; --pr-in-bg:#dcdcf8; --pr-qspi:#6d28d9; --pr-qspi-bg:#e6ddfb; --pr-jmp:#be123c; --pr-jmp-bg:#fbe0e6; --pr-wait:#4d7c0f; --pr-wait-bg:#e4f2c6;
+  --c-dr:#c2410c; --c-dl:#0f766e; --c-db:#6d28d9; --c-dr-bg:#fde3d3; --c-dl-bg:#ccf0ec; --c-db-bg:#e6ddfb;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#16181c; --panel:#1f2227; --ink:#e8e6e1; --muted:#a2a7ae; --line:#3a3e45; --accent:#7fb2dc; --ok:#6fc699;
+    --c-pwr3:#f0796a; --c-pwr5:#d9564a; --c-gnd:#000; --c-rsv:#8a8a86; --c-spare:#d8c466;
+    --c-in:#79aee6; --c-out:#6fc699; --c-bd:#b596e3; --c-bc:#d49be0;
+    --c-pwr3-bg:#5a2b25; --c-pwr5-bg:#47201b; --c-gnd-bg:#000; --c-rsv-bg:#2c2d2e; --c-spare-bg:#433e22;
+    --c-in-bg:#223a5c; --c-out-bg:#1f4432; --c-bd-bg:#3b2b5a; --c-bc-bg:#452c4a;
+  --hb-uart0:#6fc699; --hb-uart0-bg:#1f4432; --hb-uartb:#b3d46e; --hb-uartb-bg:#34421a; --hb-spis:#b596e3; --hb-spis-bg:#3b2b5a; --hb-spi:#d49be0; --hb-spi-bg:#452c4a;
+  --hb-pwm:#f0a84a; --hb-pwm-bg:#4a3214; --hb-gpclk:#d8c466; --hb-gpclk-bg:#433e22; --hb-pcm:#4fc3cc; --hb-pcm-bg:#173d40; --hb-sd:#c2a07e; --hb-sd-bg:#3a3128; --hb-pio:#79aee6; --hb-pio-bg:#223a5c; --hb-i2c:#e58ab4; --hb-i2c-bg:#4a2236;
+  --pr-out:#79aee6; --pr-out-bg:#223a5c; --pr-set:#5cc1ec; --pr-set-bg:#123a4d; --pr-in:#a5b4fc; --pr-in-bg:#2a2a5e; --pr-qspi:#a78bfa; --pr-qspi-bg:#352459; --pr-jmp:#fb7185; --pr-jmp-bg:#4c1526; --pr-wait:#a3e635; --pr-wait-bg:#2b3f12;
+  --c-dr:#fb923c; --c-dl:#2dd4bf; --c-db:#a78bfa; --c-dr-bg:#4a2410; --c-dl-bg:#113a36; --c-db-bg:#352459;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#16181c; --panel:#1f2227; --ink:#e8e6e1; --muted:#a2a7ae; --line:#3a3e45; --accent:#7fb2dc; --ok:#6fc699;
+  --c-pwr3:#f0796a; --c-pwr5:#d9564a; --c-gnd:#000; --c-rsv:#8a8a86; --c-spare:#d8c466;
+  --c-in:#79aee6; --c-out:#6fc699; --c-bd:#b596e3; --c-bc:#d49be0;
+  --c-pwr3-bg:#5a2b25; --c-pwr5-bg:#47201b; --c-gnd-bg:#000; --c-rsv-bg:#2c2d2e; --c-spare-bg:#433e22;
+  --c-in-bg:#223a5c; --c-out-bg:#1f4432; --c-bd-bg:#3b2b5a; --c-bc-bg:#452c4a;
+  --hb-uart0:#6fc699; --hb-uart0-bg:#1f4432; --hb-uartb:#b3d46e; --hb-uartb-bg:#34421a; --hb-spis:#b596e3; --hb-spis-bg:#3b2b5a; --hb-spi:#d49be0; --hb-spi-bg:#452c4a;
+  --hb-pwm:#f0a84a; --hb-pwm-bg:#4a3214; --hb-gpclk:#d8c466; --hb-gpclk-bg:#433e22; --hb-pcm:#4fc3cc; --hb-pcm-bg:#173d40; --hb-sd:#c2a07e; --hb-sd-bg:#3a3128; --hb-pio:#79aee6; --hb-pio-bg:#223a5c; --hb-i2c:#e58ab4; --hb-i2c-bg:#4a2236;
+  --pr-out:#79aee6; --pr-out-bg:#223a5c; --pr-set:#5cc1ec; --pr-set-bg:#123a4d; --pr-in:#a5b4fc; --pr-in-bg:#2a2a5e; --pr-qspi:#a78bfa; --pr-qspi-bg:#352459; --pr-jmp:#fb7185; --pr-jmp-bg:#4c1526; --pr-wait:#a3e635; --pr-wait-bg:#2b3f12;
+  --c-dr:#fb923c; --c-dl:#2dd4bf; --c-db:#a78bfa; --c-dr-bg:#4a2410; --c-dl-bg:#113a36; --c-db-bg:#352459;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font-body);padding:24px 16px 48px}
+main{max-width:1320px;margin:0 auto;display:grid;gap:24px}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:600;text-wrap:balance}
+h2{font-size:17px;margin:0 0 10px;font-weight:600}
+p{margin:0;max-width:85ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.hwleg{margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:16px;height:16px;border-radius:3px;border:1px solid;display:inline-block}
+.scroll{overflow-x:auto}
+table.pinout{border-collapse:separate;border-spacing:3px;font-size:13.5px;font-variant-numeric:tabular-nums;margin:0 auto}
+table.pinout th{font-weight:600;color:var(--muted);font-size:11.5px;letter-spacing:.03em;text-transform:uppercase;padding:2px 8px 6px;white-space:nowrap}
+table.pinout td{padding:5px 9px;border-radius:4px;white-space:nowrap;font-family:var(--font-mono);font-size:13px;line-height:1.3;border:1px solid transparent}
+table.pinout td.blank{background:transparent}
+table.pinout td.num{font-weight:600;text-align:center;background:var(--bg);border-color:var(--line);min-width:38px}
+table.pinout td.num.one{border-radius:0}
+table.pinout td.L{text-align:right}
+table.pinout td.gpio,table.pinout td.tt{font-weight:600}
+table.pinout td.fn small,table.pinout td.tt small{color:var(--muted);font-size:11px;margin-left:4px}
+table.pinout td.fn.on{font-weight:600}
+table.pinout td.fn.on::after{content:"\2713";color:var(--ok);margin-left:5px;font-weight:600}
+table.pinout td.L.fn.on::after{content:none}
+table.pinout td.L.fn.on::before{content:"\2713";color:var(--ok);margin-right:5px;font-weight:600}
+table.pinout td.pio{color:var(--muted)}
+table.pinout td.pio.on{color:var(--ink);font-weight:600}
+table.pinout td.pmod{font-family:var(--font-body);font-size:12.5px}
+td.pwr3{background:var(--c-pwr3-bg);border-color:var(--c-pwr3)!important}
+td.pwr5{background:var(--c-pwr5-bg);border-color:var(--c-pwr5)!important}
+td.gnd{background:var(--c-gnd-bg);border-color:var(--c-gnd)!important;color:#fff}
+td.rsv{background:var(--c-rsv-bg);border-color:var(--c-rsv)!important}
+td.spare{background:var(--c-spare-bg);border-color:var(--c-spare)!important}
+td.in{background:var(--c-in-bg);border-color:var(--c-in)!important}
+td.out{background:var(--c-out-bg);border-color:var(--c-out)!important}
+td.bd{background:var(--c-bd-bg);border-color:var(--c-bd)!important}
+td.bc{background:var(--c-bc-bg);border-color:var(--c-bc)!important}
+td.hb-uart0{background:var(--hb-uart0-bg);border-color:var(--hb-uart0)!important}
+td.hb-uartb{background:var(--hb-uartb-bg);border-color:var(--hb-uartb)!important}
+td.hb-spis{background:var(--hb-spis-bg);border-color:var(--hb-spis)!important}
+td.hb-spi{background:var(--hb-spi-bg);border-color:var(--hb-spi)!important}
+td.hb-pwm{background:var(--hb-pwm-bg);border-color:var(--hb-pwm)!important}
+td.hb-gpclk{background:var(--hb-gpclk-bg);border-color:var(--hb-gpclk)!important}
+td.hb-pcm{background:var(--hb-pcm-bg);border-color:var(--hb-pcm)!important}
+td.hb-sd{background:var(--hb-sd-bg);border-color:var(--hb-sd)!important}
+td.hb-pio{background:var(--hb-pio-bg);border-color:var(--hb-pio)!important}
+td.hb-i2c{background:var(--hb-i2c-bg);border-color:var(--hb-i2c)!important}
+td.pr-out{background:var(--pr-out-bg);border-color:var(--pr-out)!important}
+td.pr-set{background:var(--pr-set-bg);border-color:var(--pr-set)!important}
+td.pr-in{background:var(--pr-in-bg);border-color:var(--pr-in)!important}
+td.pr-qspi{background:var(--pr-qspi-bg);border-color:var(--pr-qspi)!important}
+td.pr-jmp{background:var(--pr-jmp-bg);border-color:var(--pr-jmp)!important}
+td.pr-wait{background:var(--pr-wait-bg);border-color:var(--pr-wait)!important}
+td.dir-r{background:var(--c-dr-bg);border-color:var(--c-dr)!important}
+td.dir-l{background:var(--c-dl-bg);border-color:var(--c-dl)!important}
+td.dir-b{background:var(--c-db-bg);border-color:var(--c-db)!important}
+td.gcol{background:var(--c-rsv-bg);border-color:var(--c-rsv)!important;color:var(--muted)}
+td.gpioplain{background:var(--c-rsv-bg);border-color:var(--c-rsv)!important;color:var(--muted)}
+.devgrid{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-start}
+.devone{border:1px solid var(--line);border-radius:6px;padding:10px 12px 12px;background:var(--bg)}
+.devone h3{font-size:14px;margin:0 0 6px;font-weight:600}
+table.pinmat th.grp small{color:var(--muted);font-weight:400;font-size:11px;margin-left:6px;font-family:var(--font-mono)}
+table.pinmat th.grp small span{font-weight:600} table.pinmat th.grp small .d-r{color:var(--c-dr)} table.pinmat th.grp small .d-l{color:var(--c-dl)} table.pinmat th.grp small .d-b{color:var(--c-db)}
+/* pin matrix: one 6-column group per emulated device, a gap column between groups, a gap row between Pmods */
+table.pinmat{margin:0;table-layout:fixed;border-spacing:2px;--w:48px;--wgap:12px;--warr:16px;--walt:44px;--wgap2:18px;font-size:11px}
+table.pinmat col{width:var(--w)} table.pinmat col.gap{width:var(--wgap)} table.pinmat col.arr{width:var(--warr)} table.pinmat col.pin{width:34px} table.pinmat col.alt{width:var(--walt)} table.pinmat col.gap2{width:var(--wgap2)}
+table.pinmat th small{display:block;font-size:9px;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;line-height:1.1}
+table.pinmat th.span{padding-bottom:4px}
+#pinout-box,#pmod-tables{position:relative;padding:8px 10px 10px 0}
+.chipframe{position:absolute;border:1px solid var(--line);border-radius:5px;pointer-events:none}
+table.pinmat tr.chips th{padding-top:0}
+table.pinmat td.alt{font-size:9.5px;color:var(--muted);background:transparent;border-color:var(--line)}
+table.pinmat td.alt.on{color:var(--ink)}
+table.pinmat td.L{text-align:center}
+table.pinmat td.arr{background:transparent;border-color:transparent;padding:0;font-size:14px;font-weight:600}
+table.pinmat td.arr .d-r{color:var(--c-dr)} table.pinmat td.arr .d-l{color:var(--c-dl)} table.pinmat td.arr .d-b{color:var(--c-db)}
+table.pinmat th{padding:2px 2px 4px;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.pinmat th.sec{text-align:left;color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px;padding:4px 2px 6px;white-space:normal}
+table.pinmat th.sec small{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px;font-family:var(--font-mono)}
+table.pinmat th.sec small span{font-weight:600} table.pinmat th.sec small .d-r{color:var(--c-dr)} table.pinmat th.sec small .d-l{color:var(--c-dl)} table.pinmat th.sec small .d-b{color:var(--c-db)}
+table.pinmat th.grp{color:var(--ink);text-transform:none;letter-spacing:0;font-size:12px;padding-top:6px;overflow:visible;white-space:normal}
+table.pinmat td{padding:3px 4px;font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:clip;text-align:center;position:relative;vertical-align:middle;height:34px}
+table.pinmat td small,table.pinmat td.tt small,table.pinmat td.fn small{display:block;font-size:9.5px;margin:0;color:var(--muted);font-weight:400}
+table.pinmat td.num{font-weight:600;min-width:0}
+table.pinmat td.gap,table.pinmat td.blank{background:transparent;border-color:transparent}
+table.pinmat tr.gaprow td{height:14px;padding:0;background:transparent;border:0}
+table.pinmat td.fn.on{font-weight:600;box-shadow:inset 0 0 0 1.5px var(--ok)}
+table.pinmat td.fn.on::after{content:"\2713";position:absolute;top:0;right:2px;font-size:9px;line-height:1;color:var(--ok)}
+table.pinmat td.piorole.on{font-weight:600}
+@media (max-width:640px){ body{padding:16px 12px 40px} h1{font-size:22px} }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RPi Pmod adapter pin map</h1>
+  </header>
+
+
+  <section class="panel">
+    <div class="legend" id="legend"></div>
+  </section>
+
+
+  <section class="panel">
+    <h2>40-pin header</h2>
+    <div class="scroll" id="pinout-box"></div>
+  </section>
+
+  <section class="panel">
+    <h2>One device per table</h2>
+    <div class="devgrid" id="dev-tables"></div>
+  </section>
+
+  <section class="panel">
+    <h2>The three Pmod connectors, pin by pin</h2>
+    <div id="pmod-tables"></div>
+    <div class="legend hwleg"><span><b style="color:var(--c-dr)">&rarr;</b> chip drives, Pi reads</span><span><b style="color:var(--c-dl)">&larr;</b> Pi drives</span><span><b style="color:var(--c-db)">&harr;</b> both ways</span></div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var TYPES = {
+    pwr3:"3V3", pwr5:"5V (not connected)", gnd:"GND", rsv:"HAT ID EEPROM (not connected)"
+  };
+  var BLOCKS = [["uart0","UART0"],["uartb","UART3 on Pi 4 / UART2 on Pi 5"],["spis","SPI slave (BSC on Pi 4 / SPI4 on Pi 5)"]];
+  var PIO_ROLES = [["out","PIO OUT window (Pi drives a byte)"],["set","PIO SET pin"],["in","PIO IN window (Pi reads)"],["qspi","PIO QSPI data window"],["jmp","PIO JMP PIN (chip select)"],["wait","PIO WAIT PIN (clock)"]];
+  var HDR = {1:"3V3",2:"5V",3:2,4:"5V",5:3,6:"GND",7:4,8:14,9:"GND",10:15,11:17,12:18,13:27,14:"GND",15:22,16:23,17:"3V3",18:24,19:10,20:"GND",21:9,22:25,23:11,24:8,25:"GND",26:7,27:0,28:1,29:5,30:"GND",31:6,32:12,33:13,34:"GND",35:19,36:16,37:26,38:20,39:"GND",40:21};
+  var PIN_OF={}; Object.keys(HDR).forEach(function(p){ if(typeof HDR[p]==="number") PIN_OF[HDR[p]]=+p; });
+  // The map. pi4/pi5: [label, detail, servesTT]. pio: [role, isWindowRole].
+  var MAP = {
+    0:{type:"rsv", pi4:["SDA0","ID_SD"], pi5:["I2C0_SDA","ID_SD"], pio:["PIO[0]"]},
+    1:{type:"rsv", pi4:["SCL0","ID_SC"], pi5:["I2C0_SCL","ID_SC"], pio:["PIO[1]"]},
+    2:{type:"spare", pi4:["SDA1"], pi5:["I2C1_SDA"], pio:["PIO[2]"]},
+    3:{type:"spare", pi4:["SCL1"], pi5:["I2C1_SCL"], pio:["PIO[3]"]},
+    4:{type:"in", bank:"ui_in", bit:7, pi4:["UART3_TX","ALT4",1], pi5:["UART2_TX","",1], pio:["SET pin",1]},
+    5:{type:"out", bank:"uo_out", bit:0, pi4:["UART3_RX","ALT4",1], pi5:["UART2_RX","",1], pio:["IN window"]},
+    6:{type:"bc", bank:"uio", bit:6, pi4:["GPCLK2"], pi5:["GPCLK[2]"], pio:["JMP PIN CS1",1]},
+    7:{type:"bc", bank:"uio", bit:7, pi4:["SPI0_CE1"], pi5:["SPI0_CS1"], pio:["JMP PIN CS2",1]},
+    8:{type:"bc", bank:"uio", bit:0, pi4:["BSC_CS","ALT3 slave",1], pi5:["SPI4_CS","slave",1], pio:["JMP PIN CS0",1]},
+    9:{type:"bd", bank:"uio", bit:2, pi4:["BSC_MISO","ALT3 slave",1], pi5:["SPI4_MISO","slave",1], pio:["QSPI window bit 0",1]},
+    10:{type:"bd", bank:"uio", bit:1, pi4:["BSC_MOSI","ALT3 slave",1], pi5:["SPI4_MOSI","slave",1], pio:["QSPI window bit 1",1]},
+    11:{type:"bc", bank:"uio", bit:3, pi4:["BSC_SCLK","ALT3 slave",1], pi5:["SPI4_SCLK","slave",1], pio:["WAIT PIN SCK",1]},
+    12:{type:"bd", bank:"uio", bit:4, pi4:["PWM0"], pi5:["PWM0[0]"], pio:["QSPI window bit 3",1]},
+    13:{type:"bd", bank:"uio", bit:5, pi4:["PWM1"], pi5:["PWM0[1]"], pio:["QSPI window bit 4",1]},
+    14:{type:"in", bank:"ui_in", bit:3, pi4:["UART0_TX","ALT0",1], pi5:["UART0_TX","",1], pio:["OUT window bit 0",1]},
+    15:{type:"out", bank:"uo_out", bit:4, pi4:["UART0_RX","ALT0",1], pi5:["UART0_RX","",1], pio:["IN window"]},
+    16:{type:"in", bank:"ui_in", bit:0, pi4:["CTS0"], pi5:["UART0_CTS"], pio:["OUT window bit 2",1]},
+    17:{type:"in", bank:"ui_in", bit:1, pi4:["RTS0"], pi5:["UART0_RTS"], pio:["OUT window bit 3",1]},
+    18:{type:"in", bank:"ui_in", bit:2, pi4:["PCM_CLK"], pi5:["SPI1_CS0"], pio:["OUT window bit 4",1]},
+    19:{type:"in", bank:"ui_in", bit:4, pi4:["PCM_FS"], pi5:["SPI1_MISO"], pio:["OUT window bit 5",1]},
+    20:{type:"in", bank:"ui_in", bit:5, pi4:["PCM_DIN"], pi5:["SPI1_MOSI"], pio:["OUT window bit 6",1]},
+    21:{type:"in", bank:"ui_in", bit:6, pi4:["PCM_DOUT"], pi5:["SPI1_SCLK"], pio:["OUT window bit 7",1]},
+    22:{type:"out", bank:"uo_out", bit:1, pi4:["SD0_CLK"], pi5:["SDIO0_CLK"], pio:["IN window"]},
+    23:{type:"out", bank:"uo_out", bit:2, pi4:["SD0_CMD"], pi5:["SDIO0_CMD"], pio:["IN window"]},
+    24:{type:"out", bank:"uo_out", bit:3, pi4:["SD0_DAT0"], pi5:["SDIO0_DAT0"], pio:["IN window"]},
+    25:{type:"out", bank:"uo_out", bit:5, pi4:["SD0_DAT1"], pi5:["SDIO0_DAT1"], pio:["IN window"]},
+    26:{type:"out", bank:"uo_out", bit:6, pi4:["SD0_DAT2"], pi5:["SDIO0_DAT2"], pio:["IN window"]},
+    27:{type:"out", bank:"uo_out", bit:7, pi4:["SD0_DAT3"], pi5:["SDIO0_DAT3"], pio:["IN window"]}
+  };
+  var PLUG = {ui_in:"IN", uio:"BIDIR", uo_out:"OUT"};
+  var PLUG_SHORT = {ui_in:"In", uio:"Bi", uo_out:"Out"};
+  var BANK_SHORT = {ui_in:"ui", uio:"io", uo_out:"uo"};
+  function pmodPin(bit){ return bit<4 ? bit+1 : bit+3; }
+  // Short forms for the narrow cells: at most two lines of about five characters.
+  function two(label){
+    var t=label.replace("BSCSL ","BSC ").replace("GPCLK","GP CLK").replace("_CSn["," CS").replace("_SIO["," SIO").replace("[", " ").replace("]","").replace(/_/g," ");
+    var parts=t.split(" ");
+    return parts.length>1 ? parts[0]+"<br>"+parts.slice(1).join("") : t;
+  }
+  function pioShort(r){
+    return r.replace("OUT window bit ","OUT<br>b").replace("QSPI window bit ","QSPI<br>b").replace("IN window","IN")
+            .replace("JMP PIN ","JMP<br>").replace("WAIT PIN ","WAIT<br>").replace("SET pin","SET").replace(/^PIO\[(\d+)\]$/,"PIO<br>$1");
+  }
+  function sigShort(n){ n=n.replace(/ \(chip [RT]X\)$/,""); var m=n.match(/^(\S+?)[ \/](.*)$/); return m ? m[1]+"<small>"+m[2]+"</small>" : n; }
+  // The Pi hardware block a function belongs to, for colour.
+  function block(spec){
+    var l=spec[0], d=spec[1]||"";
+    if (/^BSC/.test(l) || /slave/.test(d)) return "hb-spis";
+    if (/^UART0_/.test(l)) return "hb-uart0";
+    if (/^UART[23]_/.test(l)) return "hb-uartb";
+    if (/^(TXD|RXD|CTS|RTS|UART)/.test(l)) return "hb-uartb";
+    if (/^SPI/.test(l)) return "hb-spi";
+    if (/^PWM/.test(l)) return "hb-pwm";
+    if (/^GPCLK/.test(l)) return "hb-gpclk";
+    if (/^(PCM|I2S)/.test(l)) return "hb-pcm";
+    if (/^SD/.test(l)) return "hb-sd";
+    if (/^(SDA|SCL|I2C)/.test(l)) return "hb-i2c";
+    return "hb-pio";
+  }
+  // PIO role, for colour.
+  function pioClass(r){
+    if (/^OUT window/.test(r)) return "pr-out";
+    if (/^SET/.test(r)) return "pr-set";
+    if (/^IN window/.test(r)) return "pr-in";
+    if (/^QSPI/.test(r)) return "pr-qspi";
+    if (/^JMP/.test(r)) return "pr-jmp";
+    if (/^WAIT/.test(r)) return "pr-wait";
+    return "hb-pio";
+  }
+  function piCell(spec, g, serves){
+    return serves ? '<td class="fn '+block(spec)+' on">'+two(spec[0])+'</td>' : '<td class="fn gpioplain">GPIO<br>'+g+'</td>';
+  }
+  // BCM2711 ARM Peripherals, Table 94 "GPIO Pins Alternative Function Assignment", ALT0..ALT5.
+  var PI4_ALT={
+    0:["SDA0","SA5","PCLK","SPI3_CE0_N","TXD2","SDA6"],
+    1:["SCL0","SA4","DE","SPI3_MISO","RXD2","SCL6"],
+    2:["SDA1","SA3","LCD_VSYNC","SPI3_MOSI","CTS2","SDA3"],
+    3:["SCL1","SA2","LCD_HSYNC","SPI3_SCLK","RTS2","SCL3"],
+    4:["GPCLK0","SA1","DPI_D0","SPI4_CE0_N","TXD3","SDA3"],
+    5:["GPCLK1","SA0","DPI_D1","SPI4_MISO","RXD3","SCL3"],
+    6:["GPCLK2","SOE_N / SE","DPI_D2","SPI4_MOSI","CTS3","SDA4"],
+    7:["SPI0_CE1_N","SWE_N / SRW_N","DPI_D3","SPI4_SCLK","RTS3","SCL4"],
+    8:["SPI0_CE0_N","SD0","DPI_D4","BSCSL / CE_N","TXD4","SDA4"],
+    9:["SPI0_MISO","SD1","DPI_D5","BSCSL / MISO","RXD4","SCL4"],
+    10:["SPI0_MOSI","SD2","DPI_D6","BSCSL SDA / MOSI","CTS4","SDA5"],
+    11:["SPI0_SCLK","SD3","DPI_D7","BSCSL SCL / SCLK","RTS4","SCL5"],
+    12:["PWM0_0","SD4","DPI_D8","SPI5_CE0_N","TXD5","SDA5"],
+    13:["PWM0_1","SD5","DPI_D9","SPI5_MISO","RXD5","SCL5"],
+    14:["TXD0","SD6","DPI_D10","SPI5_MOSI","CTS5","TXD1"],
+    15:["RXD0","SD7","DPI_D11","SPI5_SCLK","RTS5","RXD1"],
+    16:["<reserved>","SD8","DPI_D12","CTS0","SPI1_CE2_N","CTS1"],
+    17:["<reserved>","SD9","DPI_D13","RTS0","SPI1_CE1_N","RTS1"],
+    18:["PCM_CLK","SD10","DPI_D14","SPI6_CE0_N","SPI1_CE0_N","PWM0_0"],
+    19:["PCM_FS","SD11","DPI_D15","SPI6_MISO","SPI1_MISO","PWM0_1"],
+    20:["PCM_DIN","SD12","DPI_D16","SPI6_MOSI","SPI1_MOSI","GPCLK0"],
+    21:["PCM_DOUT","SD13","DPI_D17","SPI6_SCLK","SPI1_SCLK","GPCLK1"],
+    22:["SD0_CLK","SD14","DPI_D18","SD1_CLK","ARM_TRST","SDA6"],
+    23:["SD0_CMD","SD15","DPI_D19","SD1_CMD","ARM_RTCK","SCL6"],
+    24:["SD0_DAT0","SD16","DPI_D20","SD1_DAT0","ARM_TDO","SPI3_CE1_N"],
+    25:["SD0_DAT1","SD17","DPI_D21","SD1_DAT1","ARM_TCK","SPI4_CE1_N"],
+    26:["SD0_DAT2","<reserved>","DPI_D22","SD1_DAT2","ARM_TDI","SPI5_CE1_N"],
+    27:["SD0_DAT3","<reserved>","DPI_D23","SD1_DAT3","ARM_TMS","SPI6_CE1_N"]
+  };
+  // Datasheet name -> two short lines.
+  function altShort(a){
+    if (a==="<reserved>") return "\u2014";
+    var t=a.replace("BSCSL SDA / MOSI","BSC_MOSI").replace("BSCSL SCL / SCLK","BSC_SCLK").replace("BSCSL / ","BSC_").replace("SWE_N / SRW_N","SWE_N").replace("SOE_N / SE","SOE_N")
+           .replace(" / ","_").replace("GPCLK","GP_CLK");
+    var i=t.indexOf("_");
+    return i<0 ? t : t.slice(0,i)+"<br>"+t.slice(i+1).replace(/_/g," ");
+  }
+  // The six ALT cells for one GPIO; the ALT this design uses is drawn in its block colour.
+  function altCells(g, m, side){
+    var used = m.pi4[2] ? (/ALT(\d)/.exec(m.pi4[1]||"")||[])[1] : null;
+    var cells = PI4_ALT[g].map(function(a, i){
+      var on = used!==null && +used===i;
+      return '<td class="alt'+(on?' fn '+block(m.pi4)+' on':'')+'">'+altShort(a)+'</td>';
+    });
+    return (side==="L" ? cells : cells.reverse()).join("");
+  }
+  var ARROW={l:"\u2190", r:"\u2192", b:"\u2194"};
+  var MIRROR={l:"\u2192", r:"\u2190", b:"\u2194"};
+  function dirKey(sg){ return sg.length>4 ? sg[4] : (sg[1]==="ui_in" ? "l" : "r"); }
+  function dirOf(sg){ var d=dirKey(sg); return ARROW[d] ? '<span class="d-'+d+'">'+ARROW[d]+'</span>' : ""; }
+  var BANK_DIR = {ui_in:"l", uo_out:"r", uio:"b"};
+  function hdrSide(v, side){
+    var cells;
+    if (typeof v!=="number"){
+      var t = v==="3V3"?"pwr3":(v==="5V"?"pwr5":"gnd");
+      cells=[]; for (var k=0;k<13;k++) cells.push('<td class="blank"></td>');
+      cells.push('<td class="gpio '+t+'">'+v+(v==="5V"?'<small>n/c</small>':'')+'</td>');
+    } else {
+      var m=MAP[v], blank='<td class="blank"></td>';
+      if (!m.bank){
+        // GPIO 0/1: only the HAT ID label. GPIO 2/3: nothing but the number.
+        cells = [v<=1 ? '<td class="tt rsv">'+(v===0?"ID_SD":"ID_SC")+'<small>n/c</small></td>' : blank, blank, blank, blank, '<td class="gap"></td>', blank, altCells(v, m, side), '<td class="gap"></td>', '<td class="gpio gcol">'+v+'</td>'];
+        return (side==="L" ? cells : cells.reverse()).join("");
+      }
+      var d=BANK_DIR[m.bank], tt = BANK_SHORT[m.bank]+'['+m.bit+']<small>'+PLUG_SHORT[m.bank]+' '+pmodPin(m.bit)+'</small>';
+      var glyph = side==="L" ? ARROW[d] : MIRROR[d];
+      cells=['<td class="tt dir-'+d+'">'+tt+'</td>',
+             '<td class="arr"><span class="d-'+d+'">'+glyph+'</span></td>',
+             '<td class="piorole '+pioClass(m.pio[0])+(m.pio[1]?' on':'')+'">'+pioShort(m.pio[0])+'</td>',
+             piCell(m.pi5, v, m.pi5[2]),
+             '<td class="gap"></td>',
+             piCell(m.pi4, v, m.pi4[2]),
+             altCells(v, m, side),
+             '<td class="gap"></td>',
+             '<td class="gpio gcol">'+v+'</td>'];
+    }
+    return (side==="L" ? cells : cells.reverse()).join("");
+  }
+  function renderPinout(){
+    var six='<col class="alt"><col class="alt"><col class="alt"><col class="alt"><col class="alt"><col class="alt">';
+    var g='<col class="gap2">';
+    var cols='<colgroup><col><col class="arr"><col><col>'+g+'<col>'+six+g+'<col><col class="pin"><col class="pin"><col>'+g+six+'<col>'+g+'<col><col><col class="arr"><col></colgroup>';
+    var altL='<th>ALT0</th><th>ALT1</th><th>ALT2</th><th>ALT3</th><th>ALT4</th><th>ALT5</th>', altR='<th>ALT5</th><th>ALT4</th><th>ALT3</th><th>ALT2</th><th>ALT1</th><th>ALT0</th>';
+    var head='<tr class="chips"><th>TT</th><th></th><th class="span" colspan="2">Pi 5</th><th></th><th class="span" colspan="7">Pi 4</th><th></th><th>GPIO</th><th>Pin</th><th>Pin</th><th>GPIO</th><th></th><th class="span" colspan="7">Pi 4</th><th></th><th class="span" colspan="2">Pi 5</th><th></th><th>TT</th></tr>'
+            +'<tr><th></th><th></th><th>PIO</th><th>block</th><th></th><th>block</th>'+altL+'<th></th><th></th><th>#</th><th>#</th><th></th><th></th>'+altR+'<th>block</th><th></th><th>block</th><th>PIO</th><th></th><th></th></tr>';
+    var rows=[];
+    for (var i=0;i<20;i++){
+      var l=2*i+1, r=2*i+2;
+      rows.push('<tr>'+hdrSide(HDR[l],"L")+'<td class="num'+(l===1?' one':'')+'">'+l+'</td><td class="num">'+r+'</td>'+hdrSide(HDR[r],"R")+'</tr>');
+    }
+    var box=document.getElementById("pinout-box");
+    box.innerHTML='<table class="pinout pinmat" style="--warr:34px;width:calc(10 * var(--w) + 12 * var(--walt) + 2 * var(--warr) + 4 * var(--wgap2) + 68px + 62px);margin:0">'+cols+'<thead>'+head+'</thead><tbody>'+rows.join("")+'</tbody></table>';
+    frameWhenReady(box);
+  }
+  // A thin frame around each chip group: the heading spans give the columns, the last row the bottom.
+  function frameChips(box){
+    box.querySelectorAll(".chipframe").forEach(function(e){ e.remove(); });
+    var tbl=box.querySelector("table"); if (!tbl) return;
+    var all=[].slice.call(tbl.querySelectorAll("tr"));
+    var b=box.getBoundingClientRect(), pad=6;
+    tbl.querySelectorAll("th.span").forEach(function(th){
+      var tr=th.parentNode, last=tr;
+      for (var k=all.indexOf(tr)+1; k<all.length; k++){
+        var row=all[k];
+        if (row.classList.contains("gaprow") || row.querySelector("th.sec, th.span")) break;
+        last=row;
+      }
+      var r=th.getBoundingClientRect(), bottom=last.getBoundingClientRect().bottom, f=document.createElement("div");
+      f.className="chipframe";
+      f.style.left=(r.left-b.left+box.scrollLeft-pad)+"px";
+      f.style.top=(r.top-b.top+box.scrollTop-pad)+"px";
+      f.style.width=(r.width+2*pad)+"px";
+      f.style.height=(bottom-r.top+2*pad)+"px";
+      box.appendChild(f);
+    });
+  }
+  function frameWhenReady(box){
+    frameChips(box);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ frameChips(box); });
+    window.addEventListener("resize", function(){ frameChips(box); });
+  }
+  function renderLegend(){
+    var html=""; Object.keys(TYPES).forEach(function(k){
+      html+='<span><i class="sw" style="background:var(--c-'+k+'-bg);border-color:var(--c-'+k+')"></i>'+TYPES[k]+'</span>'; });
+    BLOCKS.forEach(function(b){ html+='<span><i class="sw" style="background:var(--hb-'+b[0]+'-bg);border-color:var(--hb-'+b[0]+')"></i>'+b[1]+'</span>'; });
+    html+='<span><i class="sw" style="background:var(--c-rsv-bg);border-color:var(--c-rsv)"></i>plain GPIO (hardware block unused)</span>';
+    PIO_ROLES.forEach(function(b){ html+='<span><i class="sw" style="background:var(--pr-'+b[0]+'-bg);border-color:var(--pr-'+b[0]+')"></i>'+b[1]+'</span>'; });
+    document.getElementById("legend").innerHTML=html;
+  }
+  var PLUGS=[{name:"In Pmod",bank:"ui_in",flow:'TT <span class="d-l">\u2190</span> RPi'},
+             {name:"Out Pmod",bank:"uo_out",flow:'TT <span class="d-r">\u2192</span> RPi'},
+             {name:"Bidir Pmod",bank:"uio",flow:'TT <span class="d-b">\u2194</span> RPi'}];
+  var SHORT=["GPIO","Pin","TT","","Pi 4<small>block</small>","Pi 5<small>block</small>","Pi 5<small>PIO</small>"];
+  var PINS=[1,2,3,4,7,8,9,10];
+  var GPIO_OF={ui_in:{},uio:{},uo_out:{}};
+  Object.keys(MAP).forEach(function(g){ var m=MAP[g]; if (m.bank) GPIO_OF[m.bank][m.bit]=+g; });
+  function colgroup(nGroups){
+    var cols="<colgroup>"; for (var gi=0; gi<nGroups; gi++){ if (gi) cols+='<col class="gap">'; for (var c=0;c<7;c++) cols+=(c===3?'<col class="arr">':"<col>"); } return cols+"</colgroup>";
+  }
+  function tableWidth(nGroups){ var ncol=nGroups*7+(nGroups-1); return 'width:calc('+(nGroups*6)+' * var(--w) + '+nGroups+' * var(--warr) + '+(nGroups-1)+' * var(--wgap) + '+(2*(ncol+1))+'px)'; }
+  function shortHead(){ return SHORT.map(function(h){ return '<th>'+h+'</th>'; }).join(""); }
+  // The seven cells of one device on one Pmod pin.
+  function devCells(d, bank, pin){
+    var bit=pin<=4?pin-1:pin-3, g=GPIO_OF[bank][bit], m=MAP[g];
+    var hits=d.sigs.filter(function(sg){ return sg[1]===bank && sg[2]===bit; });
+    var c='<td class="gpio gcol">'+g+'</td><td class="num">'+pin+'</td>';
+    if (!hits.length) return c+'<td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td>';
+    var hw=hits[0][3];
+    var tcls = ARROW[dirKey(hits[0])] ? "dir-"+dirKey(hits[0]) : "blank";
+    return c+'<td class="tt '+tcls+'">'+hits.map(function(sg){ return sigShort(sg[0]); }).join("<br>")+'</td>'
+      +'<td class="arr">'+hits.map(dirOf).join("<br>")+'</td>'
+      +piCell(m.pi4, g, hw&&m.pi4[2])
+      +piCell(m.pi5, g, hw&&m.pi5[2])
+      +'<td class="piorole '+pioClass(m.pio[0])+(m.pio[1]?' on':'')+'">'+pioShort(m.pio[0])+'</td>';
+  }
+  function renderPmod(){
+    var six='', altH=''; for (var a=0;a<6;a++){ six+='<col class="alt">'; altH+='<th>ALT'+a+'</th>'; }
+    var cols='<colgroup><col><col><col><col class="arr"><col>'+six+'<col class="gap2"><col><col></colgroup>';
+    var rows=[];
+    PLUGS.forEach(function(p, pi){
+      if (pi) rows.push('<tr class="gaprow"><td colspan="15"></td></tr>');
+      rows.push('<tr><th class="sec" colspan="15">'+p.name+'<small>'+p.flow+'</small></th></tr>');
+      rows.push('<tr class="chips"><th></th><th></th><th></th><th></th><th class="span" colspan="7">Pi 4</th><th></th><th class="span" colspan="2">Pi 5</th></tr>');
+      rows.push('<tr><th>GPIO</th><th>Pin</th><th>TT</th><th></th><th>block</th>'+altH+'<th></th><th>block</th><th>PIO</th></tr>');
+      PINS.forEach(function(pin){
+        var bit=pin<=4?pin-1:pin-3, g=GPIO_OF[p.bank][bit], m=MAP[g], d=BANK_DIR[p.bank];
+        rows.push('<tr><td class="gpio gcol">'+g+'</td><td class="num">'+pin+'</td>'
+          +'<td class="tt dir-'+d+'">'+BANK_SHORT[p.bank]+'['+bit+']<small>'+p.bank+'</small></td>'
+          +'<td class="arr"><span class="d-'+d+'">'+ARROW[d]+'</span></td>'
+          +piCell(m.pi4, g, m.pi4[2])
+          +altCells(g, m, "L")
+          +'<td class="gap"></td>'
+          +piCell(m.pi5, g, m.pi5[2])
+          +'<td class="piorole '+pioClass(m.pio[0])+(m.pio[1]?' on':'')+'">'+pioShort(m.pio[0])+'</td></tr>');
+      });
+    });
+    var box=document.getElementById("pmod-tables"); box.className="scroll";
+    box.innerHTML='<table class="pinout pinmat" style="--warr:34px;width:calc(6 * var(--w) + 6 * var(--walt) + var(--warr) + var(--wgap2) + 32px)">'+cols+'<tbody>'+rows.join("")+'</tbody></table>';
+    frameWhenReady(box);
+  }
+  // One boxed table per device: the Pmods it uses stacked, a gap row between them.
+  function renderDevTables(){
+    var html=[];
+    DEVICES.forEach(function(d){
+      var plugs=PLUGS.filter(function(p){ return d.sigs.some(function(sg){ return sg[1]===p.bank; }); });
+      var rows=[];
+      plugs.forEach(function(p, pi){
+        if (pi) rows.push('<tr class="gaprow"><td colspan="7"></td></tr>');
+        rows.push('<tr><th class="grp" colspan="7">'+p.name+'<small>'+p.flow+'</small></th></tr>');
+        rows.push('<tr>'+shortHead()+'</tr>');
+        PINS.forEach(function(pin){ rows.push('<tr>'+devCells(d, p.bank, pin)+'</tr>'); });
+      });
+      html.push('<div class="devone"><h3>'+d.name+'</h3><table class="pinout pinmat" style="'+tableWidth(1)+'">'+colgroup(1)+'<tbody>'+rows.join("")+'</tbody></table></div>');
+    });
+    document.getElementById("dev-tables").innerHTML=html.join("");
+  }
+  var DEVICES = [
+    {name:"UART0", sigs:[["TXD (chip RX)","ui_in",3,1],["RXD (chip TX)","uo_out",4,1]], how:"<b>UART0</b> on both Pis: TX on GPIO14, RX on GPIO15."},
+    {name:"UART1", sigs:[["TXD (chip RX)","ui_in",7,1],["RXD (chip TX)","uo_out",0,1]], how:"<b>UART</b> on both Pis: TX GPIO4, RX GPIO5 (Pi 4 UART3, Pi 5 UART2)."},
+    {name:"SPI Alt", sigs:[["CS","uo_out",4],["MOSI","uo_out",3],["MISO","ui_in",2],["SCK","uo_out",5]], how:"<b class=\"p\">PIO</b> slave: jmp pin 15, wait pin 25, in pin 24, out pin 18."},
+    {name:"Game Pad", sigs:[["LATCH","ui_in",4],["CLOCK","ui_in",5],["DATA","ui_in",6]], how:"<b class=\"p\">PIO</b> byte-out window 14&ndash;21, or plain GPIO."},
+    {name:"VGA", sigs:[["R1","uo_out",0],["G1","uo_out",1],["B1","uo_out",2],["vsync","uo_out",3],["R0","uo_out",4],["G0","uo_out",5],["B0","uo_out",6],["hsync","uo_out",7]], how:"<b class=\"p\">PIO</b> in window; a 25 MHz pixel stream is beyond what the RP1 PIO FIFO path can carry, so sync-level checks only."},
+    {name:"UART2", sigs:[["(CTS)","uio",0,0,"l"],["TXD","uio",1,0,"r"],["RXD","uio",2,0,"l"],["(RTS)","uio",3,0,"r"]], how:"<b class=\"p\">PIO</b> UART (rp1-pio-uart). The Pi UART on 8&ndash;11 has TX on 8 and RX on 9, the wrong pins."},
+    {name:"UART3", sigs:[["(CTS)","uio",4,0,"l"],["TXD","uio",5,0,"r"],["RXD","uio",6,0,"l"],["(RTS)","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> UART. Pi RX could be GPIO13 (Pi 4 UART5, Pi 5 UART4) but no Pi TX lands on GPIO6."},
+    {name:"SPI Top Row", sigs:[["CS","uio",0,1,"r"],["MOSI","uio",1,1,"r"],["MISO","uio",2,1,"l"],["SCK","uio",3,1,"r"]], how:"<b>SPI slave</b> on both Pis (Pi 4 BSC/SPI slave, Pi 5 SPI4)."},
+    {name:"SPI Bot Row", sigs:[["CS","uio",4,0,"r"],["MOSI","uio",5,0,"r"],["MISO","uio",6,0,"l"],["SCK","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> slave inside the uio window 6&ndash;13."},
+    {name:"Digilent pmodsf3", sigs:[["CS","uio",0,1,"r"],["MOSI","uio",1,1,"r"],["MISO","uio",2,1,"l"],["SCK","uio",3,1,"r"],["NC","uio",4,0,""],["RST","uio",5,0,"r"],["WP","uio",6,0,"r"],["HLD","uio",7,0,"r"]], how:"<b>SPI slave</b> on both Pis; RST, WP and HLD read as GPIO."},
+    {name:"QSPI Flash and PSRAM", sigs:[["CS0 flash","uio",0,1,"r"],["SD0/MOSI","uio",1,1,"b"],["SD1/MISO","uio",2,1,"b"],["SCK","uio",3,1,"r"],["SD2","uio",4,0,"b"],["SD3","uio",5,0,"b"],["CS1 RAM A","uio",6,0,"r"],["CS2 RAM B","uio",7,0,"r"]], how:"<b>SPI slave</b> on both Pis for single-SPI flash. <b class=\"p\">PIO</b> for quad data and the PSRAM selects: all eight lines in window 6&ndash;13, data nibble in 9&ndash;13."},
+    {name:"Digilent I2C Pmod", sigs:[["(INT)","uio",0,0,"l"],["(RST)","uio",1,0,"r"],["SCL","uio",2,0,"r"],["SDA","uio",3,0,"b"],["(INT)","uio",4,0,"l"],["(RST)","uio",5,0,"r"],["SCL","uio",6,0,"r"],["SDA","uio",7,0,"b"]], how:"<b class=\"p\">PIO</b> or bit-bang slave. The Pi's I2C slave pins are SDA 10, SCL 11, which the SPI slave already fixes to uio[1] and uio[3]."}
+  ];
+  renderLegend(); renderPinout(); renderPmod(); renderDevTables();
+})();
+</script>
+</body>
+</html>

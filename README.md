@@ -13,14 +13,26 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
 ![The schematic](images/schematic.svg)
 
 - [Board](rpi-pmod-adapter.kicad_pcb), placed by `scripts/make_pcb.py` from
-  the schematic's netlist on the Raspmod THT outline: the 2x20 socket under
-  the board onto the Pi, the three Pmod plugs under the far edge, the ID
-  EEPROM on the tab beside pin 40, a VCC jumper beside each plug.  The
-  front silk names every hole and pad (`scripts/labels.py`): under the
-  socket, two bands of upright text, the nearer for the even pins and the
-  farther for the odd, each the Tiny Tapeout signal and the BCM GPIO
-  ("ui0 G16"); at each plug, the signal above the pin 1-6 row and below
-  the 7-12 row.  Not yet routed.
+  the schematic's netlist: a Pi HAT's 65 mm rounded rectangle, the 2x20
+  socket under the board onto the Pi along one long edge, the three Pmod
+  plugs under the other, a VCC jumper standing past each plug's pad field,
+  the ID EEPROM with its capacitor and pull-ups on the back right under the
+  socket's ID_SD and ID_SC pins, its write-protect jumper and test point
+  on the front beside them.  The front silk names every hole and pad
+  (`scripts/labels.py`): under the socket, two bands of upright text, the
+  nearer for the even pins and the farther for the odd, each the Tiny
+  Tapeout signal and the BCM GPIO ("ui0 G16"); at each plug, the signal
+  above the pin 1-6 row and below the 7-12 row.
+- Routed by `scripts/route_pcb.py` on a 1.27 mm grid over the two copper
+  layers, every pad on the grid: a negotiated-congestion maze router (each
+  net by Dijkstra, over and over with the others in place, a cell two nets
+  want priced higher each round) gives a nearly legal routing; OR-tools'
+  CP-SAT re-solves a patch of the board around each cell still shared,
+  with the rest fixed, until none is; then it keeps re-solving random
+  patches, keeping each result that is no worse, to cut vias, crossings (a
+  cell carrying one net per layer) and copper length, in that order of
+  weight.  The result, `routes.json`, is 99 tracks and 25 vias for the 33
+  nets, which `make_pcb.py` lays onto the board.
 
 ![The board from above](images/pcb-top.png)
 ![The board from below](images/pcb-bottom.png)
@@ -52,7 +64,8 @@ from its Docker image, through `scripts/kicad10.sh`:
 scripts/kicad10.sh schematic   # rewrite rpi-pmod-adapter.kicad_sch
 scripts/kicad10.sh check       # ERC, then the netlist against the pin map
 scripts/kicad10.sh images      # images/schematic.svg
-scripts/kicad10.sh pcb         # rewrite rpi-pmod-adapter.kicad_pcb from the netlist
+scripts/kicad10.sh pcb         # rewrite rpi-pmod-adapter.kicad_pcb from the netlist and routes.json
+scripts/kicad10.sh route       # rewrite routes.json (needs tmp/pads.json from pcb --pads tmp/pads.json)
 scripts/kicad10.sh pcb-check   # DRC with schematic parity, then the board against its spec
 scripts/kicad10.sh pcb-images  # images/pcb-*.png
 scripts/kicad10.sh assembly    # images/assembly-*.png, on a simplified Pi and Arty

@@ -22,6 +22,14 @@ import pinmap
 PAGE = Path(__file__).resolve().parent.parent / "docs/pin-map/index.html"
 
 
+def page_plugs(text: str) -> tuple[list[tuple[str, str]], list[int]]:
+    """The page's plugs as (name, bank) in order, and its Pmod pin for each
+    bank bit, from its pmodPin function."""
+    plugs = re.findall(r'\{name:"([^"]+)",bank:"(\w+)"', text)
+    lo, hi = re.search(r"function pmodPin\(bit\)\{ return bit<4 \? bit\+(\d+) : bit\+(\d+); \}", text).groups()
+    return plugs, [bit + int(lo if bit < 4 else hi) for bit in range(8)]
+
+
 def page_tables(text: str) -> tuple[dict[int, int | str], dict[int, tuple[str, int]]]:
     hdr_src = re.search(r"var HDR = \{(.*?)\};", text).group(1)
     hdr: dict[int, int | str] = {}
@@ -34,8 +42,14 @@ def page_tables(text: str) -> tuple[dict[int, int | str], dict[int, tuple[str, i
 
 
 def main() -> int:
-    hdr, banks = page_tables(PAGE.read_text())
+    text = PAGE.read_text()
+    hdr, banks = page_tables(text)
+    plugs, pmod_pin = page_plugs(text)
     errors = []
+    if plugs != [(plug.name, plug.bank) for plug in pinmap.PLUGS]:
+        errors.append(f"plugs: page {plugs}, pinmap {[(p.name, p.bank) for p in pinmap.PLUGS]}")
+    if pmod_pin != list(pinmap.PMOD_PIN):
+        errors.append(f"Pmod pin per bit: page {pmod_pin}, pinmap {list(pinmap.PMOD_PIN)}")
     want_hdr: dict[int, int | str] = {pin: g for g, pin in pinmap.HEADER_PIN.items()}
     want_hdr.update({p: "3V3" for p in pinmap.HEADER_3V3})
     want_hdr.update({p: "5V" for p in pinmap.HEADER_5V})
@@ -49,7 +63,7 @@ def main() -> int:
             errors.append(f"GPIO{g}: page {banks.get(g)}, pinmap {want_banks.get(g)}")
     for e in errors:
         print("FAIL", e)
-    print(f"40 header pins and 28 GPIOs checked against {PAGE.name}: " + ("OK" if not errors else f"{len(errors)} problems"))
+    print(f"40 header pins, 28 GPIOs, the plugs and the Pmod pin order checked against {PAGE.name}: " + ("OK" if not errors else f"{len(errors)} problems"))
     return 1 if errors else 0
 
 

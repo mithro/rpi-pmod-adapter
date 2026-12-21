@@ -423,7 +423,10 @@ def prune(used: set, terms: set) -> set:
         return a
 
     kept = set()
-    for a, b in sorted(used):
+    # The socket's edges first, so that a cycle through the Pi is broken
+    # at a copper edge, never at the (pad, S) edge: a socket pad with
+    # copper but no S edge would leave copper joining two socket pads.
+    for a, b in sorted(used, key=lambda e: (e[1][0] != "S", e)):
         ra, rb = find(a), find(b)
         if ra != rb:
             parent[ra] = rb

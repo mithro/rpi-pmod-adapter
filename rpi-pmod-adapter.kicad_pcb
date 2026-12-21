@@ -6486,7 +6486,7 @@
 		)
 	)
 	(gr_text "VCC"
-		(at 105.52 66.2 0)
+		(at 105.44 66.2 0)
 		(layer "F.SilkS")
 		(uuid "ad11e11e-67d5-4459-96e3-5b1896832c48")
 		(effects
@@ -6497,7 +6497,7 @@
 		)
 	)
 	(gr_text "VCC"
-		(at 105.52 71.95 0)
+		(at 105.44 71.95 0)
 		(layer "F.SilkS")
 		(uuid "e5ef99fd-e899-4313-a89d-fda5715791d7")
 		(effects
@@ -6508,7 +6508,7 @@
 		)
 	)
 	(gr_text "GND"
-		(at 108.06 66.2 0)
+		(at 107.98 66.2 0)
 		(layer "F.SilkS")
 		(uuid "3a7a9de3-239c-449e-9ba6-e7ac8b4569eb")
 		(effects
@@ -6519,7 +6519,7 @@
 		)
 	)
 	(gr_text "GND"
-		(at 108.06 71.95 0)
+		(at 107.98 71.95 0)
 		(layer "F.SilkS")
 		(uuid "42a3279e-9332-46c6-b942-453325e71054")
 		(effects
@@ -6530,7 +6530,7 @@
 		)
 	)
 	(gr_text "G24"
-		(at 110.6 66.2 0)
+		(at 110.52 66.2 0)
 		(layer "F.SilkS")
 		(uuid "1cbe3162-1310-4ede-a9ee-5ee000b0b243")
 		(effects
@@ -6541,7 +6541,7 @@
 		)
 	)
 	(gr_text "G27"
-		(at 110.6 71.95 0)
+		(at 110.52 71.95 0)
 		(layer "F.SilkS")
 		(uuid "8a85ade6-a5da-47ea-8fd6-88cb50950733")
 		(effects
@@ -6552,7 +6552,7 @@
 		)
 	)
 	(gr_text "Out Pmod uo_out (uo)"
-		(at 111.87 64.8 0)
+		(at 111.79 64.8 0)
 		(layer "F.SilkS")
 		(uuid "ec3013c3-111e-489c-b523-d476aac42e88")
 		(effects
@@ -6563,7 +6563,7 @@
 		)
 	)
 	(gr_text "G23"
-		(at 113.14 66.2 0)
+		(at 113.06 66.2 0)
 		(layer "F.SilkS")
 		(uuid "41c2f5cc-e9d7-4401-9cc2-b628c6e545c8")
 		(effects
@@ -6574,7 +6574,7 @@
 		)
 	)
 	(gr_text "G26"
-		(at 113.14 71.95 0)
+		(at 113.06 71.95 0)
 		(layer "F.SilkS")
 		(uuid "b05ce6f3-ea62-498d-91d3-09410cefd77a")
 		(effects
@@ -6585,7 +6585,7 @@
 		)
 	)
 	(gr_text "G22"
-		(at 115.68 66.2 0)
+		(at 115.6 66.2 0)
 		(layer "F.SilkS")
 		(uuid "e1ab86b4-e6d7-4f63-81ee-b5d2d86dd027")
 		(effects
@@ -6596,7 +6596,7 @@
 		)
 	)
 	(gr_text "G25"
-		(at 115.68 71.95 0)
+		(at 115.6 71.95 0)
 		(layer "F.SilkS")
 		(uuid "d1e53a51-3a43-4137-aa22-063be5852eef")
 		(effects
@@ -6607,7 +6607,7 @@
 		)
 	)
 	(gr_text "G5"
-		(at 118.22 66.2 0)
+		(at 118.14 66.2 0)
 		(layer "F.SilkS")
 		(uuid "57652eb9-a86f-40ce-b229-82c86efe9b01")
 		(effects
@@ -6618,7 +6618,7 @@
 		)
 	)
 	(gr_text "G15"
-		(at 118.22 71.95 0)
+		(at 118.14 71.95 0)
 		(layer "F.SilkS")
 		(uuid "122efd05-effe-412d-b69b-0d6619ca8ad7")
 		(effects

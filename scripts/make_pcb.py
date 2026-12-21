@@ -8,9 +8,9 @@ along the other, as on the Raspmod THT board (mithro/tinytapeout-
 demoboard-to-raspi, boards/tht) less its tab.  The socket goes on the
 underside onto the Pi, the plugs' bodies sit under the board, and the two
 M2.5 holes land on the Pi's MT4 and MT3.  A VCC jumper stands in the plug
-rows past each plug's pad field; the ID EEPROM and its passives are on
-the back right under the socket's ID_SD and ID_SC pins, with the
-write-protect jumper and test point on the front beside them.
+rows on each plug's VCC side; the ID EEPROM and its pull-ups are on the
+back just below the socket's body, with the write-protect jumper on the
+front where the socket's ID_SD and ID_SC pins would be labelled.
 
 Every footprint carries its schematic symbol's uuid as its path and every
 pad its net, both read from the netlist kicad-cli exported from the
@@ -94,7 +94,7 @@ class Placement(NamedTuple):
 
 #: The plugs' pad 1, one plug per Pmod: at -90 the plug puts pads 1 to 6
 #: along y' 5.40 from x' here down, 7 to 12 at 2.86, so the pad fields
-#: are x' 6.52-19.22, 26.84-39.62 and 47.16-59.86 (routing grid columns
+#: are x' 6.52-19.22, 26.84-39.54 and 47.16-59.86 (routing grid columns
 #: 4-14, 20-30 and 36-46), each with its VCC jumper three columns left
 #: of its VCC pads.
 PLUG_PIN1_X = (GX(14), GX(30), GX(46))

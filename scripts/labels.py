@@ -27,8 +27,9 @@ PITCH = 2.54
 #: characters at 0.8 run about 2.4, the even band just clear of the
 #: pads and the odd band of it and of the pull-ups' pads below.
 BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
-#: The plugs' pad 1 x', the rows, and the label lines beside each row.
-PLUG_PIN1_X = (19.22, 39.62, 59.86)
+#: The plugs' pad 1 x' (make_pcb.py's routing grid, columns 14, 30 and
+#: 46: x' = 1.44 + 1.27 c), the rows, and the label lines beside each row.
+PLUG_PIN1_X = tuple(round(1.44 + 1.27 * c, 2) for c in (14, 30, 46))
 PLUG_ROWS = (5.40, 2.86)
 PLUG_LABEL_Y = (6.9, 1.15)
 PLUG_TITLE_Y = 8.3

@@ -11,8 +11,10 @@ look right from above), the plugs' twelve pads each on the Pmod pad
 field, the two holes on the Pi's MT4 and MT3, the socket under the board
 and everything else on top, every pad's net the schematic's (from the
 netlist kicad-cli exported), every footprint carrying its symbol's uuid,
-the ten parts the schematic adds each at its place, the EEPROM cluster
-under the socket's ID pins and each VCC jumper past its plug's pads,
+the eight parts the schematic adds each at its place, the EEPROM and
+its pull-ups on the back below the socket's body, the write-protect
+jumper on the front under the socket's ID pins and each VCC jumper on
+its plug's VCC side,
 every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
 courtyards on one side overlapping, the title block and every hole's
@@ -68,6 +70,8 @@ PLUG_FIELDS = {
     ref: {(round(x0 + 2.54 * i, 2), y) for i in range(6) for y in (2.86, 5.40)}
     for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))
 }
+#: Each plug's pad 1 x', the far end of its field.
+PLUG_PIN1_X = {ref: round(x0 + 2.54 * 5, 2) for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))}
 HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
 #: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
 GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
@@ -87,7 +91,7 @@ BACK = ("J1", "U1", "R1", "R2", "R3")
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
 CLUSTER = (22.4, 32.8, 11.0, 23.8)
-GAPS = {"JP1": (0.0, 6.52), "JP2": (19.22, 26.84), "JP3": (39.62, 47.16)}  # the board's start and pad field edges
+GAPS = {"JP1": (0.0, 6.52), "JP2": (PLUG_PIN1_X["J2"], 26.84), "JP3": (PLUG_PIN1_X["J3"], 47.16)}  # the board's start and pad field edges
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
 TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
@@ -618,7 +622,7 @@ def test_labels(board):
                 fail(f"pin {pin} is labelled, where JP4 stands")
             continue
         expect(socket_label(pin), x, BANDS[pin % 2], 90)
-    for plug, x1 in zip(pinmap.PLUGS, (19.22, 39.62, 59.86)):
+    for plug, x1 in zip(pinmap.PLUGS, (PLUG_PIN1_X[p.ref] for p in pinmap.PLUGS)):
         for pin in range(1, 13):
             x = x1 - PITCH * ((pin - 1) % 6)
             label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC

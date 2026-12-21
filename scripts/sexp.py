@@ -2,8 +2,10 @@
 
 KiCad's schematic, symbol library and footprint files are nested lists of
 atoms: bare tokens, quoted strings and numbers.  This keeps the three apart
-so a file can be read, picked over and written back in KiCad's own layout,
-one node per line, tab-indented, as eeschema writes it.
+so a file can be read, picked over and written back in a layout KiCad
+reads: one node per line, tab-indented, close to eeschema's own (eeschema
+keeps some short nodes, such as a polyline's points, on one line; this
+does not, so a file it rewrites is not always byte-identical).
 """
 
 from __future__ import annotations
@@ -65,18 +67,26 @@ def _read_list(text: str, pos: int) -> tuple[Node, int]:
             pos = end
 
 
+#: KiCad's escapes inside a quoted string, both ways.
+_UNESCAPE = {'"': '"', "\\": "\\", "n": "\n", "r": "\r", "t": "\t"}
+_ESCAPE = {v: "\\" + k for k, v in _UNESCAPE.items()}
+
+
 def _read_string(text: str, pos: int) -> tuple[str, int]:
+    """The string whose opening quote is just before ``pos``, with KiCad's
+    escapes decoded, and the position after its closing quote."""
     out = []
-    while True:
+    while pos < len(text):
         ch = text[pos]
-        if ch == "\\":
-            out.append(text[pos:pos + 2])
+        if ch == "\\" and pos + 1 < len(text):
+            out.append(_UNESCAPE.get(text[pos + 1], text[pos:pos + 2]))
             pos += 2
         elif ch == '"':
             return "".join(out), pos + 1
         else:
             out.append(ch)
             pos += 1
+    raise ValueError("unterminated string")
 
 
 def _atom(tok: str) -> Atom:
@@ -118,7 +128,7 @@ def atom_str(a: Atom) -> str:
     if isinstance(a, bool):
         return "yes" if a else "no"
     if isinstance(a, str):
-        return '"' + a + '"'
+        return '"' + "".join(_ESCAPE.get(ch, ch) for ch in a) + '"'
     if isinstance(a, int):
         return str(a)
     return num(a)

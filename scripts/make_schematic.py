@@ -4,8 +4,8 @@
 One sheet: the Raspberry Pi's 40-pin header in the middle, the three Pmod
 plugs down the right with a 2-pin jumper each between the plug's VCC pins
 and the Pi's 3V3 rail, and the HAT ID EEPROM with its pull-ups, decoupling
-and write-protect jumper along the bottom.  Every signal is a net label at
-the end of a short stub, so the connections are the pin map's and nothing
+and write-protect jumper along the bottom.  Every signal is a net label on
+a short stub from its pin, so the connections are the pin map's and nothing
 else; the Pi's 5V pins and GPIO 2 and 3 carry no-connect flags.
 
 The symbols come from KiCad 10's own libraries (the Docker image's
@@ -52,7 +52,8 @@ FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 
 STUB = 5.08       # a signal stub from a pin to its label
-STUB_VCC = 10.16  # the plug VCC stub, past the GND symbol beside it
+STUB_VCC = 10.16  # the Pi's 3V3 stub, past the 5V no-connect beside it
+STUB_GND = 20.32  # a plug's GND stubs, past the labels of the rows beside them
 FONT = [S("font"), [S("size"), 1.27, 1.27]]
 
 
@@ -95,8 +96,7 @@ class Libs:
         """``lib:name`` as a lib_symbols entry: renamed, and a derived symbol
         flattened onto its parent so the file stands alone."""
         node = self._block(lib, name)
-        ext = find(node, "extends")
-        if ext:
+        while ext := find(node, "extends"):
             parent = self._block(lib, ext[1])
             merged = copy.deepcopy(parent)
             own = {p[1]: p for p in find_all(node, "property")}
@@ -106,7 +106,7 @@ class Libs:
             merged.extend(own.values())
             for unit in find_all(merged, "symbol"):
                 unit[1] = name + unit[1][len(ext[1]):]
-            node = merged
+            node = merged  # its own "extends", if any, is checked next
         node[1] = f"{lib}:{name}"
         return node
 
@@ -173,6 +173,8 @@ class Sheet:
         in library coordinates (y up) relative to the origin."""
         prop_at = prop_at or {}
         lsym = self.lib(lib, name)
+        if rot and any((x, y) != (0.0, 0.0) for _, _, x, y in pins_of(lsym)):
+            raise ValueError(f"{ref}: only a symbol whose pins sit at its origin may be rotated")
         lprops = {p[1]: p for p in find_all(lsym, "property")}
         if description is None:
             description = str(lprops["Description"][2]) if "Description" in lprops else ""
@@ -252,7 +254,7 @@ def grid(x: int, y: int) -> tuple[float, float]:
 
 PI_AT = grid(80, 102)
 PLUG_X, PLUG_Y = 204 * G, (54 * G, 102 * G, 150 * G)
-JUMPER_X = 236 * G
+JUMPER_X = 244 * G
 EEPROM_AT = grid(72, 160)
 PULLUP_X, PULLUP_Y = (106 * G, 118 * G, 130 * G), 160 * G
 CAP_AT = grid(94, 160)
@@ -300,22 +302,25 @@ def plugs(sh: Sheet) -> None:
         for bit, pin in enumerate(pinmap.PMOD_PIN):
             side = "L" if pin <= 6 else "R"
             sh.stub(pins[str(pin)], side, plug.bit_net(bit), f"{plug.ref}/{pin}")
+        # GND: a long stub past the labels, then the symbol hanging down on
+        # the left and standing up on the right, where the VCC wire runs
+        # below it to the jumper.
         for pin in pinmap.PMOD_GND:
             p = pins[str(pin)]
             side = "L" if pin <= 6 else "R"
-            end = (p[0] - STUB, p[1]) if side == "L" else (p[0] + STUB, p[1])
+            end = (p[0] - STUB_GND, p[1]) if side == "L" else (p[0] + STUB_GND, p[1])
             sh.wire(p, end, f"{plug.ref}/{pin}")
-            sh.power("GND", end, 270 if side == "L" else 90)
-        # VCC: the left pin gets a label at a longer stub; the right pin
-        # runs to the jumper, whose other side is 3V3.
+            sh.power("GND", end, 0 if side == "L" else 180)
+        # VCC: the left pin gets a label; the right pin runs to the jumper,
+        # whose other side is 3V3.
         left, right = pins[str(pinmap.PMOD_VCC[0])], pins[str(pinmap.PMOD_VCC[1])]
-        sh.stub(left, "L", plug.vcc_net, f"{plug.ref}/{pinmap.PMOD_VCC[0]}", STUB_VCC)
+        sh.stub(left, "L", plug.vcc_net, f"{plug.ref}/{pinmap.PMOD_VCC[0]}")
         jp = sh.symbol(plug.jumper, "Jumper", "Jumper_2_Open", (JUMPER_X, right[1]),
                        value=f"{plug.vcc_net} to 3V3", footprint=FP_JUMPER,
                        description="2-pin header; fit the shunt to feed the plug's VCC from the Pi's 3V3")
         # A pin only joins a wire at the wire's end, so the run to the
         # jumper is two wires meeting at the PWR_FLAG.
-        flag = (right[0] + 2 * STUB_VCC, right[1])
+        flag = (right[0] + 3 * STUB_VCC, right[1])
         sh.wire(right, flag, f"{plug.ref}/{pinmap.PMOD_VCC[1]}")
         sh.wire(flag, jp["1"], f"{plug.jumper}/1")
         sh.junction(flag, f"{plug.jumper}/flag")

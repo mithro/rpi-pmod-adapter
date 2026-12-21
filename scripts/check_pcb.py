@@ -74,19 +74,19 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
 #: frame and its angle: a VCC jumper standing in the plug rows left of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
-#: socket's body, its pull-ups and C1 below it, and WP's jumper on the
+#: socket's body, its pull-ups below it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
     "JP1": (2.71, 5.40, 0), "JP2": (23.03, 5.40, 0), "JP3": (43.35, 5.40, 0),
-    "U1": (28.745, 18.1635, 90), "C1": (34.46, 12.766, 90),
+    "U1": (28.745, 18.1635, 90),
     "R1": (26.84, 12.766, 90), "R2": (29.38, 12.766, 90), "R3": (31.92, 12.766, 90),
     "JP4": (24.30, 19.37, 180),
 }
-BACK = ("J1", "U1", "C1", "R1", "R2", "R3")
+BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
-CLUSTER = (22.4, 35.4, 11.0, 23.8)
+CLUSTER = (22.4, 32.8, 11.0, 23.8)
 GAPS = {"JP1": (0.0, 6.52), "JP2": (19.22, 26.84), "JP3": (39.62, 47.16)}  # the board's start and pad field edges
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"

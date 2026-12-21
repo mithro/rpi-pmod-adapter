@@ -384,26 +384,59 @@ def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_RO
 
 
 def tree_flows(used: set, root, terms: set) -> dict[tuple, int]:
-    """On a routed tree, how many pads lie beyond each edge away from
-    the root: the flow the solver's model carries on it."""
+    """On a routed tree, how many terminals lie beyond each edge away
+    from the root: the flow the solver's model carries on it."""
     adj = defaultdict(list)
     for a, b in used:
         adj[a].append(b)
         adj[b].append(a)
-    flows = {}
-
-    def walk(v, parent) -> int:
-        below = 1 if (v in terms and v != root) else 0
+    order, parent = [], {root: None}
+    stack = [root]
+    while stack:                       # depth first, no recursion
+        v = stack.pop()
+        order.append(v)
         for w in adj[v]:
-            if w != parent:
-                n = walk(w, v)
-                flows[(v, w)] = n
-                below += n
-        return below
-
-    sys.setrecursionlimit(10000)
-    walk(root, None)
+            if w not in parent:
+                parent[w] = v
+                stack.append(w)
+    below = {v: int(v in terms and v != root) for v in order}
+    flows = {}
+    for v in reversed(order):
+        if parent[v] is not None:
+            flows[(parent[v], v)] = below[v]
+            below[parent[v]] += below[v]
     return flows
+
+
+def prune(used: set, terms: set) -> set:
+    """A net's copper as a tree: an edge that closes a cycle dropped
+    (the solver's flow model lets a loop carry flow round itself, which
+    a patch's pinned copper outside it can force), then any dangling
+    copper, an edge to a non-terminal of no other edge, trimmed, over
+    and over.  Nothing is added, so the result costs no more."""
+    parent: dict = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    kept = set()
+    for a, b in sorted(used):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+            kept.add((a, b))
+    while True:
+        degree: dict = defaultdict(int)
+        for a, b in kept:
+            degree[a] += 1
+            degree[b] += 1
+        drop = {e for e in kept if any(degree[v] == 1 and v not in terms for v in e)}
+        if not drop:
+            return kept
+        kept -= drop
 
 
 def holders_of(routed: dict[str, set]) -> dict[tuple, str]:
@@ -545,7 +578,9 @@ class Model:
             return None
         self.objective = solver.ObjectiveValue()
         self.bound = solver.BestObjectiveBound()
-        return {net: {(a, b) for (n, a, b), e in self.e.items() if n == net and solver.Value(e)} for net in self.nets}
+        return {net: prune({(a, b) for (n, a, b), e in self.e.items() if n == net and solver.Value(e)},
+                           {t["node"] for t in self.graphs[net][2]})
+                for net in self.nets}
 
 
 def score(routed: dict[str, set]) -> tuple[int, int, int]:

@@ -3,7 +3,7 @@
 
 One sheet: the Raspberry Pi's 40-pin header in the middle, the three Pmod
 plugs down the right with a 2-pin jumper each between the plug's VCC pins
-and the Pi's 3V3 rail, and the HAT ID EEPROM with its pull-ups, decoupling and
+and the Pi's 3V3 rail, and the HAT ID EEPROM with its pull-ups and
 write-protect jumper along the bottom, each in a titled box on an A4
 sheet.  Every signal is a net label on
 a short stub from its pin, so the connections are the pin map's and nothing
@@ -49,7 +49,6 @@ FP_PLUG = "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"
 FP_JUMPER = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_EEPROM = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 FP_R = "Resistor_SMD:R_0603_1608Metric"
-FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 
 STUB = 5.08       # a signal stub from a pin to its label
@@ -283,7 +282,6 @@ PLUG_X, PLUG_Y = 172 * G, (24 * G, 52 * G, 80 * G)
 JUMPER_X = PLUG_X + 42 * G
 PLUG_BOX = (182.0, 14.0, 284.0, 122.0)
 EEPROM_AT = grid(46, 125)
-CAP_AT = grid(72, 125)
 PULLUP_X, PULLUP_Y = (84 * G, 96 * G, 108 * G), 125 * G
 WP_JUMPER_AT = grid(128, 127)
 EEPROM_BOX = (14.0, 128.0, 176.0, 194.0)
@@ -396,9 +394,6 @@ def eeprom(sh: Sheet) -> None:
         corner = (r["2"][0], r["2"][1] + 2.54)
         sh.wire(r["2"], corner, f"{ref}/2")
         sh.stub(corner, "R", net, f"{ref}/label")
-    c = sh.symbol("C1", "Device", "C", CAP_AT, value="100n", footprint=FP_C)
-    sh.power("+3V3", c["1"])
-    sh.power("GND", c["2"])
     # Write protect, as the design guide draws it: a jumper to short WP
     # to GND for rewriting.
     jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP to GND", footprint=FP_JUMPER,

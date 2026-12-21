@@ -124,15 +124,14 @@ PLACE = {
     # ID_SC pins (27 and 28, column 18) whose place on the front the
     # write-protect jumper takes, 1-4 (GND) in the lower row.  Below
     # the chip its pull-ups, pad 2 (the signal) up and pad 1 (3V3)
-    # down, two columns apart as 0603 courtyards need, and C1 beside
-    # them.  The write-protect jumper on the front in the socket's
+    # down, two columns apart as 0603 courtyards need.  The
+    # write-protect jumper on the front in the socket's
     # label bands under pins 27 and 28: pin 1 (WP) below, pin 2 (GND)
     # above, nearest the socket.
     "U1": Placement(GX(21.5), GY(10.05), 90, flip=True),
     "R1": Placement(GX(20), GY(5.8), 90, flip=True),
     "R2": Placement(GX(22), GY(5.8), 90, flip=True),
     "R3": Placement(GX(24), GY(5.8), 90, flip=True),
-    "C1": Placement(GX(26), GY(5.8), 90, flip=True),
     "JP4": Placement(GX(18), GY(11), 180),
 }
 

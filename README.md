@@ -15,14 +15,15 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
 - [Board](rpi-pmod-adapter.kicad_pcb), placed by `scripts/make_pcb.py` from
   the schematic's netlist: a Pi HAT's 65 mm rounded rectangle, the 2x20
   socket under the board onto the Pi along one long edge, the three Pmod
-  plugs under the other, a VCC jumper standing past each plug's pad field,
-  the ID EEPROM with its capacitor and pull-ups on the back right under the
-  socket's ID_SD and ID_SC pins, its write-protect jumper and test point
-  on the front beside them.  The front silk names every hole and pad
+  plugs under the other, a VCC jumper standing on each plug's VCC side,
+  the ID EEPROM and its pull-ups on the back just below the socket's
+  body, its write-protect jumper on the front under the socket's ID_SD
+  and ID_SC pins.  The front silk names every hole and pad
   (`scripts/labels.py`): under the socket, two bands of upright text, the
   nearer for the even pins and the farther for the odd, each the Tiny
-  Tapeout signal and the BCM GPIO ("ui0 G16"); at each plug, the signal
-  above the pin 1-6 row and below the 7-12 row.
+  Tapeout signal the pin carries ("ui0") or the rail; at each plug, the
+  Pi's GPIO ("G16") above the pin 1-6 row and below the 7-12 row, and
+  the plug's Tiny Tapeout name above.
 - Routed by `scripts/route_pcb.py` on a 1.27 mm grid over the two copper
   layers, every through-hole pad on the grid and the SMD pads within a
   short stub of it: a negotiated-congestion maze router (each

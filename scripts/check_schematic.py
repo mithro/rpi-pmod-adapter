@@ -39,9 +39,9 @@ def expected_nets() -> dict[str, set[tuple[str, str]]]:
         add(plug.vcc_net, *((plug.ref, p) for p in pinmap.PMOD_VCC), (plug.jumper, 1))
         add("GND", *((plug.ref, p) for p in pinmap.PMOD_GND))
         add("+3V3", (plug.jumper, 2))
-    add("+3V3", *(("J1", p) for p in pinmap.HEADER_3V3), ("U1", 8), ("R1", 1), ("R2", 1), ("R3", 1), ("C1", 1))
+    add("+3V3", *(("J1", p) for p in pinmap.HEADER_3V3), ("U1", 8), ("R1", 1), ("R2", 1), ("R3", 1))
     add("GND", *(("J1", p) for p in pinmap.HEADER_GND), ("U1", 1), ("U1", 2), ("U1", 3), ("U1", 4),
-        ("C1", 2), ("JP4", 2))
+        ("JP4", 2))
     return nets
 
 
@@ -58,7 +58,6 @@ EXPECTED_PARTS = {
     "R1": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),
     "R2": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),
     "R3": ("1k", "Resistor_SMD:R_0603_1608Metric"),
-    "C1": ("100n", "Capacitor_SMD:C_0603_1608Metric"),
     "H1": ("M2.5", f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"),
     "H2": ("M2.5", f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"),
 }

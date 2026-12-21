@@ -59,7 +59,7 @@ REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
 #: The holes' references would sit over the edge and say nothing; the
 #: cluster's passives have no room for theirs at a legible size (the
 #: assembly drawing names them).
-HIDDEN_REFS = ("H1", "H2", "R1", "R2", "R3", "C1")
+HIDDEN_REFS = ("H1", "H2", "R1", "R2", "R3")
 LEGEND_X = 61.5
 LEGEND_Y = (19.3, 20.6, 21.9)   # "pins 1-39", "G = GPIO", "pins 2-40"
 #: The title on the back right of the EEPROM cluster, and the EEPROM

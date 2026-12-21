@@ -406,7 +406,7 @@ def eeprom(sh: Sheet) -> None:
                    description="2-pin header; fit the shunt to ground WP and allow writing the ID EEPROM")
     tp = (jp["1"][0] - STUB, jp["1"][1])
     sh.wire(jp["1"], tp, "JP4/1")
-    sh.symbol("TP1", "Connector", "TestPoint", tp, value="WP", footprint=FP_TP, hide_value=True,
+    sh.symbol("TP1", "Connector", "TestPoint", tp, value="WP", footprint=FP_TP, hide_value=True, in_bom=False,
               description="Test point on the ID EEPROM's write protect pin")
     sh.stub(tp, "L", "WP", "TP1/1")
     corner = (jp["2"][0] + STUB, jp["2"][1])

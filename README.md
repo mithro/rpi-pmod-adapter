@@ -27,7 +27,14 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   nearer for the even pins and the farther for the odd, each the Tiny
   Tapeout signal the pin carries ("ui0") or the rail; at each plug, the
   Pi's GPIO ("G16") below the pin 1-6 row and above the 7-12 row, and
-  the plug's Tiny Tapeout name above.  The plugs hang under the board, so
+  the plug's Tiny Tapeout name above.  Every rail label is marked out:
+  GND knocked out of a solid block, VCC, 3V3 and 5V in a box.  The
+  front also carries the version, KiCad's text variable `GIT_DESCRIBE`,
+  which `scripts/kicad10.sh` resolves from `git describe --tags --always
+  --dirty` in every export of the board (DRC, the renders; `-D
+  GIT_DESCRIBE=...` to kicad-cli), so the board file never changes with
+  the commit it is committed in; in the KiCad GUI set it under Board
+  Setup, Text Variables.  The plugs hang under the board, so
   the row nearest the plug edge is the upper one at the host, where
   Digilent's Pmod specification puts pins 1 to 6, and its figures 2 and
   5 put pin 1 at the left end seen from above, VCC at the right; the
@@ -51,7 +58,14 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   its 3V3 pins), so the board routes every other pad to some socket pin
   and never one socket pin to another.  The result, `routes.json`, is
   85 tracks and 21 vias for the 32 nets, which `make_pcb.py` lays onto
-  the board.
+  the board as `scripts/copper.py` sizes them: every corner cut to two
+  45-degree bends (a staircase of single steps becomes one diagonal),
+  0.8 mm vias on a 0.4 mm drill, the signals 0.25 mm wide and the power
+  nets (GND, 3V3, each plug's VCC) 0.6 mm, necked to 0.38 mm where a
+  segment passes a 1.7 mm pad of another net (the most the 0.2 mm
+  clearance leaves beside one on the 1.27 mm grid), each segment's
+  width decided from the pads around it by the generator and the
+  checker alike.
 
 ![The board from above](images/pcb-top.png)
 ![The board from below](images/pcb-bottom.png)

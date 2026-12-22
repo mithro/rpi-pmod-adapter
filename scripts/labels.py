@@ -6,7 +6,9 @@ text turned upright below the even row, the nearer band the even pins'
 and the farther the odd pins', each the Tiny Tapeout signal the Pi's
 pin carries ("ui0") or the rail; a plug's pads get the Pi's GPIO
 ("G16") below the pin 1-6 row and above the 7-12 row, and the plug
-its Tiny Tapeout name; each jumper's pins say what they are.
+its Tiny Tapeout name; each jumper's pins say what they are.  Every
+rail label is marked out, GND knocked out and VCC, 3V3 and 5V boxed
+(rail_kind), and the front carries the version as git describes it.
 """
 
 from __future__ import annotations
@@ -32,8 +34,11 @@ BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
 #: 1.27 c), the rows, and the label lines beside each row.
 PLUG_X = tuple(round(1.44 + 1.27 * c, 2) for c in (10, 28, 46))
 PLUG_ROWS = (2.86, 5.40)
-PLUG_LABEL_Y = (1.15, 6.9)
-PLUG_TITLE_Y = 8.3
+#: The 7-12 row's label line and the title above it: the rails' blocks
+#: and boxes, 1.54 high plus the box's stroke, sit between the pads'
+#: top edge (6.25) and the title's letters.
+PLUG_LABEL_Y = (1.15, 7.15)
+PLUG_TITLE_Y = 8.8
 #: The VCC jumpers stand in the plug rows at x' here, right of each plug:
 #: pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner;
 #: so they are labelled as the plug pads are, "VCC" above and "3V3"
@@ -53,6 +58,22 @@ JP4_REF_AT = (24.3, 16.4)
 #: Reference texts moved from where their libraries put them, and sized
 #: as the labels: (x', y', angle, size).  U1's on its body.
 SMALL, SMALL_STROKE = 0.8, 0.12
+#: The rails stand out from the signals: a "GND" label is knocked out (a
+#: solid block with the letters cut from it) and a "VCC", "3V3" or "5V"
+#: label boxed, both as high as the signals' labels but condensed
+#: (width, height) so that a plug's GND and VCC labels, 2.54 apart, do
+#: not touch.  KiCad's knockout block reaches RAIL_BOX_MARGIN past the
+#: text's bounding box; the drawn box does the same.  A jumper's labels
+#: name its two sides, not a connector's pins, and stay plain: there is
+#: no room for a box between the jumper's outline and the plug edge.
+RAIL_SIZE, RAIL_BOX_MARGIN = (0.6, 0.8), 0.09
+RAILS = {"GND": "gnd", "VCC": "vcc", "3V3": "vcc", "5V": "vcc"}
+#: The version on the front, left-justified in the clear strip between
+#: the plugs' titles and the socket's label bands: KiCad's text variable
+#: GIT_DESCRIBE, which every kicad-cli export kicad10.sh runs resolves
+#: from git describe (-D GIT_DESCRIBE=...), so the board file itself
+#: does not change with the commit it is committed in.
+DESCRIBE = ("${GIT_DESCRIBE}", 2.0, 15.0, 0, "left", SMALL, "F")
 REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
           "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
           "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
@@ -73,6 +94,16 @@ TITLE_SIZE, TITLE_STROKE = 1.0, 0.15
 PLUG_TITLE_SIZE = 0.8   # at 0.9 the Out Pmod's title reaches the EEPROM's pads
 
 SHORT = {"ui_in": "ui", "uo_out": "uo", "uio": "io"}
+
+
+def rail_kind(text: str) -> str | None:
+    """"gnd" for a GND label, "vcc" for a VCC, 3V3 or 5V one, else None."""
+    return RAILS.get(text)
+
+
+def label(text: str, x: float, y: float, angle: float, justify: str, side: str = "F"):
+    """A label's tuple, sized as a rail's or a signal's."""
+    return (text, x, y, angle, justify, RAIL_SIZE if rail_kind(text) else SMALL, side)
 
 
 def socket_pin_text(pin: int) -> str:
@@ -119,14 +150,14 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
             continue        # the write-protect jumper stands there
         x, _ = socket_pin_at(pin)
         y = BAND_ODD_Y if pin % 2 else BAND_EVEN_Y
-        out.append((socket_pin_text(pin), x, y, 90, "center", SMALL, "F"))
+        out.append(label(socket_pin_text(pin), x, y, 90, "center"))
     out.append(("pins 1-39", LEGEND_X, LEGEND_Y[0], 0, "center", SMALL, "F"))
     out.append(("G = GPIO", LEGEND_X, LEGEND_Y[1], 0, "center", SMALL, "F"))
     out.append(("pins 2-40", LEGEND_X, LEGEND_Y[2], 0, "center", SMALL, "F"))
     for i, plug in enumerate(pinmap.PLUGS):
         for pin in range(1, 13):
             x, _ = plug_pin_at(i, pin)
-            out.append((plug_pin_text(plug, pin), x, PLUG_LABEL_Y[0 if pin <= 6 else 1], 0, "center", SMALL, "F"))
+            out.append(label(plug_pin_text(plug, pin), x, PLUG_LABEL_Y[0 if pin <= 6 else 1], 0, "center"))
         centre = PLUG_X[i] - PITCH * 2.5
         out.append((f"{plug.name} {plug.bank} ({SHORT[plug.bank]})", centre, PLUG_TITLE_Y, 0, "center", PLUG_TITLE_SIZE, "F"))
         x = JUMPER_X[plug.jumper]
@@ -135,6 +166,7 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
     out.append(("WP", JP4_X, JP4_LABEL_Y, 0, "center", SMALL, "F"))        # JP4
     out.append((EEPROM_LABEL[0], EEPROM_LABEL[1], EEPROM_LABEL[2], EEPROM_LABEL[3], "center", SMALL, EEPROM_LABEL[4]))
     out.append((TITLE[0], TITLE[1], TITLE[2], TITLE[3], "center", TITLE_SIZE, TITLE[4]))
+    out.append(DESCRIBE)
     return out
 
 

@@ -126,8 +126,9 @@ PLACE = {
     "H2": Placement(62.15, 25.81, 0),
     # The VCC jumpers stand in the plug rows like one more plug column,
     # on the VCC side of each plug (its pads 6 and 12, at the right seen
-    # from above): pin 1 (the plug's VCC) in the outer row, pin 2 (3V3)
-    # in the inner, on the routing grid (see route_pcb.py: x' 1.44 +
+    # from above): pin 1 (the plug's VCC) in the inner row, level with
+    # the plug's pins 7-12, pin 2 (3V3) in the outer, nearest the plug
+    # edge, on the routing grid (see route_pcb.py: x' 1.44 +
     # 1.27 c, y' 5.40 + 1.27 r), three columns after the field so the
     # courtyards clear, out of the channel between the socket and the plugs.
     "JP1": Placement(GX(13), GY(0), 0),

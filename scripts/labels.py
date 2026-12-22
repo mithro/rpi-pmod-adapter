@@ -40,9 +40,9 @@ PLUG_ROWS = (2.86, 5.40)
 PLUG_LABEL_Y = (1.15, 7.15)
 PLUG_TITLE_Y = 8.8
 #: The VCC jumpers stand in the plug rows at x' here, right of each plug:
-#: pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner;
-#: so they are labelled as the plug pads are, "VCC" above and "3V3"
-#: below (a little further out, clear of the jumper's own silk), and
+#: pin 1 (the plug's VCC) in the inner row, pin 2 (3V3) in the outer,
+#: nearest the plug edge; so they are labelled as the plug pads are,
+#: "VCC" above and "3V3" below (a little further out, clear of the jumper's own silk), and
 #: the reference stands upright between the jumper and the plug.
 JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)

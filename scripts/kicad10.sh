@@ -22,6 +22,8 @@
 #                                     into images/
 #   scripts/kicad10.sh assembly       3D renders of the board on a simplified
 #                                     Pi 4B and Arty A7, into images/
+#   scripts/kicad10.sh gerbers        Gerbers and Excellon drill files for a
+#                                     board house, into tmp/gerbers/
 #   scripts/kicad10.sh py <script>    a script under KiCad's Python
 #   scripts/kicad10.sh -- <args...>   any kicad-cli invocation
 #
@@ -79,6 +81,17 @@ case "${1:-}" in
     uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
     ;;
+  gerbers)
+    # The nine layers a two-layer board is made from, then the drills,
+    # plated and unplated apart, with a Gerber X2 map of each.  The
+    # front silk's ${GIT_DESCRIBE} resolved as for the DRC and the renders.
+    rm -rf tmp/gerbers
+    run kicad-cli pcb export gerbers -D "$DESCRIBE" \
+        -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
+        -o tmp/gerbers/ "$PCB"
+    run kicad-cli pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \
+        -o tmp/gerbers/ "$PCB"
+    ;;
   pcb-check)
     # DRC's exit code is not used: the unrouted connections count as
     # violations, and check_pcb.py reads the report and judges it.
@@ -115,10 +128,10 @@ case "${1:-}" in
     # Along the header from the pin-1 end: the Pi, the adapter and the
     # Arty stacked, plugs into hosts.
     run kicad-cli pcb render --rotate -90,0,-90 --zoom 0.75 -w 1600 -h 600 --quality high \
-        --background opaque -o images/assembly-end.png "$A"
+        --background opaque -D "$DESCRIBE" -o images/assembly-end.png "$A"
     # From over the Arty, looking back at the plugs going into its hosts.
     run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
-        --quality high --background opaque -o images/assembly-plugs.png "$A"
+        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-plugs.png "$A"
     ;;
   py)
     shift
@@ -129,7 +142,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,26p "$0"
+    sed -n 2,28p "$0"
     exit 2
     ;;
 esac

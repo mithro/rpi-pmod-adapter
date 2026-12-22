@@ -104,7 +104,7 @@ class Placement(NamedTuple):
 #: Tapeout's PMODPeriph2B_UNDER, whose pin 1 is on the inner row at the
 #: other end.  The plugs are 22.86 apart, the 0.9 in the specification
 #: mandates between host ports along a board edge and between a module's
-#: plugs (section 2.2, "Peripheral modules with multiple male connectors
+#: plugs (section 4, "Peripheral modules with multiple male connectors
 #: must also have them spaced on 0.9" centers"), and where Pat Deegan's
 #: board has them: pad fields x' 1.44-14.14, 24.30-37.00 and 47.16-59.86
 #: (routing grid columns 0-10, 18-28 and 36-46), each with its VCC jumper

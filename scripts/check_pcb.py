@@ -78,7 +78,7 @@ PLUG_PADS = {
     for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
 }
 PLUG_PIN1_X = {"J2": 1.44, "J3": 24.30, "J4": 47.16}
-#: Pmod Interface Specification 1.3.1, section 2.2: host ports along a
+#: Pmod Interface Specification 1.3.1, section 4: host ports along a
 #: board edge "are spaced 0.9” center-to-center", and "Peripheral
 #: modules with multiple male connectors must also have them spaced on
 #: 0.9” centers for direct connection to a host".
@@ -109,10 +109,16 @@ ROUTES = ROOT / "routes.json"
 TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
 HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 HOLE_DRILL = 2.75
-#: Copper this far in from the edge; the plugs' pads are exempt, they sit
-#: at the plug edge by design, and so are their courtyards.
+#: Copper this far in from the edge.  The plugs hang over the plug edge
+#: (y' 0) by design, so there their pads and courtyards are exempt; at
+#: the board's other edges their pads are held to the clearance like
+#: any other, and their courtyards may leave the board by no more than
+#: the courtyard's own margin round the body, COURTYARD_OUT (J2's
+#: courtyard crosses the left edge by 0.36, its body stays inside).
 EDGE_CLEARANCE = 0.5
 OVERHANGS = ("J2", "J3", "J4")
+PLUG_EDGE_Y = 0.0
+COURTYARD_OUT = 0.5
 TITLE_BLOCK = {"title": "RPi Pmod adapter", "rev": "v0", "date": "2026-12-21", "company": f"mithro/{NAME}"}
 THICKNESS = 1.6
 SILK = "RPi Pmod adapter v0"
@@ -715,12 +721,12 @@ def test_edge_clearance(board, fps):
     for ref, fp in fps.items():
         for pad in fp.pads():
             for p in pad_outline(fp, pad):
+                if ref in OVERHANGS and p[1] < PLUG_EDGE_Y + EDGE_CLEARANCE + TOL:
+                    continue    # at or over the plug edge, by design
                 if not inside(chain, p):
-                    if ref in OVERHANGS:
-                        continue
                     fail(f"{ref} pad {text(pad[1])} is off the board at {_k(p)}")
                 d = edge_distance(chain, p)
-                if d < EDGE_CLEARANCE - TOL and ref not in OVERHANGS:
+                if d < EDGE_CLEARANCE - TOL:
                     fail(f"{ref} pad {text(pad[1])} is {d:.2f} from the edge at {_k(p)}")
 
 
@@ -733,7 +739,10 @@ def test_courtyards(board, fps):
             fail(f"{ref} has no courtyard")
         boxes[ref] = box
         out = [p for p in courtyard_points(fp) if not inside(chain, p)]
-        if ref not in OVERHANGS and out:
+        if ref in OVERHANGS:
+            # Over the plug edge freely; past another edge only by the margin.
+            out = [p for p in out if p[1] >= PLUG_EDGE_Y - TOL and edge_distance(chain, p) > COURTYARD_OUT + TOL]
+        if out:
             fail(f"{ref}'s courtyard leaves the board at {[_k(p) for p in out[:3]]}")
     refs = sorted(boxes)
     for i, a in enumerate(refs):

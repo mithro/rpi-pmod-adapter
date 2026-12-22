@@ -22,6 +22,8 @@
 #                                     into images/
 #   scripts/kicad10.sh assembly       3D renders of the board on a simplified
 #                                     Pi 4B and Arty A7, into images/
+#   scripts/kicad10.sh gerbers        Gerbers and Excellon drill files for a
+#                                     board house, into tmp/gerbers/
 #   scripts/kicad10.sh py <script>    a script under KiCad's Python
 #   scripts/kicad10.sh -- <args...>   any kicad-cli invocation
 #
@@ -75,6 +77,18 @@ case "${1:-}" in
     uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
     ;;
+  gerbers)
+    # The nine layers a two-layer board is made from, then the drills,
+    # plated and unplated apart, with a Gerber X2 map of each.  The
+    # front silk carries the text variable ${GIT_DESCRIBE}, resolved
+    # from git here as the DRC and the renders resolve it.
+    rm -rf tmp/gerbers
+    run kicad-cli pcb export gerbers -D "GIT_DESCRIBE=$(git describe --tags --always --dirty)" \
+        -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
+        -o tmp/gerbers/ "$PCB"
+    run kicad-cli pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \
+        -o tmp/gerbers/ "$PCB"
+    ;;
   pcb-check)
     # DRC's exit code is not used: the unrouted connections count as
     # violations, and check_pcb.py reads the report and judges it.
@@ -125,7 +139,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,26p "$0"
+    sed -n 2,28p "$0"
     exit 2
     ;;
 esac

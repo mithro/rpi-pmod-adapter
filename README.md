@@ -75,8 +75,8 @@ All four are 2-pin headers, open unless you fit a shunt.
 - Every `GND` label is knocked out of a solid block, and every `VCC`,
   `3V3` or `5V` label is boxed, so the rails stand out from the signals.
 - The version on the front is the output of `git describe` for the commit
-  the board was exported from; `-dirty` on the end means it was exported
-  with uncommitted changes.
+  the board was exported from; `-dirty` on the end means a tracked file
+  other than a render was modified at export (`scripts/describe.py`).
 - On the back, the title and the `ID EEPROM` label mark the EEPROM
   cluster.
 
@@ -191,7 +191,7 @@ the drill format (`scripts/kicad10.sh -- pcb export gerbers --help` lists
 the options):
 
 ```sh
-scripts/kicad10.sh -- pcb export gerbers -D "GIT_DESCRIBE=$(git describe --tags --always --dirty)" \
+scripts/kicad10.sh -- pcb export gerbers -D "GIT_DESCRIBE=$(uv run --no-project python -I scripts/describe.py)" \
     -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
     -o tmp/gerbers/ rpi-pmod-adapter.kicad_pcb
 scripts/kicad10.sh -- pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \

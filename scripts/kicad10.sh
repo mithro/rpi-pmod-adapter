@@ -33,6 +33,10 @@ cd "$(dirname "$0")/.."
 IMAGE=kicad/kicad:10.0-full
 SCH=rpi-pmod-adapter.kicad_sch
 PCB=rpi-pmod-adapter.kicad_pcb
+#: The front silk carries the text variable ${GIT_DESCRIBE}; every
+#: export of the board resolves it from git on the host (scripts/
+#: describe.py: git describe, -dirty if anything but images/ is modified).
+DESCRIBE="GIT_DESCRIBE=$(uv run --no-project python -I scripts/describe.py)"
 #: The image ships KiCad's libraries but no user configuration, so
 #: kicad-cli would report every library as missing.  The container's home
 #: is tmp/kicad-home, seeded with the default global library tables.
@@ -80,10 +84,9 @@ case "${1:-}" in
   gerbers)
     # The nine layers a two-layer board is made from, then the drills,
     # plated and unplated apart, with a Gerber X2 map of each.  The
-    # front silk carries the text variable ${GIT_DESCRIBE}, resolved
-    # from git here as the DRC and the renders resolve it.
+    # front silk's ${GIT_DESCRIBE} resolved as for the DRC and the renders.
     rm -rf tmp/gerbers
-    run kicad-cli pcb export gerbers -D "GIT_DESCRIBE=$(git describe --tags --always --dirty)" \
+    run kicad-cli pcb export gerbers -D "$DESCRIBE" \
         -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
         -o tmp/gerbers/ "$PCB"
     run kicad-cli pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \
@@ -93,21 +96,21 @@ case "${1:-}" in
     # DRC's exit code is not used: the unrouted connections count as
     # violations, and check_pcb.py reads the report and judges it.
     run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
-    run kicad-cli pcb drc --severity-all --schematic-parity -o tmp/drc.txt "$PCB"
+    run kicad-cli pcb drc --severity-all --schematic-parity -D "$DESCRIBE" -o tmp/drc.txt "$PCB"
     cp "${PCB%.kicad_pcb}.kicad_pro" tmp/regen.kicad_pro
     run python3 scripts/make_pcb.py --out tmp/regen.kicad_pcb
     uv run --no-project python -I scripts/check_pcb.py
     ;;
   pcb-images)
     for side in top bottom; do
-      run kicad-cli pcb render --side "$side" -w 1600 -h 900 --quality high \
+      run kicad-cli pcb render --side "$side" -w 1600 -h 900 --quality high -D "$DESCRIBE" \
           --floor --background opaque -o "images/pcb-$side.png" "$PCB"
     done
-    run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 \
+    run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 -D "$DESCRIBE" \
         --quality high --floor --background opaque -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows
     # the plugs under the board and the parts on top.
-    run kicad-cli pcb render --rotate -90,0,0 -w 1600 -h 900 --quality high \
+    run kicad-cli pcb render --rotate -90,0,0 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
         --floor --background opaque -o images/pcb-side.png "$PCB"
     ;;
   assembly)
@@ -119,9 +122,9 @@ case "${1:-}" in
     # No floor: KiCad lays it at the board's underside, and the Pi and
     # the Arty are below that.
     run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.6 -w 1600 -h 1000 \
-        --quality high --background opaque -o images/assembly-iso.png "$A"
+        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-iso.png "$A"
     run kicad-cli pcb render --side top --zoom 0.38 -w 1600 -h 1000 --quality high \
-        --background opaque -o images/assembly-top.png "$A"
+        --background opaque -D "$DESCRIBE" -o images/assembly-top.png "$A"
     # Along the header from the pin-1 end: the Pi, the adapter and the
     # Arty stacked, plugs into hosts.
     run kicad-cli pcb render --rotate -90,0,-90 --zoom 0.75 -w 1600 -h 600 --quality high \

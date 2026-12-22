@@ -17,7 +17,9 @@ pad its net, both read from the netlist kicad-cli exported from the
 schematic (tmp/netlist.net), so KiCad's schematic parity check holds.
 The tracks and vias come from routes.json, which scripts/route_pcb.py
 solves from the pads this script dumps to tmp/pads.json; without it the
-board is placed but unrouted.
+board is placed but unrouted.  The routes are drawn with 45-degree
+corners, the power nets wide where the pads beside them allow, and the
+via of scripts/copper.py.
 
 KIID's generator is seeded so a rerun writes the same uuids;
 scripts/check_pcb.py proves what is on the board.
@@ -38,6 +40,7 @@ import pcbnew
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
 
+import copper  # noqa: E402
 import labels  # noqa: E402
 
 import sexp
@@ -147,9 +150,6 @@ PLACE = {
     "JP4": Placement(GX(18), GY(11), 180),
 }
 
-#: Tracks and vias, as route_pcb.py sizes them.
-TRACK_WIDTH = 0.25
-VIA_SIZE, VIA_DRILL = 0.6, 0.3
 
 
 def at(x: float, y: float) -> pcbnew.VECTOR2I:
@@ -293,20 +293,34 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
 
 
 def add_labels(board: pcbnew.BOARD) -> None:
-    """The silk, from labels.py: every hole and pad named."""
+    """The silk, from labels.py: every hole and pad named, the rails
+    marked out (GND knocked out, VCC/3V3/5V boxed) and the version."""
     for text, x, y, angle, justify, size, side in labels.labels():
         item = pcbnew.PCB_TEXT(board)
         item.SetText(text)
         item.SetLayer(pcbnew.F_SilkS if side == "F" else pcbnew.B_SilkS)
         if side == "B":
             item.SetMirrored(True)
-        item.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
-        item.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size == labels.SMALL
-                                            else labels.TITLE_STROKE))
+        w, h = size if isinstance(size, tuple) else (size, size)
+        item.SetTextSize(pcbnew.VECTOR2I_MM(w, h))
+        item.SetTextThickness(pcbnew.FromMM(labels.TITLE_STROKE if h == labels.TITLE_SIZE
+                                            else labels.SMALL_STROKE))
         item.SetTextAngle(pcbnew.EDA_ANGLE(angle, pcbnew.DEGREES_T))
         item.SetHorizJustify(JUSTIFY[justify])
         item.SetPosition(at(x, y))
+        kind = labels.rail_kind(text) if size == labels.RAIL_SIZE else None
+        if kind == "gnd":
+            item.SetIsKnockout(True)
         board.Add(item)
+        if kind == "vcc":
+            bb = item.GetBoundingBox()
+            m = pcbnew.FromMM(labels.RAIL_BOX_MARGIN)
+            box = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT)
+            box.SetStart(pcbnew.VECTOR2I(bb.GetLeft() - m, bb.GetTop() - m))
+            box.SetEnd(pcbnew.VECTOR2I(bb.GetRight() + m, bb.GetBottom() + m))
+            box.SetLayer(item.GetLayer())
+            box.SetWidth(pcbnew.FromMM(labels.SMALL_STROKE))
+            board.Add(box)
 
 
 def tab(pos: pcbnew.VECTOR2I) -> tuple[float, float]:
@@ -314,19 +328,22 @@ def tab(pos: pcbnew.VECTOR2I) -> tuple[float, float]:
     return (round(pcbnew.ToMM(pos.x) - FX, 3), round(FY - pcbnew.ToMM(pos.y), 3))
 
 
-def dump_pads(board: pcbnew.BOARD, path: Path) -> None:
+def dump_pads(board: pcbnew.BOARD, path: Path) -> list[dict]:
     """Every pad and every SMD part's courtyard, tab frame, for the router:
-    where copper already is and which net each piece of it belongs to."""
+    where copper already is and which net each piece of it belongs to.
+    Returns the pads."""
     pads = []
     for fp in board.Footprints():
         for pad in fp.Pads():
             x, y = tab(pad.GetPosition())
             size = pad.GetSize()
             layers = [s for s, layer in (("F", pcbnew.F_Cu), ("B", pcbnew.B_Cu)) if pad.IsOnLayer(layer)]
+            round_ = pad.GetShape(pcbnew.F_Cu) in (pcbnew.PAD_SHAPE_CIRCLE, pcbnew.PAD_SHAPE_OVAL) and size.x == size.y
             pads.append({"ref": fp.GetReference(), "pad": pad.GetNumber(), "net": pad.GetNetname(),
                          "x": x, "y": y, "sx": round(pcbnew.ToMM(size.x), 3), "sy": round(pcbnew.ToMM(size.y), 3),
                          "rot": pad.GetOrientation().AsDegrees() % 180, "layers": layers,
-                         "drill": round(pcbnew.ToMM(pad.GetDrillSize().x), 3)})
+                         "drill": round(pcbnew.ToMM(pad.GetDrillSize().x), 3),
+                         "shape": "circle" if round_ else "rect"})
     courtyards = []
     for fp in board.Footprints():
         if fp.GetAttributes() & pcbnew.FP_SMD:
@@ -338,19 +355,26 @@ def dump_pads(board: pcbnew.BOARD, path: Path) -> None:
                                "x0": x0, "y0": y0, "x1": x1, "y1": y1})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"outline": OUTLINE, "pads": pads, "courtyards": courtyards}, indent=1) + "\n")
+    return pads
 
 
-def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO_ITEM]) -> tuple[int, int]:
-    """The tracks and vias routes.json holds, each on its net."""
+def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO_ITEM], pads: list[dict]) -> tuple[int, int]:
+    """The tracks and vias routes.json holds, each on its net: every
+    corner of a track cut to two 45-degree bends (copper.chamfer), each
+    segment as wide as copper.segment_width allows it beside the pads."""
     layer = {"F": pcbnew.F_Cu, "B": pcbnew.B_Cu}
+    boxes = [copper.pad_box(p) for p in pads]
+    edge_of = lambda p: copper.edge_distance(p[0], p[1], OUTLINE)  # noqa: E731
     segments = 0
     for track in routes["tracks"]:
-        points = [at(x, y) for x, y in track["points"]]
-        for a, b in zip(points, points[1:]):
+        net = track["net"]
+        points = copper.chamfer(track["points"], lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of))
+        for pa, pb in zip(points, points[1:]):
+            a, b = at(*pa), at(*pb)
             seg = pcbnew.PCB_TRACK(board)
             seg.SetStart(a)
             seg.SetEnd(b)
-            seg.SetWidth(pcbnew.FromMM(track["width"]))
+            seg.SetWidth(pcbnew.FromMM(copper.segment_width(track["net"], pa, pb, boxes, edge_of)))
             seg.SetLayer(layer[track["layer"]])
             seg.SetNet(nets[track["net"]])
             board.Add(seg)
@@ -392,10 +416,10 @@ def build(netlist: Path, pcb: Path, pads: Path, routes: Path) -> None:
     for part in sorted(parts, key=lambda p: p.ref):
         add_part(board, part, nets)
     add_labels(board)
-    dump_pads(board, pads)
+    pad_list = dump_pads(board, pads)
     routed = ""
     if routes.exists():
-        segments, vias = add_routes(board, json.loads(routes.read_text()), nets)
+        segments, vias = add_routes(board, json.loads(routes.read_text()), nets, pad_list)
         routed = f", {segments} track segments, {vias} vias"
 
     pcbnew.SaveBoard(str(pcb), board)

@@ -51,20 +51,22 @@ from pathlib import Path
 
 from ortools.sat.python import cp_model
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
+
+from copper import (CLEARANCE, EDGE_CLEARANCE, MARGIN, POWER_TRACK, TRACK, VIA, VIA_DRILL,  # noqa: E402
+                    edge_distance, width_of)
+
 ROOT = Path(__file__).resolve().parent.parent
 
 #: The grid, tab frame.
 COL0, ROW0, PITCH = 1.44, 5.40, 1.27
 COLS = range(0, 51)
 ROWS = range(-3, 19)
-#: The rules, mm: the track and via sizes, the copper clearance, the
-#: clearance to the board's edge and to a plain hole.
-TRACK = 0.25
-VIA, VIA_DRILL = 0.6, 0.3
-CLEARANCE = 0.2
-EDGE_CLEARANCE = 0.5
+#: The rules, mm: the clearance to a plain hole; the track, the via and
+#: the clearances come from copper.py.  The grid is kept clear for the
+#: signals' track: a power net takes the same cells, and make_pcb.py
+#: draws each of its segments as wide as the pads beside it allow.
 HOLE_CLEARANCE = 0.25
-MARGIN = 0.025   # on top of every clearance, so a rounded coordinate still passes DRC
 #: A pad is on its cell if its centre is within this of the cell's.
 ON_GRID = 0.15
 #: An SMD pad may sit this far off its cell and reach it by a stub.
@@ -104,22 +106,6 @@ def nearest(x: float, y: float) -> tuple[int, int, float]:
     c = round((x - COL0) / PITCH)
     r = round((y - ROW0) / PITCH)
     return c, r, math.hypot(x - gx(c), y - gy(r))
-
-
-def edge_distance(x: float, y: float, outline) -> float:
-    """How far inside the board's outline a point is: the rectangle's
-    sides, or the corner arc where the point is in a corner's square."""
-    xs = [p[0] for p in outline]
-    ys = [p[1] for p in outline]
-    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    d = min(x - x0, x1 - x, y - y0, y1 - y)
-    for cx, cy, radius in outline:
-        ax = cx + radius if cx == x0 else cx - radius
-        ay = cy + radius if cy == y0 else cy - radius
-        if (x - ax) * (ax - cx) >= 0 or (y - ay) * (ay - cy) >= 0:
-            continue   # not in this corner's square
-        d = min(d, radius - math.hypot(x - ax, y - ay))
-    return d
 
 
 def pad_box(pad) -> tuple[float, float]:
@@ -838,13 +824,13 @@ def emit(routed: dict[str, set], grid: Grid) -> dict:
                     else:
                         points.append((x, y))
                     prev, cur = cur, w
-                tracks.append({"net": net, "layer": layer, "width": TRACK,
+                tracks.append({"net": net, "layer": layer, "width": width_of(net),
                                "points": [[round(x, 3), round(y, 3)] for x, y in points]})
         for t in grid.terminals[net]:
             if t["layer"] is not None:
                 x, y = node_xy(t["node"], grid)
                 if abs(x - t["x"]) > 1e-6 or abs(y - t["y"]) > 1e-6:
-                    tracks.append({"net": net, "layer": t["layer"], "width": TRACK,
+                    tracks.append({"net": net, "layer": t["layer"], "width": width_of(net),
                                    "points": [[round(t["x"], 3), round(t["y"], 3)], [round(x, 3), round(y, 3)]]})
     tracks.sort(key=lambda t: (t["net"], t["layer"], t["points"]))
     vias.sort(key=lambda v: (v["net"], v["x"], v["y"]))
@@ -879,7 +865,8 @@ def main() -> None:
     vias, cross, steps = score(routed)
     routes = emit(routed, grid)
     routes["grid"] = {"col0": COL0, "row0": ROW0, "pitch": PITCH}
-    routes["rules"] = {"track": TRACK, "via": VIA, "via_drill": VIA_DRILL, "clearance": CLEARANCE}
+    routes["rules"] = {"track": TRACK, "power_track": POWER_TRACK, "via": VIA, "via_drill": VIA_DRILL,
+                       "clearance": CLEARANCE}
     routes["weights"] = {"via": W_VIA, "crossing": W_CROSS, "step": W_STEP}
     routes["stats"] = {"vias": vias, "crossings": cross, "steps": steps, "objective": cost(routed),
                        "nets": len(routed), "seconds": round(time.time() - t0),

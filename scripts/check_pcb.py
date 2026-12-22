@@ -18,12 +18,13 @@ its plug's VCC side,
 every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
 courtyards on one side overlapping, the title block and every hole's
-and pad's label, the copper: every track the routes.json width on a
-copper layer with a net, on the routing grid or ending on a pad, no
+and pad's label, the rails' labels marked out, the version text, the
+copper: exactly the segments routes.json's tracks draw as with their
+corners cut to 45 degrees and the power nets as wide as the pads beside
+them allow (scripts/copper.py), each on a copper layer with its net, no
 copper between two of the socket's pads of one net (the Pi joins its
-own pins), every
-via the routes.json size, all of it 0.5 mm in from the edge, and as
-many of each as routes.json holds; the committed board byte for byte
+own pins), every via the copper.py size on the routing grid, all of it
+0.5 mm in from the edge, and as many vias as routes.json holds; the committed board byte for byte
 equal to a fresh one; and KiCad's DRC report with 0 parity issues and
 nothing but the plug footprint's own back-side silk warnings, every
 connection routed.
@@ -42,6 +43,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
 
+import copper
+import labels as silk
 import pinmap
 import sexp
 from sexp import find, find_all
@@ -106,7 +109,6 @@ CLUSTER = (22.4, 32.8, 11.0, 23.8)
 GAPS = {"JP1": (PLUG_END_X["J2"], 24.30), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
-TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
 HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 HOLE_DRILL = 2.75
 #: Copper this far in from the edge.  The plugs hang over the plug edge
@@ -129,12 +131,12 @@ SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 #: The label bands below the socket (even pins nearer), the plug label
 #: lines (pins 1-6 below their row, 7-12 above theirs), tab frame.
 BANDS = {0: 22.3, 1: 19.7}
-PLUG_LINES = (1.15, 6.9)
+PLUG_LINES = (1.15, 7.15)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
 JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 17.4, (27, 28)
-FRONT_TEXTS = {}
+FRONT_TEXTS = {"${GIT_DESCRIBE}": (2.0, 15.0)}
 BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (29.4, 9.9)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: the plug footprint's own back-side silk over its
@@ -521,13 +523,41 @@ def on_grid(p) -> bool:
     return abs(cx - round(cx)) < TOL / GRID and abs(ry - round(ry)) < TOL / GRID
 
 
+def pad_boxes(fps) -> list:
+    """Every pad's bounding box and net, tab frame, as copper.segment_width wants them."""
+    boxes = []
+    for fp in fps.values():
+        for pad in fp.pads():
+            corners = pad_outline(fp, pad)
+            net = child(pad, "net")
+            xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+            size = nums(child(pad, "size"))
+            round_ = text(pad[3]) in ("circle", "oval") and size[0] == size[1]
+            boxes.append((min(xs), min(ys), max(xs), max(ys), text(net[-1]) if net else "", "circle" if round_ else "rect"))
+    return boxes
+
+
+def expected_segments(routes, fps, chain) -> list:
+    """The segments routes.json draws as: each track's corners cut
+    (copper.chamfer) and each piece's width from the pads beside it
+    (copper.segment_width): (layer, net, width, start, end)."""
+    boxes = pad_boxes(fps)
+    out = []
+    edge_of = lambda p: edge_distance(chain, p)  # noqa: E731
+    for track in routes["tracks"]:
+        net = track["net"]
+        points = copper.chamfer(track["points"], lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of))
+        for a, b in zip(points, points[1:]):
+            out.append((track["layer"] + ".Cu", net, copper.segment_width(net, a, b, boxes, edge_of), a, b))
+    return out
+
+
 def test_copper(board, fps, routes):
-    """The tracks and vias: on the copper layers, the routes' sizes, each
-    with a net, every track end on the routing grid or on a pad's centre,
-    all of it clear of the edge, and as many as routes.json holds."""
+    """The tracks and vias: exactly the segments routes.json draws as
+    (expected_segments), each with its net, the power nets' wide where
+    the pads allow, every via the copper.py size on the routing grid,
+    all of it clear of the edge."""
     chain = outline_chain(board)
-    pad_centres = {ref: [fp.place(*nums(child(pad, "at"))[:2]) for pad in fp.pads()] for ref, fp in fps.items()}
-    centres = [p for ps in pad_centres.values() for p in ps]
     for head in ("arc", "zone"):
         if children(board, head):
             fail(f"the board has {len(children(board, head))} {head}(s)")
@@ -541,31 +571,43 @@ def test_copper(board, fps, routes):
         if segments or vias:
             fail(f"{len(segments)} segments and {len(vias)} vias on the board, but no {ROUTES.name}")
         return 0, 0
-    want = sum(len(t["points"]) - 1 for t in routes["tracks"])
-    if len(segments) != want or len(vias) != len(routes["vias"]):
-        fail(f"{len(segments)} segments and {len(vias)} vias on the board, {ROUTES.name} has {want} and {len(routes['vias'])}")
+    want = expected_segments(routes, fps, chain)
+    if len(segments) != len(want) or len(vias) != len(routes["vias"]):
+        fail(f"{len(segments)} segments and {len(vias)} vias on the board, {ROUTES.name} draws as {len(want)} and {len(routes['vias'])}")
+    net_names = {text(n[1]): text(n[2]) for n in children(board, "net")}
+    left = list(want)
     for seg in segments:
         if layer(seg) not in ("F.Cu", "B.Cu"):
             fail(f"a segment on {layer(seg)}")
-        if nums(child(seg, "width")) != [TRACK_WIDTH]:
-            fail(f"a segment of width {nums(child(seg, 'width'))}")
         if child(seg, "net") is None:
             fail("a segment with no net")
-        for end in ("start", "end"):
-            p = tab(*nums(child(seg, end)))
-            if not on_grid(p) and not any(close(p, q) for q in centres):
-                fail(f"a segment end at {_k(p)} is neither on the grid nor on a pad")
-            if edge_distance(chain, p) < EDGE_CLEARANCE + TRACK_WIDTH / 2 - TOL:
+            continue
+        net_ref = text(child(seg, "net")[-1])        # KiCad 10 writes (net "name"), older (net number)
+        got = (layer(seg), net_names.get(net_ref, net_ref), nums(child(seg, "width"))[0],
+               tab(*nums(child(seg, "start"))), tab(*nums(child(seg, "end"))))
+        hit = next((w for w in left if w[0] == got[0] and w[1] == got[1] and abs(w[2] - got[2]) < 1e-6
+                    and ((close(w[3], got[3]) and close(w[4], got[4])) or (close(w[3], got[4]) and close(w[4], got[3])))), None)
+        if hit is None:
+            fail(f"a segment of {got[1]} on {got[0]} width {got[2]} from {_k(got[3])} to {_k(got[4])} is not what {ROUTES.name} draws as")
+            continue
+        left.remove(hit)
+        for p in (got[3], got[4]):
+            if edge_distance(chain, p) < EDGE_CLEARANCE + got[2] / 2 - TOL:
                 fail(f"a segment end at {_k(p)} is too near the edge")
+    for w in left[:5]:
+        fail(f"{ROUTES.name} draws as a segment of {w[1]} on {w[0]} width {w[2]} from {_k(w[3])} to {_k(w[4])} that the board lacks")
+    widths = sorted({nums(child(seg, "width"))[0] for seg in segments})
+    if widths != sorted({copper.TRACK, copper.NECK_TRACK, copper.POWER_TRACK}):
+        fail(f"the segments' widths are {widths}")
     for via in vias:
-        if nums(child(via, "size")) != [VIA_SIZE] or nums(child(via, "drill")) != [VIA_DRILL]:
+        if nums(child(via, "size")) != [copper.VIA] or nums(child(via, "drill")) != [copper.VIA_DRILL]:
             fail(f"a via of size {nums(child(via, 'size'))} drill {nums(child(via, 'drill'))}")
         if child(via, "net") is None:
             fail("a via with no net")
         p = tab(*nums(child(via, "at")))
         if not on_grid(p):
             fail(f"a via at {_k(p)} is off the grid")
-        if edge_distance(chain, p) < EDGE_CLEARANCE + VIA_SIZE / 2 - TOL:
+        if edge_distance(chain, p) < EDGE_CLEARANCE + copper.VIA / 2 - TOL:
             fail(f"a via at {_k(p)} is too near the edge")
     return len(segments), len(vias)
 
@@ -637,15 +679,40 @@ def socket_label(pin: int) -> str:
 def test_labels(board):
     """Every socket hole and plug pad named on the front silk, at its own
     column, the socket's in the band for its row and the plug's on the
-    line for its row; the title on the silk too."""
+    line for its row; every GND label of a hole or pad knocked out and
+    every VCC, 3V3 or 5V one in a box of its own (the rail labels are
+    the condensed RAIL_SIZE, nothing else is), every label the signals'
+    height; the title and the version on the silk too."""
     texts = {}
+    boxes = [(tab(*nums(child(r, "start"))), tab(*nums(child(r, "end")))) for r in children(board, "gr_rect")
+             if layer(r) == "F.SilkS"]
+    for r in children(board, "gr_rect"):
+        if layer(r) != "F.SilkS":
+            fail(f"a rectangle on {layer(r)}")
+    boxed = 0
     for t in children(board, "gr_text"):
         if layer(t) not in ("F.SilkS", "B.SilkS"):
             fail(f"text {text(t[1])!r} on {layer(t)}")
         if layer(t) == "B.SilkS" and text(t[1]) not in BACK_TEXTS:
             fail(f"text {text(t[1])!r} on the back")
         at_ = nums(child(t, "at"))
-        texts.setdefault(text(t[1]), []).append((*tab(*at_[:2]), at_[2] if len(at_) > 2 else 0.0, layer(t)[0]))
+        knockout = any(isinstance(v, sexp.Sym) and v.name == "knockout" for v in child(t, "layer")[2:])
+        height, width = nums(child(child(child(t, "effects"), "font"), "size"))   # KiCad writes (size height width)
+        size = (width, height)
+        kind = silk.rail_kind(text(t[1])) if size == silk.RAIL_SIZE else None
+        if knockout != (kind == "gnd"):
+            fail(f"text {text(t[1])!r} {'is' if knockout else 'is not'} knocked out")
+        if size[1] != (silk.TITLE_SIZE if text(t[1]) == SILK else silk.SMALL):
+            fail(f"text {text(t[1])!r} is {size[1]} high")
+        p = tab(*at_[:2])
+        around = [b for b in boxes if min(b[0][0], b[1][0]) < p[0] < max(b[0][0], b[1][0])
+                  and min(b[0][1], b[1][1]) < p[1] < max(b[0][1], b[1][1])]
+        if len(around) != (1 if kind == "vcc" else 0):
+            fail(f"text {text(t[1])!r} at {_k(p)} has {len(around)} boxes round it")
+        boxed += len(around)
+        texts.setdefault(text(t[1]), []).append((*p, at_[2] if len(at_) > 2 else 0.0, layer(t)[0]))
+    if boxed != len(boxes):
+        fail(f"{len(boxes)} rectangles on the front silk, {boxed} round a rail label")
     def expect(label, x, y, angle=0, side="F"):
         hits = [p for p in texts.get(label, []) if close(p[:2], (x, y)) and p[2] % 360 == angle and p[3] == side]
         if len(hits) != 1:

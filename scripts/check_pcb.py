@@ -70,18 +70,25 @@ PLUG_FIELDS = {
     ref: {(round(x0 + 2.54 * i, 2), y) for i in range(6) for y in (2.86, 5.40)}
     for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))
 }
-#: Each plug's pad 1 x', the far end of its field.
-PLUG_PIN1_X = {ref: round(x0 + 2.54 * 5, 2) for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))}
+#: Each plug's pads: 1 to 6 along the outer row from the left end of
+#: its field, 7 to 12 along the inner, as the host's pins run seen from
+#: above (Pmod Interface Specification 1.3.1, figures 2 and 5).
+PLUG_PADS = {
+    ref: {str(n): (round(x0 + 2.54 * ((n - 1) % 6), 2), 2.86 if n <= 6 else 5.40) for n in range(1, 13)}
+    for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))
+}
+PLUG_PIN1_X = {"J2": 6.52, "J3": 26.84, "J4": 47.16}
+PLUG_END_X = {ref: round(x0 + 2.54 * 5, 2) for ref, x0 in PLUG_PIN1_X.items()}
 HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
 #: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
 GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
-#: frame and its angle: a VCC jumper standing in the plug rows left of
+#: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
 #: socket's body, its pull-ups below it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
-    "JP1": (2.71, 5.40, 0), "JP2": (23.03, 5.40, 0), "JP3": (43.35, 5.40, 0),
+    "JP1": (23.03, 5.40, 0), "JP2": (43.35, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (28.745, 18.1635, 90),
     "R1": (26.84, 12.766, 90), "R2": (29.38, 12.766, 90), "R3": (31.92, 12.766, 90),
     "JP4": (24.30, 19.37, 180),
@@ -91,7 +98,7 @@ BACK = ("J1", "U1", "R1", "R2", "R3")
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
 CLUSTER = (22.4, 32.8, 11.0, 23.8)
-GAPS = {"JP1": (0.0, 6.52), "JP2": (PLUG_PIN1_X["J2"], 26.84), "JP3": (PLUG_PIN1_X["J3"], 47.16)}  # the board's start and pad field edges
+GAPS = {"JP1": (PLUG_END_X["J2"], 26.84), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
 TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
@@ -113,7 +120,7 @@ SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 BANDS = {0: 22.3, 1: 19.7}
 PLUG_LINES = (1.15, 6.9)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
-JUMPERS = {"JP1": 2.71, "JP2": 23.03, "JP3": 43.35}
+JUMPERS = {"JP1": 23.03, "JP2": 43.35, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
 JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 17.4, (27, 28)
 FRONT_TEXTS = {}
@@ -386,6 +393,11 @@ def test_plugs(fps):
         want = sorted(field)
         if len(got) != 12 or not all(close(g, w) for g, w in zip(got, want)):
             fail(f"{ref}'s pads are at {[_k(g) for g in got]}, not {want}")
+        # Which pad is where: the plug is numbered as the host's pins run.
+        for pad in fp.pads():
+            number = text(pad[1])
+            if number not in PLUG_PADS[ref] or not close(fp.pad_centre(pad), PLUG_PADS[ref][number]):
+                fail(f"{ref} pad {number} is at {_k(fp.pad_centre(pad))}, not {PLUG_PADS[ref].get(number)}")
 
 
 def test_holes(fps):
@@ -624,7 +636,7 @@ def test_labels(board):
         expect(socket_label(pin), x, BANDS[pin % 2], 90)
     for plug, x1 in zip(pinmap.PLUGS, (PLUG_PIN1_X[p.ref] for p in pinmap.PLUGS)):
         for pin in range(1, 13):
-            x = x1 - PITCH * ((pin - 1) % 6)
+            x = x1 + PITCH * ((pin - 1) % 6)
             label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
                      else f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}")
             expect(label, x, PLUG_LINES[0 if pin <= 6 else 1])

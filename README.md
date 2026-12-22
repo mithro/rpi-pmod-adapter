@@ -25,9 +25,11 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   Pi's GPIO ("G16") below the pin 1-6 row and above the 7-12 row, and
   the plug's Tiny Tapeout name above.  The plugs hang under the board, so
   the row nearest the plug edge is the upper one at the host, where
-  Digilent's Pmod specification puts pins 1 to 6; the plug footprint is
-  the project's own renumbering of Tiny Tapeout's under-board plug, whose
-  pins 1 to 6 are on the inner row (`rpi-pmod-adapter.pretty`).
+  Digilent's Pmod specification puts pins 1 to 6, and its figures 2 and
+  5 put pin 1 at the left end seen from above, VCC at the right; the
+  plug footprint is the project's own renumbering of Tiny Tapeout's
+  under-board plug, whose pin 1 is on the inner row at the right end
+  (`rpi-pmod-adapter.pretty`).
 - Routed by `scripts/route_pcb.py` on a 1.27 mm grid over the two copper
   layers, every through-hole pad on the grid and the SMD pads within a
   short stub of it: a negotiated-congestion maze router (each net by

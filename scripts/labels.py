@@ -27,20 +27,21 @@ PITCH = 2.54
 #: characters at 0.8 run about 2.4, the even band just clear of the
 #: pads and the odd band of it and of the pull-ups' pads below.
 BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
-#: The plugs' pad 1 x' (make_pcb.py's routing grid, columns 14, 30 and
-#: 46: x' = 1.44 + 1.27 c), the rows, and the label lines beside each row.
-PLUG_PIN1_X = tuple(round(1.44 + 1.27 * c, 2) for c in (14, 30, 46))
+#: The plugs' pad 6 x', the right end of each field, pad 1 five pitches
+#: left (make_pcb.py's routing grid, columns 14, 30 and 46: x' = 1.44 +
+#: 1.27 c), the rows, and the label lines beside each row.
+PLUG_X = tuple(round(1.44 + 1.27 * c, 2) for c in (14, 30, 46))
 PLUG_ROWS = (2.86, 5.40)
 PLUG_LABEL_Y = (1.15, 6.9)
 PLUG_TITLE_Y = 8.3
-#: The VCC jumpers stand in the plug rows at x' here, left of each plug:
+#: The VCC jumpers stand in the plug rows at x' here, right of each plug:
 #: pin 1 (the plug's VCC) in the outer row, pin 2 (3V3) in the inner;
 #: so they are labelled as the plug pads are, "VCC" above and "3V3"
 #: below (a little further out, clear of the jumper's own silk), and
 #: the reference stands upright between the jumper and the plug.
-JUMPER_X = {"JP1": 2.71, "JP2": 23.03, "JP3": 43.35}
+JUMPER_X = {"JP1": 23.03, "JP2": 43.35, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
-JUMPER_REF_DX, JUMPER_REF_Y = 2.2, 4.13
+JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
 #: The write-protect jumper, on the front in the socket's label bands
 #: where pins 27 and 28 (ID_SD, ID_SC) would be named: pin 1 (WP)
 #: below, pin 2 (GND) above; named "WP" under it, the reference under
@@ -108,7 +109,7 @@ def plug_pin_text(plug: pinmap.Plug, pin: int) -> str:
 
 def plug_pin_at(index: int, pin: int) -> tuple[float, float]:
     row = 0 if pin <= 6 else 1
-    return PLUG_PIN1_X[index] - PITCH * ((pin - 1) % 6), PLUG_ROWS[row]
+    return PLUG_X[index] - PITCH * (5 - (pin - 1) % 6), PLUG_ROWS[row]
 
 
 def labels() -> list[tuple[str, float, float, float, str, float, str]]:
@@ -126,7 +127,7 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
         for pin in range(1, 13):
             x, _ = plug_pin_at(i, pin)
             out.append((plug_pin_text(plug, pin), x, PLUG_LABEL_Y[0 if pin <= 6 else 1], 0, "center", SMALL, "F"))
-        centre = PLUG_PIN1_X[i] - PITCH * 2.5
+        centre = PLUG_X[i] - PITCH * 2.5
         out.append((f"{plug.name} {plug.bank} ({SHORT[plug.bank]})", centre, PLUG_TITLE_Y, 0, "center", PLUG_TITLE_SIZE, "F"))
         x = JUMPER_X[plug.jumper]
         out.append(("VCC", x, JUMPER_LABEL_Y[0], 0, "center", SMALL, "F"))   # pin 1, the plug's VCC

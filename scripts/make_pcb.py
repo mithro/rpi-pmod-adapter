@@ -92,37 +92,40 @@ class Placement(NamedTuple):
     flip: bool = False  # mirrored left-right onto the back
 
 
-#: The plugs' pads 1 and 7, one plug per Pmod: at -90 the plug puts pads
-#: 7 to 12 along y' 5.40 (its origin's row) from x' here down and 1 to 6
-#: at 2.86, nearest the plug edge: hung under the board that row is the
-#: upper one, where the host's pins 1 to 6 are (Digilent's Pmod
-#: specification 1.3.1, "pins 1-6 (i.e. the upper row of pins)"), which
-#: is why the plug is the project's own renumbering of Tiny Tapeout's
-#: PMODPeriph2B_UNDER.  The pad fields
-#: are x' 6.52-19.22, 26.84-39.54 and 47.16-59.86 (routing grid columns
-#: 4-14, 20-30 and 36-46), each with its VCC jumper three columns left
-#: of its VCC pads.
-PLUG_PIN1_X = (GX(14), GX(30), GX(46))
-PLUG_ROW7_Y = GY(0)
+#: The plugs' origins (pads 6 and 12), one plug per Pmod: at -90 the
+#: plug puts pads 12 to 7 along y' 5.40 (its origin's row) from x' here
+#: down and 6 to 1 at 2.86, nearest the plug edge.  Hung under the board
+#: that row is the upper one, where the host's pins 1 to 6 are
+#: (Digilent's Pmod specification 1.3.1, "pins 1-6 (i.e. the upper row
+#: of pins)"), and its figures 2 and 5 put a host's pin 1, and the pin 1
+#: of the plug that meets it, at the end to the left of the host's
+#: opening seen from above: here the x' 6.52 end, with VCC at x' 19.22.
+#: That is why the plug is the project's own renumbering of Tiny
+#: Tapeout's PMODPeriph2B_UNDER, whose pin 1 is on the inner row at the
+#: other end.  The pad fields are x' 6.52-19.22, 26.84-39.54 and
+#: 47.16-59.86 (routing grid columns 4-14, 20-30 and 36-46), each with
+#: its VCC jumper three columns right of its VCC pads.
+PLUG_X = (GX(14), GX(30), GX(46))
+PLUG_ROW12_Y = GY(0)
 
 PLACE = {
     # Flipped left-right and turned 90 puts pad 2 towards the plugs and
     # pad 39 towards x' 0, as on the Pi.
     "J1": Placement(57.28, 27.04, 90, flip=True),
-    "J2": Placement(PLUG_PIN1_X[0], PLUG_ROW7_Y, -90),
-    "J3": Placement(PLUG_PIN1_X[1], PLUG_ROW7_Y, -90),
-    "J4": Placement(PLUG_PIN1_X[2], PLUG_ROW7_Y, -90),
+    "J2": Placement(PLUG_X[0], PLUG_ROW12_Y, -90),
+    "J3": Placement(PLUG_X[1], PLUG_ROW12_Y, -90),
+    "J4": Placement(PLUG_X[2], PLUG_ROW12_Y, -90),
     "H1": Placement(4.15, 25.81, 0),
     "H2": Placement(62.15, 25.81, 0),
     # The VCC jumpers stand in the plug rows like one more plug column,
-    # on the VCC side of each plug (its pads 6 and 12, at the left seen
+    # on the VCC side of each plug (its pads 6 and 12, at the right seen
     # from above): pin 1 (the plug's VCC) in the outer row, pin 2 (3V3)
     # in the inner, on the routing grid (see route_pcb.py: x' 1.44 +
-    # 1.27 c, y' 5.40 + 1.27 r), three columns before the field so the
+    # 1.27 c, y' 5.40 + 1.27 r), three columns after the field so the
     # courtyards clear, out of the channel between the socket and the plugs.
-    "JP1": Placement(GX(1), GY(0), 0),
-    "JP2": Placement(GX(17), GY(0), 0),
-    "JP3": Placement(GX(33), GY(0), 0),
+    "JP1": Placement(GX(17), GY(0), 0),
+    "JP2": Placement(GX(33), GY(0), 0),
+    "JP3": Placement(GX(49), GY(0), 0),
     # The ID EEPROM on the back just below the socket's body, its pins
     # along the rows: 5-8 (SDA, SCL, WP, VCC) in the row nearest the
     # socket at columns 20 to 23, two columns right of the ID_SD and

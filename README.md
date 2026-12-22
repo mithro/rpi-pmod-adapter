@@ -48,19 +48,23 @@ three hosts in a row take all three plugs at once.
 
 ### The jumpers
 
-All four are 2-pin headers, open unless you fit a shunt.
+All four are 2-pin headers, open unless you fit a shunt.  Leave JP1 to
+JP3 open unless you mean to tie a host's Pmod VCC to the Pi's 3V3, for a
+host that does not power its own Pmod VCC pins; with two live supplies on
+one rail, keep it open.
 
-| Jumper | Where                                  | Fitted                                                | Open (as shipped)                                             |
+| Jumper | Where                                  | Fitted                                                | Open (no shunt)                                               |
 |--------|----------------------------------------|-------------------------------------------------------|---------------------------------------------------------------|
 | JP1    | Beside the In Pmod, on its VCC side    | J2's VCC pins (6 and 12) are fed from the Pi's 3V3    | J2's VCC pins connect to nothing on this board                |
 | JP2    | Beside the Out Pmod, on its VCC side   | J3's VCC pins are fed from the Pi's 3V3               | J3's VCC pins connect to nothing on this board                |
 | JP3    | Beside the Bidir Pmod, on its VCC side | J4's VCC pins are fed from the Pi's 3V3               | J4's VCC pins connect to nothing on this board                |
-| JP4    | Under the socket, at pins 27 and 28    | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
+| JP4    | On the front, in the socket's label bands at pins 27 and 28 | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
 
 - Each plug's VCC pins reach the Pi's 3V3 only through its own jumper, so
   a host's 3V3 and the Pi's never meet unless you fit the shunt.
-- On each VCC jumper, the pin labelled `VCC` (the outer row, nearest the
-  plug edge) is the plug's VCC and the pin labelled `3V3` is the Pi's.
+- On each VCC jumper, the pin labelled `VCC`, the one further from the
+  plug edge in line with the plug's pins 7 to 12, is the plug's VCC; the
+  pin labelled `3V3`, nearest the plug edge, is the Pi's.
 
 ### The silk screen
 
@@ -77,8 +81,8 @@ All four are 2-pin headers, open unless you fit a shunt.
 - The version on the front is the output of `git describe` for the commit
   the board was exported from; `-dirty` on the end means a tracked file
   other than a render was modified at export (`scripts/describe.py`).
-- On the back, the title and the `ID EEPROM` label mark the EEPROM
-  cluster.
+- On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
+  board's title to its right.
 
 ### Pmod orientation
 
@@ -90,7 +94,8 @@ All four are 2-pin headers, open unless you fit a shunt.
   as the specification's figures draw a host's port.
 - The plugs are 22.86 mm (0.9 in) apart centre to centre, the pitch the
   specification sets between host ports along a board edge, which is
-  where the demoboard's and the Arty's hosts are.
+  where the demoboard's hosts are and, to within 0.06 mm in the model,
+  the Arty's.
 
 ### The HAT ID EEPROM
 
@@ -130,9 +135,11 @@ Pi pins play each Pmod device:
 ### Where it sits
 
 - The socket stands on the Pi's header, so the adapter's underside is
-  11.04 mm above the Pi.
+  about 11 mm above the Pi: the socket's 8.5 mm and the header's 2.54 mm,
+  as `scripts/make_models.py` models it.
 - The plugs go into three neighbouring Pmod hosts of the board beside the
-  Pi; on an Arty A7 that puts the Arty's top face 2.70 mm above the Pi's.
+  Pi; on an Arty A7 the model puts the Arty's top face about 2.7 mm above
+  the Pi's.
 - The two mounting holes land on the Pi's holes beside the header.
 
 ![The board on a Pi 4B and an Arty A7](images/assembly-iso.png)
@@ -165,13 +172,13 @@ Pi pins play each Pmod device:
 
 | Fact           | Value                                                                                         |
 |----------------|-----------------------------------------------------------------------------------------------|
-| Outline        | 65.65 x 29.5 mm, rounded corners, the HAT's width with no tab                                 |
+| Outline        | 65.65 x 29.5 mm, rounded corners: 0.65 mm over the HAT's 65 mm width, with no tab             |
 | Layers         | 2, 1.6 mm thick                                                                               |
 | Signal tracks  | 0.25 mm                                                                                       |
-| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), necked to 0.38 mm beside the 1.7 mm header pads  |
+| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), necked to 0.38 mm beside the 1.7 mm header pads, 0.25 mm in the last resort |
 | Vias           | 0.8 mm on a 0.4 mm drill                                                                      |
 | Clearance      | 0.2 mm copper to copper, 0.5 mm copper to edge                                                |
-| Mounting holes | 2.75 mm, on the Pi's two holes beside the header, with the HAT's 6.2 mm land for a standoff   |
+| Mounting holes | 2.75 mm, unplated, on the Pi's two holes beside the header, with the HAT's 6.2 mm keep-out round each for a standoff |
 
 ![The board from below](images/pcb-bottom.png)
 
@@ -224,10 +231,12 @@ script's docstring says what it does in full.
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
 | `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
+| `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
 | `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |
 
-- `git submodule update --init` after cloning: the Pmod symbol and
-  footprint come from the `tinytapeout-kicad-libs` submodule.
+- `git submodule update --init` after cloning: the Pmod plug's symbol
+  comes from the `tinytapeout-kicad-libs` submodule (its footprint is
+  this project's own, in `rpi-pmod-adapter.pretty`).
 - The pin-map diagrams are drawn by
   [docs/pin-map/index.html](docs/pin-map/index.html), which holds the pin
   map as data; `docs/pin-map.md` says how to re-export the SVG files.

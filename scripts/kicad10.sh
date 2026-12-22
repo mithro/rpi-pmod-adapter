@@ -128,10 +128,10 @@ case "${1:-}" in
     # Along the header from the pin-1 end: the Pi, the adapter and the
     # Arty stacked, plugs into hosts.
     run kicad-cli pcb render --rotate -90,0,-90 --zoom 0.75 -w 1600 -h 600 --quality high \
-        --background opaque -o images/assembly-end.png "$A"
+        --background opaque -D "$DESCRIBE" -o images/assembly-end.png "$A"
     # From over the Arty, looking back at the plugs going into its hosts.
     run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
-        --quality high --background opaque -o images/assembly-plugs.png "$A"
+        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-plugs.png "$A"
     ;;
   py)
     shift

@@ -28,9 +28,9 @@ PITCH = 2.54
 #: pads and the odd band of it and of the pull-ups' pads below.
 BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
 #: The plugs' pad 6 x', the right end of each field, pad 1 five pitches
-#: left (make_pcb.py's routing grid, columns 14, 30 and 46: x' = 1.44 +
+#: left (make_pcb.py's routing grid, columns 10, 28 and 46: x' = 1.44 +
 #: 1.27 c), the rows, and the label lines beside each row.
-PLUG_X = tuple(round(1.44 + 1.27 * c, 2) for c in (14, 30, 46))
+PLUG_X = tuple(round(1.44 + 1.27 * c, 2) for c in (10, 28, 46))
 PLUG_ROWS = (2.86, 5.40)
 PLUG_LABEL_Y = (1.15, 6.9)
 PLUG_TITLE_Y = 8.3
@@ -39,7 +39,7 @@ PLUG_TITLE_Y = 8.3
 #: so they are labelled as the plug pads are, "VCC" above and "3V3"
 #: below (a little further out, clear of the jumper's own silk), and
 #: the reference stands upright between the jumper and the plug.
-JUMPER_X = {"JP1": 23.03, "JP2": 43.35, "JP3": 63.67}
+JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
 JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
 #: The write-protect jumper, on the front in the socket's label bands

@@ -65,19 +65,24 @@ PLUG = ("rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered
 #: The Pi's pins 1, 2 and 39, where the socket's pads of those numbers sit.
 SOCKET_PADS = {"1": (57.28, 27.04), "2": (57.28, 24.50), "39": (9.02, 27.04)}
 #: The plug pad fields, one per plug: six columns 2.54 apart by the rows
-#: 2.86 and 5.40, the Pmod pitch from a Tiny Tapeout demoboard's hosts.
+#: 2.86 and 5.40, the fields HOST_PITCH apart as the hosts they go into.
 PLUG_FIELDS = {
     ref: {(round(x0 + 2.54 * i, 2), y) for i in range(6) for y in (2.86, 5.40)}
-    for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))
+    for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
 }
 #: Each plug's pads: 1 to 6 along the outer row from the left end of
 #: its field, 7 to 12 along the inner, as the host's pins run seen from
 #: above (Pmod Interface Specification 1.3.1, figures 2 and 5).
 PLUG_PADS = {
     ref: {str(n): (round(x0 + 2.54 * ((n - 1) % 6), 2), 2.86 if n <= 6 else 5.40) for n in range(1, 13)}
-    for ref, x0 in (("J2", 6.52), ("J3", 26.84), ("J4", 47.16))
+    for ref, x0 in (("J2", 1.44), ("J3", 24.30), ("J4", 47.16))
 }
-PLUG_PIN1_X = {"J2": 6.52, "J3": 26.84, "J4": 47.16}
+PLUG_PIN1_X = {"J2": 1.44, "J3": 24.30, "J4": 47.16}
+#: Pmod Interface Specification 1.3.1, section 2.2: host ports along a
+#: board edge "are spaced 0.9” center-to-center", and "Peripheral
+#: modules with multiple male connectors must also have them spaced on
+#: 0.9” centers for direct connection to a host".
+HOST_PITCH = 22.86
 PLUG_END_X = {ref: round(x0 + 2.54 * 5, 2) for ref, x0 in PLUG_PIN1_X.items()}
 HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
 #: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
@@ -88,7 +93,7 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: socket's body, its pull-ups below it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
-    "JP1": (23.03, 5.40, 0), "JP2": (43.35, 5.40, 0), "JP3": (63.67, 5.40, 0),
+    "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (28.745, 18.1635, 90),
     "R1": (26.84, 12.766, 90), "R2": (29.38, 12.766, 90), "R3": (31.92, 12.766, 90),
     "JP4": (24.30, 19.37, 180),
@@ -98,7 +103,7 @@ BACK = ("J1", "U1", "R1", "R2", "R3")
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
 CLUSTER = (22.4, 32.8, 11.0, 23.8)
-GAPS = {"JP1": (PLUG_END_X["J2"], 26.84), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
+GAPS = {"JP1": (PLUG_END_X["J2"], 24.30), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
 TRACK_WIDTH, VIA_SIZE, VIA_DRILL = 0.25, 0.6, 0.3
@@ -120,7 +125,7 @@ SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 BANDS = {0: 22.3, 1: 19.7}
 PLUG_LINES = (1.15, 6.9)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
-JUMPERS = {"JP1": 23.03, "JP2": 43.35, "JP3": 63.67}
+JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.35, 0.9)
 JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 17.4, (27, 28)
 FRONT_TEXTS = {}
@@ -398,6 +403,18 @@ def test_plugs(fps):
             number = text(pad[1])
             if number not in PLUG_PADS[ref] or not close(fp.pad_centre(pad), PLUG_PADS[ref][number]):
                 fail(f"{ref} pad {number} is at {_k(fp.pad_centre(pad))}, not {PLUG_PADS[ref].get(number)}")
+    # The plugs HOST_PITCH apart, read off the board's own pads: the
+    # specification's spacing of the host ports they go into together.
+    pin1 = {}
+    for ref in PLUG_FIELDS:
+        fp = fps.get(ref)
+        for pad in (fp.pads() if fp else ()):
+            if text(pad[1]) == "1":
+                pin1[ref] = fp.pad_centre(pad)[0]
+    xs = [pin1[ref] for ref in sorted(pin1, key=pin1.get)]
+    for a, b in zip(xs, xs[1:]):
+        if abs((b - a) - HOST_PITCH) > 0.01:
+            fail(f"plugs' pin 1 are {b - a:.2f} apart, not the host ports' {HOST_PITCH}")
 
 
 def test_holes(fps):

@@ -99,13 +99,17 @@ class Placement(NamedTuple):
 #: (Digilent's Pmod specification 1.3.1, "pins 1-6 (i.e. the upper row
 #: of pins)"), and its figures 2 and 5 put a host's pin 1, and the pin 1
 #: of the plug that meets it, at the end to the left of the host's
-#: opening seen from above: here the x' 6.52 end, with VCC at x' 19.22.
+#: opening seen from above: here the x' 1.44 end, with VCC at x' 14.14.
 #: That is why the plug is the project's own renumbering of Tiny
 #: Tapeout's PMODPeriph2B_UNDER, whose pin 1 is on the inner row at the
-#: other end.  The pad fields are x' 6.52-19.22, 26.84-39.54 and
-#: 47.16-59.86 (routing grid columns 4-14, 20-30 and 36-46), each with
-#: its VCC jumper three columns right of its VCC pads.
-PLUG_X = (GX(14), GX(30), GX(46))
+#: other end.  The plugs are 22.86 apart, the 0.9 in the specification
+#: mandates between host ports along a board edge and between a module's
+#: plugs (section 2.2, "Peripheral modules with multiple male connectors
+#: must also have them spaced on 0.9" centers"), and where Pat Deegan's
+#: board has them: pad fields x' 1.44-14.14, 24.30-37.00 and 47.16-59.86
+#: (routing grid columns 0-10, 18-28 and 36-46), each with its VCC jumper
+#: three columns right of its VCC pads.
+PLUG_X = (GX(10), GX(28), GX(46))
 PLUG_ROW12_Y = GY(0)
 
 PLACE = {
@@ -123,8 +127,8 @@ PLACE = {
     # in the inner, on the routing grid (see route_pcb.py: x' 1.44 +
     # 1.27 c, y' 5.40 + 1.27 r), three columns after the field so the
     # courtyards clear, out of the channel between the socket and the plugs.
-    "JP1": Placement(GX(17), GY(0), 0),
-    "JP2": Placement(GX(33), GY(0), 0),
+    "JP1": Placement(GX(13), GY(0), 0),
+    "JP2": Placement(GX(31), GY(0), 0),
     "JP3": Placement(GX(49), GY(0), 0),
     # The ID EEPROM on the back just below the socket's body, its pins
     # along the rows: 5-8 (SDA, SCL, WP, VCC) in the row nearest the

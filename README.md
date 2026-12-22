@@ -29,7 +29,11 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   5 put pin 1 at the left end seen from above, VCC at the right; the
   plug footprint is the project's own renumbering of Tiny Tapeout's
   under-board plug, whose pin 1 is on the inner row at the right end
-  (`rpi-pmod-adapter.pretty`).
+  (`rpi-pmod-adapter.pretty`).  The plugs are 22.86 mm apart, the
+  0.9 in the specification sets between host ports along a board edge
+  and between a module's plugs, which is where the demoboard's and the
+  Arty's hosts are and where Pat Deegan's board has its plugs;
+  `check_pcb.py` measures that on the pads.
 - Routed by `scripts/route_pcb.py` on a 1.27 mm grid over the two copper
   layers, every through-hole pad on the grid and the SMD pads within a
   short stub of it: a negotiated-congestion maze router (each net by

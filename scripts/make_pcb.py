@@ -362,20 +362,22 @@ def dump_pads(board: pcbnew.BOARD, path: Path) -> list[dict]:
 def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO_ITEM], pads: list[dict]) -> tuple[int, int]:
     """The tracks and vias routes.json holds, each on its net: every
     corner of a track cut to two 45-degree bends (copper.chamfer), each
-    segment as wide as copper.segment_width allows it beside the pads."""
+    segment as wide as copper.segment_width allows it beside the pads on
+    its own layer."""
     layer = {"F": pcbnew.F_Cu, "B": pcbnew.B_Cu}
     boxes = [copper.pad_box(p) for p in pads]
     edge_of = lambda p: copper.edge_distance(p[0], p[1], OUTLINE)  # noqa: E731
     segments = 0
     for track in routes["tracks"]:
-        net = track["net"]
-        points = copper.chamfer(track["points"], lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of))
+        net, side = track["net"], track["layer"]
+        points = copper.chamfer(track["points"],
+                                lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of, side))
         for pa, pb in zip(points, points[1:]):
             a, b = at(*pa), at(*pb)
             seg = pcbnew.PCB_TRACK(board)
             seg.SetStart(a)
             seg.SetEnd(b)
-            seg.SetWidth(pcbnew.FromMM(copper.segment_width(track["net"], pa, pb, boxes, edge_of)))
+            seg.SetWidth(pcbnew.FromMM(copper.segment_width(net, pa, pb, boxes, edge_of, side)))
             seg.SetLayer(layer[track["layer"]])
             seg.SetNet(nets[track["net"]])
             board.Add(seg)

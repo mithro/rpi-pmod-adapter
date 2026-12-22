@@ -51,13 +51,34 @@ def width_of(net: str) -> float:
     return POWER_TRACK if is_power(net) else TRACK
 
 
-def pad_box(pad: dict) -> tuple[float, float, float, float, str, str]:
-    """A pad as an obstacle: its bounding box (x0, y0, x1, y1), net and
+def pad_box(pad: dict) -> tuple[float, float, float, float, str, str, tuple[str, ...]]:
+    """A pad as an obstacle: its bounding box (x0, y0, x1, y1), net,
     shape, "circle" for a round pad (an oval one as wide as high) and
-    "rect" for any other, tab frame, from a pads.json entry: x, y, sx,
-    sy, rot, net, shape."""
+    "rect" for any other, and the copper layers it is on ("F", "B"),
+    tab frame, from a pads.json entry: x, y, sx, sy, rot, net, shape,
+    layers."""
     hx, hy = (pad["sy"] / 2, pad["sx"] / 2) if abs(pad["rot"] % 180 - 90) < 1e-6 else (pad["sx"] / 2, pad["sy"] / 2)
-    return (pad["x"] - hx, pad["y"] - hy, pad["x"] + hx, pad["y"] + hy, pad["net"], pad.get("shape", "rect"))
+    return (pad["x"] - hx, pad["y"] - hy, pad["x"] + hx, pad["y"] + hy, pad["net"], pad.get("shape", "rect"),
+            tuple(pad.get("layers", ("F", "B"))))
+
+
+def on_layer(box, layer: str | None) -> bool:
+    """Whether a pad box is on a copper layer (any, for None)."""
+    return layer is None or len(box) < 7 or layer in box[6]
+
+
+def segments_cross(a, b, c, d) -> bool:
+    """Whether segments ab and cd meet (touching counts)."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    def between(p, q, r):
+        return (min(p[0], q[0]) - 1e-9 <= r[0] <= max(p[0], q[0]) + 1e-9
+                and min(p[1], q[1]) - 1e-9 <= r[1] <= max(p[1], q[1]) + 1e-9)
+    s1, s2, s3, s4 = side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)
+    if (s1 > 0) != (s2 > 0) and (s3 > 0) != (s4 > 0) and s1 * s2 < 0 and s3 * s4 < 0:
+        return True
+    return ((abs(s1) < 1e-9 and between(a, b, c)) or (abs(s2) < 1e-9 and between(a, b, d))
+            or (abs(s3) < 1e-9 and between(c, d, a)) or (abs(s4) < 1e-9 and between(c, d, b)))
 
 
 def point_box_distance(p, box) -> float:
@@ -76,34 +97,38 @@ def point_segment_distance(p, a, b) -> float:
 
 def segment_box_distance(a, b, box) -> float:
     """How far a segment is from a pad: for a round one, from its centre
-    less its radius; for a box, both being convex, the nearest points are
-    at a corner of one of them (a segment that enters the box is not
-    routed here: DRC would refuse it)."""
+    less its radius (negative inside it); for a box, both being convex,
+    the nearest points are at a corner of one of them, and a segment
+    that enters or crosses the box is at distance 0."""
     if box[5] == "circle":
         centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
         return point_segment_distance(centre, a, b) - (box[2] - box[0]) / 2
     corners = ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3]))
+    if any(segments_cross(a, b, c, d) for c, d in zip(corners, corners[1:] + corners[:1])):
+        return 0.0
     return min(point_box_distance(a, box), point_box_distance(b, box),
                *(point_segment_distance(c, a, b) for c in corners))
 
 
-def segment_clear(net: str, a, b, w: float, boxes, edge) -> bool:
-    """Whether a segment of a net drawn w wide clears every other net's
-    pad by CLEARANCE and the edge by EDGE_CLEARANCE (edge is a function
-    of a point giving its distance inside the outline), MARGIN on top of
-    both."""
+def segment_clear(net: str, a, b, w: float, boxes, edge, layer: str | None = None) -> bool:
+    """Whether a segment of a net drawn w wide on a copper layer ("F" or
+    "B"; None for either) clears every other net's pad on that layer by
+    CLEARANCE and the edge by EDGE_CLEARANCE (edge is a function of a
+    point giving its distance inside the outline), MARGIN on top of both."""
     if min(edge(a), edge(b)) < EDGE_CLEARANCE + w / 2 + MARGIN - 1e-9:
         return False
-    return all(box[4] == net or segment_box_distance(a, b, box) >= CLEARANCE + w / 2 + MARGIN - 1e-9 for box in boxes)
+    return all(box[4] == net or not on_layer(box, layer)
+               or segment_box_distance(a, b, box) >= CLEARANCE + w / 2 + MARGIN - 1e-9 for box in boxes)
 
 
-def segment_width(net: str, a, b, boxes, edge) -> float:
-    """The width a segment of a net is drawn at: a signal's TRACK; for a
-    power net the first of POWER_WIDTHS that is clear (segment_clear)."""
+def segment_width(net: str, a, b, boxes, edge, layer: str | None = None) -> float:
+    """The width a segment of a net on a layer is drawn at: a signal's
+    TRACK; for a power net the first of POWER_WIDTHS that is clear
+    (segment_clear)."""
     if not is_power(net):
         return TRACK
     for w in POWER_WIDTHS:
-        if segment_clear(net, a, b, w, boxes, edge):
+        if segment_clear(net, a, b, w, boxes, edge, layer):
             return w
     return TRACK
 
@@ -186,20 +211,28 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
 if __name__ == "__main__":
     # A 1.7 mm pad at the origin on another net: a segment through the
     # neighbouring cell necks to 0.4, one two cells away runs at 0.6.
-    pad = (-0.85, -0.85, 0.85, 0.85, "/UI_IN0", "rect")
+    pad = (-0.85, -0.85, 0.85, 0.85, "/UI_IN0", "rect", ("F", "B"))
+    back = pad[:6] + (("B",),)
     far = lambda p: 10.0  # noqa: E731
     print("beside a pad", segment_width("GND", (1.27, -5), (1.27, 5), [pad], far),
           "two cells off", segment_width("GND", (2.54, -5), (2.54, 5), [pad], far),
           "own pad", segment_width("GND", (1.27, -5), (1.27, 5), [pad[:4] + ("GND", "rect")], far),
           "at the edge", segment_width("GND", (0, 0), (5, 0), [], lambda p: 0.7),
-          "a signal", segment_width("/UI_IN0", (1.27, -5), (1.27, 5), [pad], far))
+          "a signal", segment_width("/UI_IN0", (1.27, -5), (1.27, 5), [pad], far),
+          "on F beside a back pad", segment_width("GND", (1.27, -5), (1.27, 5), [back], far, "F"),
+          "on B beside it", segment_width("GND", (1.27, -5), (1.27, 5), [back], far, "B"))
+    print("through a pad", segment_box_distance((-5, 0), (5, 0), pad),
+          "into a pad", segment_box_distance((-5, 0), (0, 0), pad),
+          "past a pad", round(segment_box_distance((-5, 1), (5, 1), pad), 3))
     # A corner diagonally across from that pad: the full cut passes its
     # corner by 0.02, so the cut shortens; across from a round pad it stays.
     corner = [(1.27, -5), (1.27, 1.27), (-5, 1.27)]
     square = lambda a, b: segment_clear("GND", a, b, TRACK, [pad], far)  # noqa: E731
     round_ = lambda a, b: segment_clear("GND", a, b, TRACK, [pad[:5] + ("circle",)], far)  # noqa: E731
+    on_f = lambda a, b: segment_clear("GND", a, b, TRACK, [back], far, "F")  # noqa: E731
     print("across a square pad", [(round(x, 3), round(y, 3)) for x, y in chamfer(corner, square)])
     print("across a round pad", [(round(x, 3), round(y, 3)) for x, y in chamfer(corner, round_)])
+    print("over a back pad, on F", [(round(x, 3), round(y, 3)) for x, y in chamfer(corner, on_f)])
     for name, path in (("corner", [(0, 0), (2.54, 0), (2.54, 2.54)]),
                        ("staircase", [(0, 0), (1.27, 0), (1.27, 1.27), (2.54, 1.27), (2.54, 2.54), (3.81, 2.54)]),
                        ("hairpin", [(0, 0), (2.54, 0), (2.54, 1.27), (0, 1.27)]),

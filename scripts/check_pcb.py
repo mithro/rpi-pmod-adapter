@@ -524,7 +524,8 @@ def on_grid(p) -> bool:
 
 
 def pad_boxes(fps) -> list:
-    """Every pad's bounding box and net, tab frame, as copper.segment_width wants them."""
+    """Every pad's bounding box, net, shape and copper layers, tab frame,
+    as copper.segment_width wants them."""
     boxes = []
     for fp in fps.values():
         for pad in fp.pads():
@@ -533,22 +534,26 @@ def pad_boxes(fps) -> list:
             xs, ys = [c[0] for c in corners], [c[1] for c in corners]
             size = nums(child(pad, "size"))
             round_ = text(pad[3]) in ("circle", "oval") and size[0] == size[1]
-            boxes.append((min(xs), min(ys), max(xs), max(ys), text(net[-1]) if net else "", "circle" if round_ else "rect"))
+            layers = tuple(side for side in ("F", "B")
+                           if any(text(l) in (f"{side}.Cu", "*.Cu") for l in child(pad, "layers")[1:]))
+            boxes.append((min(xs), min(ys), max(xs), max(ys), text(net[-1]) if net else "",
+                          "circle" if round_ else "rect", layers))
     return boxes
 
 
 def expected_segments(routes, fps, chain) -> list:
     """The segments routes.json draws as: each track's corners cut
-    (copper.chamfer) and each piece's width from the pads beside it
-    (copper.segment_width): (layer, net, width, start, end)."""
+    (copper.chamfer) and each piece's width from the pads beside it on
+    its layer (copper.segment_width): (layer, net, width, start, end)."""
     boxes = pad_boxes(fps)
     out = []
     edge_of = lambda p: edge_distance(chain, p)  # noqa: E731
     for track in routes["tracks"]:
-        net = track["net"]
-        points = copper.chamfer(track["points"], lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of))
+        net, side = track["net"], track["layer"]
+        points = copper.chamfer(track["points"],
+                                lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of, side))
         for a, b in zip(points, points[1:]):
-            out.append((track["layer"] + ".Cu", net, copper.segment_width(net, a, b, boxes, edge_of), a, b))
+            out.append((side + ".Cu", net, copper.segment_width(net, a, b, boxes, edge_of, side), a, b))
     return out
 
 
@@ -597,7 +602,7 @@ def test_copper(board, fps, routes):
     for w in left[:5]:
         fail(f"{ROUTES.name} draws as a segment of {w[1]} on {w[0]} width {w[2]} from {_k(w[3])} to {_k(w[4])} that the board lacks")
     widths = sorted({nums(child(seg, "width"))[0] for seg in segments})
-    if widths != sorted({copper.TRACK, copper.NECK_TRACK, copper.POWER_TRACK}):
+    if not set(widths) <= set(copper.POWER_WIDTHS):
         fail(f"the segments' widths are {widths}")
     for via in vias:
         if nums(child(via, "size")) != [copper.VIA] or nums(child(via, "drill")) != [copper.VIA_DRILL]:
@@ -681,7 +686,8 @@ def test_labels(board):
     column, the socket's in the band for its row and the plug's on the
     line for its row; every GND label of a hole or pad knocked out and
     every VCC, 3V3 or 5V one in a box of its own (the rail labels are
-    the condensed RAIL_SIZE, nothing else is), every label the signals'
+    the condensed RAIL_SIZE, nothing else is: each label is checked
+    at its place for the kind it must be), every label the signals'
     height; the title and the version on the silk too."""
     texts = {}
     boxes = [(tab(*nums(child(r, "start"))), tab(*nums(child(r, "end")))) for r in children(board, "gr_rect")
@@ -710,28 +716,39 @@ def test_labels(board):
         if len(around) != (1 if kind == "vcc" else 0):
             fail(f"text {text(t[1])!r} at {_k(p)} has {len(around)} boxes round it")
         boxed += len(around)
-        texts.setdefault(text(t[1]), []).append((*p, at_[2] if len(at_) > 2 else 0.0, layer(t)[0]))
+        texts.setdefault(text(t[1]), []).append((*p, at_[2] if len(at_) > 2 else 0.0, layer(t)[0],
+                                                 size, knockout, len(around)))
     if boxed != len(boxes):
         fail(f"{len(boxes)} rectangles on the front silk, {boxed} round a rail label")
-    def expect(label, x, y, angle=0, side="F"):
+    def expect(label, x, y, angle=0, side="F", rail=None):
+        """One label there, the kind it must be: a rail label (rail "gnd"
+        or "vcc") the condensed RAIL_SIZE, knocked out or in one box; any
+        other the plain size, neither."""
         hits = [p for p in texts.get(label, []) if close(p[:2], (x, y)) and p[2] % 360 == angle and p[3] == side]
         if len(hits) != 1:
             fail(f"label {label!r} at {(x, y)} angle {angle} side {side}: {texts.get(label, [])}")
+            return
+        size, knockout, around = hits[0][4:]
+        want = silk.RAIL_SIZE if rail else (silk.TITLE_SIZE,) * 2 if label == SILK else (silk.SMALL,) * 2
+        if size != want:
+            fail(f"label {label!r} at {(x, y)} is {size}, not {want}")
+        if knockout != (rail == "gnd") or around != (1 if rail == "vcc" else 0):
+            fail(f"label {label!r} at {(x, y)} is {'knocked out' if knockout else 'plain'} with {around} boxes")
     for pin in range(1, 41):
         x = SOCKET_PIN1[0] - PITCH * ((pin - 1) // 2)
         if pin in JP4_PINS:
             if socket_label(pin) in texts:
                 fail(f"pin {pin} is labelled, where JP4 stands")
             continue
-        expect(socket_label(pin), x, BANDS[pin % 2], 90)
+        expect(socket_label(pin), x, BANDS[pin % 2], 90, rail=silk.rail_kind(socket_label(pin)))
     for plug, x1 in zip(pinmap.PLUGS, (PLUG_PIN1_X[p.ref] for p in pinmap.PLUGS)):
         for pin in range(1, 13):
             x = x1 + PITCH * ((pin - 1) % 6)
             label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
                      else f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}")
-            expect(label, x, PLUG_LINES[0 if pin <= 6 else 1])
+            expect(label, x, PLUG_LINES[0 if pin <= 6 else 1], rail=silk.rail_kind(label))
         jx = JUMPERS[plug.jumper]
-        expect("VCC", jx, JUMPER_LABEL_Y[0])
+        expect("VCC", jx, JUMPER_LABEL_Y[0])      # a jumper's labels stay plain
         expect("3V3", jx, JUMPER_LABEL_Y[1])
     expect("WP", JP4_X, JP4_LABEL_Y)         # JP4
     for label, (x, y) in FRONT_TEXTS.items():

@@ -42,7 +42,7 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   of weight.  The Pi joins its own header pins of a net (its GND pins,
   its 3V3 pins), so the board routes every other pad to some socket pin
   and never one socket pin to another.  The result, `routes.json`, is
-  82 tracks and 18 vias for the 32 nets, which `make_pcb.py` lays onto
+  84 tracks and 19 vias for the 32 nets, which `make_pcb.py` lays onto
   the board.
 
 ![The board from above](images/pcb-top.png)

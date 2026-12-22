@@ -32,8 +32,9 @@ IMAGE=kicad/kicad:10.0-full
 SCH=rpi-pmod-adapter.kicad_sch
 PCB=rpi-pmod-adapter.kicad_pcb
 #: The front silk carries the text variable ${GIT_DESCRIBE}; every
-#: export of the board resolves it from git on the host.
-DESCRIBE="GIT_DESCRIBE=$(git describe --tags --always --dirty)"
+#: export of the board resolves it from git on the host (scripts/
+#: describe.py: git describe, -dirty if anything but images/ is modified).
+DESCRIBE="GIT_DESCRIBE=$(uv run --no-project python -I scripts/describe.py)"
 #: The image ships KiCad's libraries but no user configuration, so
 #: kicad-cli would report every library as missing.  The container's home
 #: is tmp/kicad-home, seeded with the default global library tables.

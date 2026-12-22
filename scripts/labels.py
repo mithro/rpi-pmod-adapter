@@ -71,8 +71,8 @@ RAILS = {"GND": "gnd", "VCC": "vcc", "3V3": "vcc", "5V": "vcc"}
 #: The version on the front, left-justified in the clear strip between
 #: the plugs' titles and the socket's label bands: KiCad's text variable
 #: GIT_DESCRIBE, which every kicad-cli export kicad10.sh runs resolves
-#: from git describe (-D GIT_DESCRIBE=...), so the board file itself
-#: does not change with the commit it is committed in.
+#: from git describe (scripts/describe.py, -D GIT_DESCRIBE=...), so the
+#: board file itself does not change with the commit it is committed in.
 DESCRIBE = ("${GIT_DESCRIBE}", 2.0, 15.0, 0, "left", SMALL, "F")
 REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
           "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),

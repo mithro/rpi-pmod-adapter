@@ -30,11 +30,13 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
   the plug's Tiny Tapeout name above.  Every rail label is marked out:
   GND knocked out of a solid block, VCC, 3V3 and 5V in a box.  The
   front also carries the version, KiCad's text variable `GIT_DESCRIBE`,
-  which `scripts/kicad10.sh` resolves from `git describe --tags --always
-  --dirty` in every export of the board (DRC, the renders; `-D
-  GIT_DESCRIBE=...` to kicad-cli), so the board file never changes with
-  the commit it is committed in; in the KiCad GUI set it under Board
-  Setup, Text Variables.  The plugs hang under the board, so
+  which `scripts/kicad10.sh` resolves in every export of the board (DRC,
+  the renders; `-D GIT_DESCRIBE=...` to kicad-cli) from
+  `scripts/describe.py`: `git describe --tags --always`, `-dirty` when a
+  tracked file outside `images/` is modified, so the board file never
+  changes with the commit it is committed in and a render shows the
+  commit its board is at; in the KiCad GUI set it under Board Setup,
+  Text Variables.  The plugs hang under the board, so
   the row nearest the plug edge is the upper one at the host, where
   Digilent's Pmod specification puts pins 1 to 6, and its figures 2 and
   5 put pin 1 at the left end seen from above, VCC at the right; the

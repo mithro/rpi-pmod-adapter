@@ -28,6 +28,31 @@ ID_EEPROM = {0: "ID_SD", 1: "ID_SC"}
 #: GPIO 2 and 3 are left open.
 OPEN = (2, 3)
 
+#: Header pin -> BCM GPIO.
+GPIO_OF_PIN = {pin: g for g, pin in HEADER_PIN.items()}
+#: The function the Pi's pinout names beside a GPIO on the header
+#: (raspberrypi.com, "GPIO and the 40-pin header"); the others are
+#: named by their GPIO number alone.  Written "GPIO2/SDA": a pin name
+#: cannot hold a space.
+GPIO_FUNCTION = {
+    0: "ID_SD", 1: "ID_SC", 2: "SDA", 3: "SCL", 4: "GPCLK0", 7: "CE1", 8: "CE0", 9: "MISO",
+    10: "MOSI", 11: "SCLK", 12: "PWM0", 13: "PWM1", 14: "TXD", 15: "RXD", 18: "PCM_CLK",
+    19: "PCM_FS", 20: "PCM_DIN", 21: "PCM_DOUT",
+}
+
+
+def header_name(pin: int) -> str:
+    """What the Pi's pinout calls header pin ``pin``: its rail, or its GPIO
+    with the function named beside it."""
+    if pin in HEADER_3V3:
+        return "3V3"
+    if pin in HEADER_5V:
+        return "5V"
+    if pin in HEADER_GND:
+        return "GND"
+    g = GPIO_OF_PIN[pin]
+    return f"GPIO{g}/{GPIO_FUNCTION[g]}" if g in GPIO_FUNCTION else f"GPIO{g}"
+
 #: Pmod pin carrying each bit of a bank: bits 0-3 on the top row, 4-7 on the
 #: bottom row; pins 5, 6, 11 and 12 are GND, VCC, GND, VCC.
 PMOD_PIN = (1, 2, 3, 4, 7, 8, 9, 10)

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Write rpi-pmod-adapter.kicad_sch from scripts/pinmap.py.
 
-One sheet: the Raspberry Pi's 40-pin header in the middle, the three Pmod
+One sheet: the Raspberry Pi's 40-pin header on the left, drawn as the
+Pi's pinout draws it (pin 1 top left, odd pins down the left, even down
+the right, every pin named, a symbol this script writes), the three Pmod
 plugs down the right with a 2-pin jumper each between the plug's VCC pins
 and the Pi's 3V3 rail, and the HAT ID EEPROM with its pull-ups and
 write-protect jumper along the bottom, each in a titled box on an A4
@@ -9,11 +11,16 @@ sheet.  Every signal is a net label on
 a short stub from its pin, so the connections are the pin map's and nothing
 else; the Pi's 5V pins and GPIO 2 and 3 carry no-connect flags.
 
-The symbols come from KiCad 10's own libraries (the Docker image's
+The other symbols come from KiCad 10's own libraries (the Docker image's
 /usr/share/kicad/symbols, or --kicad-symbols) and the Tiny Tapeout library
-submodule, copied into the file's lib_symbols so it opens anywhere.  Every
+submodule; every symbol is copied into the file's lib_symbols so it opens
+anywhere.  Every
 uuid is uuid5 of a fixed namespace and the item's name, so a rerun writes
 the same bytes.
+
+The header symbol is also written to rpi-pmod-adapter.kicad_sym, the
+project's symbol library (sym-lib-table), so KiCad can find it when it
+checks or updates the sheet's symbols against their libraries.
 
 Run: scripts/kicad10.sh schematic
 """
@@ -53,9 +60,11 @@ FP_HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 
 STUB = 5.08       # a signal stub from a pin to its label
 STUB_VCC = 10.16  # the Pi's 3V3 stub, past the 5V no-connect beside it
-STUB_GND = 20.32  # a plug's GND stubs, past the labels of the rows beside them
+STUB_GND = 20.32  # a GND stub, past the labels of the rows beside it
+STUB_RAIL = 25.4  # the Pi's second 3V3 pin, clear of the GND symbol above it
 VCC_DROP = 10.16  # a plug's VCC run drops this far, under the plug and its GND symbol
 FONT = [S("font"), [S("size"), 1.27, 1.27]]
+BOX_PAD = 2.54    # a section box's title, in from its top-left corner
 
 
 def uid(key: str) -> str:
@@ -95,7 +104,12 @@ class Libs:
 
     def symbol(self, lib: str, name: str) -> sexp.Node:
         """``lib:name`` as a lib_symbols entry: renamed, and a derived symbol
-        flattened onto its parent so the file stands alone."""
+        flattened onto its parent so the file stands alone.  The project's
+        own symbols are written here, not read from a file."""
+        if lib == NAME:
+            node = {HEADER_SYMBOL: pi_header_symbol}[name]()
+            node[1] = f"{lib}:{name}"
+            return node
         node = self._block(lib, name)
         while ext := find(node, "extends"):
             parent = self._block(lib, ext[1])
@@ -110,6 +124,65 @@ class Libs:
             node = merged  # its own "extends", if any, is checked next
         node[1] = f"{lib}:{name}"
         return node
+
+
+HEADER_SYMBOL = "Raspberry_Pi_40pin_header"
+HEADER_W = 50.8       # the body: two pin names side by side
+HEADER_ROW1 = 24.13   # pin 1's row, library y (up); the rows 2.54 apart
+HEADER_PIN_LEN = 2.54
+HEADER_DATASHEET = "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio-and-the-40-pin-header"
+
+
+def pi_header_symbol() -> sexp.Node:
+    """The 40-pin header as the Pi's pinout draws it: odd pins down the
+    left from pin 1 at the top, even pins down the right, each named as
+    raspberrypi.com names it (pinmap.header_name).  Pins 1, 2 and 6 are
+    the 3V3, 5V and GND outputs; the other rail pins are passive, as in
+    KiCad's own Pi symbols, so ERC sees one driver per rail."""
+    def font():
+        return [S("effects"), [S("font"), [S("size"), 1.27, 1.27]]]
+
+    def prop(name: str, value: str, x: float, y: float, hide: bool = False, justify: str | None = None):
+        node = [S("property"), name, value, [S("at"), mm(x), mm(y), 0]]
+        if hide:
+            node.append([S("hide"), S("yes")])
+        eff = font()
+        if justify:
+            eff.append([S("justify"), S(justify)])
+        node.append(eff)
+        return node
+
+    half = HEADER_W / 2
+    top = HEADER_ROW1 + 2.54
+    body = [S("symbol"), f"{HEADER_SYMBOL}_0_1",
+            [S("rectangle"), [S("start"), mm(-half), mm(top)], [S("end"), mm(half), mm(-top)],
+             [S("stroke"), [S("width"), 0.254], [S("type"), S("default")]],
+             [S("fill"), [S("type"), S("background")]]]]
+    unit = [S("symbol"), f"{HEADER_SYMBOL}_1_1"]
+    for pin in range(1, 41):
+        row = (pin - 1) // 2
+        y = HEADER_ROW1 - 2.54 * row
+        left = pin % 2 == 1
+        x = -(half + HEADER_PIN_LEN) if left else half + HEADER_PIN_LEN
+        if pin in (pinmap.HEADER_3V3[0], pinmap.HEADER_5V[0], pinmap.HEADER_GND[0]):
+            kind = "power_out"
+        elif pin in pinmap.HEADER_3V3 + pinmap.HEADER_5V + pinmap.HEADER_GND:
+            kind = "passive"
+        else:
+            kind = "bidirectional"
+        unit.append([S("pin"), S(kind), S("line"), [S("at"), mm(x), mm(y), 0 if left else 180],
+                     [S("length"), HEADER_PIN_LEN],
+                     [S("name"), pinmap.header_name(pin), font()],
+                     [S("number"), str(pin), font()]])
+    return [S("symbol"), HEADER_SYMBOL, [S("pin_names"), [S("offset"), 1.016]],
+            [S("exclude_from_sim"), S("no")], [S("in_bom"), S("yes")], [S("on_board"), S("yes")],
+            prop("Reference", "J", -half, top + 2.54, justify="left"),
+            prop("Value", HEADER_SYMBOL, half, -top - 2.54, justify="right"),
+            prop("Footprint", "", 0, 0, hide=True),
+            prop("Datasheet", HEADER_DATASHEET, 0, 0, hide=True),
+            prop("Description", "Raspberry Pi 40-pin GPIO header, drawn as the Pi's pinout draws it", 0, 0, hide=True),
+            prop("ki_fp_filters", "PinHeader*2x20*P2.54mm*Vertical* PinSocket*2x20*P2.54mm*Vertical*", 0, 0, hide=True),
+            body, unit, [S("embedded_fonts"), S("no")]]
 
 
 def pins_of(symbol: sexp.Node) -> list[tuple[str, str, float, float]]:
@@ -161,12 +234,13 @@ class Sheet:
 
     def box(self, bounds, title: str, key: str) -> None:
         """A dashed rectangle round a section of the sheet, titled in its
-        top-left corner.  Graphics only: it connects nothing."""
+        top-left corner, BOX_PAD in from both edges.  Graphics only: it
+        connects nothing."""
         x0, y0, x1, y1 = bounds
         self.items.append([S("rectangle"), [S("start"), mm(x0), mm(y0)], [S("end"), mm(x1), mm(y1)],
                            [S("stroke"), [S("width"), 0.15], [S("type"), S("dash")]],
                            [S("fill"), [S("type"), S("none")]], [S("uuid"), uid("box/" + key)]])
-        self.items.append([S("text"), title, [S("exclude_from_sim"), S("no")], [S("at"), mm(x0 + 2.54), mm(y0 + 1.27), 0],
+        self.items.append([S("text"), title, [S("exclude_from_sim"), S("no")], [S("at"), mm(x0 + BOX_PAD), mm(y0 + BOX_PAD), 0],
                            [S("effects"), [S("font"), [S("size"), 2.0, 2.0], [S("bold"), S("yes")]],
                             [S("justify"), S("left"), S("top")]],
                            [S("uuid"), uid("boxtitle/" + key)]])
@@ -274,53 +348,74 @@ def grid(x: int, y: int) -> tuple[float, float]:
 
 #: A4 landscape, 297 x 210 mm.  The frame's inner edge is about 12 mm in
 #: and KiCad's title block fills x > 177, y > 165, so each section sits in
-#: a titled box clear of both.
+#: a titled box clear of both, each box just round its contents: the
+#: header over the EEPROM on the left, the plugs down the right with the
+#: mounting holes in a small box under them.
 PAPER = "A4"
-PI_AT = grid(60, 42)
-PI_BOX = (14.0, 14.0, 142.0, 122.0)
+PI_AT = grid(61, 46)
+PI_BOX = (14.0, 14.0, 160.0, 100.0)
 PLUG_X, PLUG_Y = 172 * G, (24 * G, 52 * G, 80 * G)
 JUMPER_X = PLUG_X + 42 * G
-PLUG_BOX = (182.0, 14.0, 284.0, 122.0)
-EEPROM_AT = grid(46, 125)
-PULLUP_X, PULLUP_Y = (84 * G, 96 * G, 108 * G), 125 * G
-WP_JUMPER_AT = grid(128, 127)
-EEPROM_BOX = (14.0, 128.0, 176.0, 194.0)
-HOLES_AT = (grid(190, 112), grid(200, 112))
-HOLES_BOX = (182.0, 128.0, 284.0, 158.0)
+PLUG_BOX = (166.0, 14.0, 284.0, 122.0)
+EEPROM_AT = grid(46, 108)
+PULLUP_X, PULLUP_Y = (66 * G, 75 * G, 84 * G), 108 * G
+WP_JUMPER_AT = grid(106, 110)
+EEPROM_BOX = (14.0, 106.0, 160.0, 158.0)
+HOLES_AT = (grid(206, 112), grid(216, 112))
+HOLES_BOX = (250.0, 128.0, 284.0, 150.0)
 
 
 def pi_header(sh: Sheet) -> None:
+    """Every one of the 40 pins wired or flagged: the GPIOs to their net
+    labels (GPIO 2 and 3 open), the 5V pins open, the two 3V3 pins to
+    +3V3, the three GND pins on the left each to a GND symbol, the five
+    on the right to one bus down to a GND symbol below the header."""
     sh.box(PI_BOX, "Raspberry Pi 40-pin header", "pi")
     nets = pinmap.gpio_nets()
-    header_gpio = {pin: g for g, pin in pinmap.HEADER_PIN.items()}
-    pins = sh.symbol("J1", "Connector", "Raspberry_Pi_4", PI_AT, value="40-pin header, 2x20 socket",
-                     footprint=FP_HEADER, description="Raspberry Pi 40-pin GPIO header, seen from the Pi",
-                     prop_at={"Reference": (-30.48, 27.94)})
-    sx = PI_AT[0]
+    pins = sh.symbol("J1", NAME, HEADER_SYMBOL, PI_AT, value="40-pin header, 2x20 socket",
+                     footprint=FP_HEADER, datasheet=HEADER_DATASHEET,
+                     description="Raspberry Pi 40-pin GPIO header, drawn as the Pi's pinout draws it: "
+                                 "pin 1 top left, odd pins down the left, even down the right")
+    gnd_bus: list[tuple[float, float]] = []
     for number, p in pins.items():
         pin = int(number)
-        if pin in header_gpio:
-            g = header_gpio[pin]
-            side = "L" if p[0] < sx else "R"
+        side = "L" if pin % 2 else "R"
+        if pin in pinmap.GPIO_OF_PIN:
+            g = pinmap.GPIO_OF_PIN[pin]
             if g in pinmap.OPEN:
                 sh.no_connect(p, f"J1/{pin}")
             else:
                 sh.stub(p, side, nets[g], f"J1/{pin}")
         elif pin in pinmap.HEADER_5V:
-            if pin == pinmap.HEADER_5V[0]:
-                sh.no_connect(p, "J1/5V")
+            sh.no_connect(p, f"J1/{pin}")
         elif pin in pinmap.HEADER_3V3:
-            if pin == pinmap.HEADER_3V3[0]:
-                end = (p[0] + STUB_VCC, p[1])
-                sh.wire(p, end, "J1/3V3")
-                sh.power("+3V3", end)
+            # Pin 1 on the top row; pin 17 further out, past the GND
+            # symbol hanging from pin 9 above it.
+            end = (p[0] - (STUB_VCC if pin == pinmap.HEADER_3V3[0] else STUB_RAIL), p[1])
+            sh.wire(p, end, f"J1/{pin}")
+            sh.power("+3V3", end)
         elif pin in pinmap.HEADER_GND:
-            if pin == pinmap.HEADER_GND[0]:
-                sh.power("GND", p)
+            end = (p[0] - STUB_GND, p[1]) if side == "L" else (p[0] + STUB_GND, p[1])
+            sh.wire(p, end, f"J1/{pin}")
+            if side == "L":
+                sh.power("GND", end)
+            else:
+                gnd_bus.append(end)
         else:
             raise SystemExit(f"header pin {pin} unplaced")
-    sh.text("5V: not connected.  GPIO 2 and 3: open.  Every other GPIO goes to one Pmod pin.",
-            (PI_BOX[0] + 2.54, PI_BOX[3] - 2.54), "pi-note")
+    # The right-hand GND pins' stubs end on one vertical wire, which
+    # runs on below the header to a GND symbol.
+    gnd_bus.sort(key=lambda e: e[1])
+    bottom = (gnd_bus[-1][0], pins["40"][1] + 2.54)
+    for a, b in zip(gnd_bus, gnd_bus[1:] + [bottom]):
+        sh.wire(a, b, f"J1/gnd-bus/{a[1]}")
+    for e in gnd_bus[1:]:
+        sh.junction(e, f"J1/gnd-bus/{e[1]}")
+    sh.power("GND", bottom)
+    sh.text("Drawn as the Pi's pinout draws the header: pin 1 top left, odd pins down the left, even down the right.",
+            (PI_BOX[0] + 2.54, PI_BOX[3] - 5.08), "pi-note-1")
+    sh.text("5V: not connected.  GPIO 2 and 3: open.  ID_SD and ID_SC to the EEPROM; every other GPIO to one Pmod pin.",
+            (PI_BOX[0] + 2.54, PI_BOX[3] - 2.54), "pi-note-2")
 
 
 def plugs(sh: Sheet) -> None:
@@ -398,7 +493,7 @@ def eeprom(sh: Sheet) -> None:
     # to GND for rewriting.
     jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP to GND", footprint=FP_JUMPER,
                    description="2-pin header; fit the shunt to ground WP and allow writing the ID EEPROM")
-    sh.stub(jp["1"], "L", "WP", "JP4/1", length=2 * STUB)
+    sh.stub(jp["1"], "L", "WP", "JP4/1")
     corner = (jp["2"][0] + STUB, jp["2"][1])
     sh.wire(jp["2"], corner, "JP4/2")
     end = (corner[0], corner[1] + 2.54)
@@ -412,6 +507,13 @@ def holes(sh: Sheet) -> None:
     sh.box(HOLES_BOX, "Mounting", "holes")
     for ref, at in zip(("H1", "H2"), HOLES_AT):
         sh.symbol(ref, "Mechanical", "MountingHole", at, value="M2.5", footprint=FP_HOLE, in_bom=False)
+
+
+def symbol_lib() -> str:
+    """rpi-pmod-adapter.kicad_sym: the project's own symbols."""
+    doc = [S("kicad_symbol_lib"), [S("version"), 20251024], [S("generator"), "make_schematic"],
+           [S("generator_version"), "10.0"], pi_header_symbol()]
+    return sexp.dump(doc) + "\n"
 
 
 def build(kicad_symbols: Path) -> str:
@@ -428,7 +530,10 @@ def main() -> None:
     ap.add_argument("--kicad-symbols", type=Path, default=Path("/usr/share/kicad/symbols"),
                     help="KiCad's symbol library directory")
     ap.add_argument("--out", type=Path, default=ROOT / f"{NAME}.kicad_sch")
+    ap.add_argument("--lib-out", type=Path, default=ROOT / f"{NAME}.kicad_sym")
     args = ap.parse_args()
+    args.lib_out.write_text(symbol_lib())
+    print(f"wrote {args.lib_out}")
     args.out.write_text(build(args.kicad_symbols))
     print(f"wrote {args.out}")
 

@@ -8,7 +8,11 @@ plugs, so the Pi can emulate the Pmod devices a Tiny Tapeout design talks to.
 - [Schematic](rpi-pmod-adapter.kicad_sch) (KiCad 10), drawn by
   `scripts/make_schematic.py` from the pin map in `scripts/pinmap.py`:
   the header, the three plugs with a jumper each between the plug's VCC and
-  the Pi's 3V3, and the HAT ID EEPROM.
+  the Pi's 3V3, and the HAT ID EEPROM.  The header is the project's own
+  symbol (`rpi-pmod-adapter.kicad_sym`, written by the same script), drawn
+  as the Pi's pinout draws it: pin 1 top left, odd pins down the left, even
+  down the right, every one of the 40 named as raspberrypi.com names it and
+  wired or flagged.
 
 ![The schematic](images/schematic.svg)
 

@@ -6,9 +6,14 @@ the Pmod ports of a Tiny Tapeout demoboard or a Digilent Arty A7.
 
 ![The board from above](images/pcb-top.png)
 
-- [Pin map](#pin-map): which Pi pin is which signal.
-- [Using a board](#using-a-board): fitting one to a Pi and a host.
-- [Getting boards made](#getting-boards-made): ordering from a board house.
+- [Pin map](#pin-map): for people using the fpgas.online site who want
+  to know how the Raspberry Pi's pins map to the connected hardware,
+  such as Tiny Tapeout and Arty boards.
+- [Using a board](#using-a-board): for people with boards in hand,
+  fitting one to a Pi to connect a Pmod board, such as an fpgas.online
+  installer.
+- [Getting boards made](#getting-boards-made): for people getting a
+  batch made at JLCPCB or NextPCB.
 
 ## Pin map
 
@@ -241,7 +246,8 @@ made.  You need `git`, Docker (the `kicad/kicad:10.0-full` image) and
 scripts/kicad10.sh gerbers
 ```
 
-That writes these into `tmp/gerbers/`; send the board house all of them.
+That writes these into `tmp/gerbers/`; zip them all and upload the zip
+to JLCPCB or NextPCB as the order.
 
 | File                                | Holds             |
 |-------------------------------------|-------------------|

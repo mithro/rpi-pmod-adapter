@@ -17,9 +17,30 @@ Pi joins its own header pins of a net (its eight GND pins, its two
 3V3 pins), so the socket's pads of a net count as one place, reached
 through any of them and never joined to each other by copper: every
 other pad of the net is routed to some socket pad.  The routing
-minimises, in this order of weight, the vias, the crossings (a cell
-carrying two different nets, one on each layer) and the copper's
-length.
+minimises the vias first, then the copper as it is drawn, its length
+and its turns; the crossings (a cell carrying two different nets, one
+on each layer) only break ties.  make_pcb.py cuts every corner of a route to a
+45-degree diagonal, so a staircase of single steps is drawn as one
+straight diagonal, shorter than the two sides it replaces.  The
+objective counts that: every corner cut is copper saved, and every
+separate diagonal (a lone corner, or a staircase from its first corner
+to its last) is two turns to pay for.  So a track that must shift
+sideways does it on one long diagonal, not on an L's two sides nor on
+several short jogs, and a track that need not shift runs straight.
+Beside a pad make_pcb.py may have to cut a corner short; a staircase
+through such a corner would be drawn with a kink, and is priced as one
+(W_KINK), so the diagonal goes where it can be drawn whole.  Three
+searches take the jogs out: patches re-solved by CP-SAT, each net laid
+again from end to end (straighten), and each stretch found drawn on
+more diagonals than it needs (jogs) re-solved with every net about it
+free to move (untangle).
+
+A net is one width from end to end (copper.py), so a power net, wider
+than a signal, is kept out of the cells where its track would not clear
+another net's pad or the board's edge.  No via stands under the silk:
+the labels and outlines come with the pads, and a cell whose via would
+touch one takes none.  No copper enters the land round a mounting
+hole, where the standoff and the screw's head sit.
 
 OR-tools' CP-SAT solver picks the routes, a patch of the board at a
 time: a model of all the nets at once has no answer in reasonable
@@ -30,9 +51,13 @@ negotiated congestion, as PathFinder) and leaves at most a few cells
 still shared; CP-SAT re-solves the copper in a small square around
 each such cell with the rest fixed, which makes the routing legal; then
 it keeps re-solving random patches, keeping each result that is no
-worse, for as long as it is given.  The pads it routes between come
+worse, and every so often lays each net again from end to end with the
+rest fixed (straighten), for as long as it is given.  The pads it routes between come
 from tmp/pads.json, which scripts/make_pcb.py writes; the routes go to
-routes.json, which make_pcb.py reads back onto the board.
+routes.json, which make_pcb.py reads back onto the board.  With
+--resume the search starts from a routes.json instead of the maze
+router's: one made under other rules is first repaired, a patch round
+each step these rules do not allow re-solved the same way.
 
 Run: scripts/kicad10.sh route (then pcb)
 """
@@ -53,8 +78,9 @@ from ortools.sat.python import cp_model
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, even under python -I
 
-from copper import (CLEARANCE, EDGE_CLEARANCE, MARGIN, POWER_TRACK, TRACK, VIA, VIA_DRILL,  # noqa: E402
-                    edge_distance, width_of)
+from copper import (CHAMFER, CLEARANCE, EDGE_CLEARANCE, MARGIN, POWER_TRACK, SILK_VIA, TRACK, VIA, VIA_DRILL,  # noqa: E402
+                    edge_distance, is_power, segment_clear, silk_clear, width_of)
+from copper import pad_box as copper_pad_box  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,9 +89,8 @@ COL0, ROW0, PITCH = 1.44, 5.40, 1.27
 COLS = range(0, 51)
 ROWS = range(-3, 19)
 #: The rules, mm: the clearance to a plain hole; the track, the via and
-#: the clearances come from copper.py.  The grid is kept clear for the
-#: signals' track: a power net takes the same cells, and make_pcb.py
-#: draws each of its segments as wide as the pads beside it allow.
+#: the clearances come from copper.py.  A cell is kept clear for the
+#: signals' track and, apart, for the power nets' wider one.
 HOLE_CLEARANCE = 0.25
 #: A pad is on its cell if its centre is within this of the cell's.
 ON_GRID = 0.15
@@ -75,8 +100,22 @@ STUB = 0.7
 SOCKET = "J1"
 #: How many columns beyond its pads' span a two-pad net may wander.
 WANDER = 8
-#: The objective's weights: a via, a crossing, a grid step of track.
-W_VIA, W_CROSS, W_STEP = 100, 10, 1
+#: The objective's weights: a via; a crossing; a grid step of track
+#: (1.27 mm); what a corner saves of it, cut to its diagonal (0.635 off
+#: each leg, 0.898 put back: 0.372 mm); and a diagonal, for its two
+#: turns, a little over the two corners it cuts (so a track that could
+#: run straight does, and does not sidestep a cell on a diagonal for
+#: nothing).  A crossing only breaks ties: of two
+#: routes drawn alike, the one that passes over fewer others.  (At two
+#: steps each, as it once was, a track took a jog to dodge one.)
+W_VIA, W_CROSS, W_STEP, W_CUT, W_RUN = 100000, 1, 1000, 300, 650
+#: A staircase with a kink in it (Grid.kinked): what a track pays for a
+#: diagonal that make_pcb.py cannot draw straight.  Less than a step:
+#: it picks between routes of one length, and never sends a track the
+#: long way round (at two steps it once did, on a hairpin).
+W_KINK = 500
+#: The grid the shape of a routing is judged on: the last one made.
+GRID = None
 #: The searches over a patch of the board with the rest fixed: the
 #: patch's half-width in cells for the improvement search, and how long
 #: each solve gets.
@@ -87,6 +126,10 @@ LNS_RADIUS, LNS_SECONDS = 3, 20.0
 #: fought over for long becomes dearer than any detour or via, and
 #: the only cells still shared at the end are ones with no way around.
 PRICE0, PRICE_GROWTH, GRUDGE = 0.5, 1.1, 1.0
+#: The improvement search straightens every net after this many patches.
+STRAIGHTEN_EVERY = 20
+#: The improvement search writes its best routes out this often, seconds.
+SAVE_EVERY = 60.0
 #: How many rounds the maze router negotiates before resolve() takes over.
 MAZE_ROUNDS = 500
 
@@ -124,6 +167,8 @@ class Grid:
         self.outline = data["outline"]
         # (layer, c, r) -> net name whose pad reserves the cell, or "" for nobody's
         self.reserved: dict[tuple[str, int, int], str] = {}
+        # the same for a power net's wider track
+        self.power_reserved: dict[tuple[str, int, int], str] = {}
         self.no_via: set[tuple[int, int]] = set()
         self.track_ok: set[tuple[str, int, int]] = set()
         self.terminals: dict[str, list[dict]] = defaultdict(list)   # net -> pad terminals
@@ -135,11 +180,22 @@ class Grid:
                 if d < EDGE_CLEARANCE + TRACK / 2 + MARGIN:
                     for layer in LAYERS:
                         self.reserved[(layer, c, r)] = ""
+                if d < EDGE_CLEARANCE + POWER_TRACK / 2 + MARGIN:
+                    for layer in LAYERS:
+                        self.power_reserved[(layer, c, r)] = ""
                 if d < EDGE_CLEARANCE + VIA / 2 + MARGIN:
                     self.no_via.add((c, r))
 
         for pad in data["pads"]:
             self.add_pad(pad)
+        self.boxes = [copper_pad_box(pad) for pad in data["pads"]]
+        self._hard: dict[tuple, bool] = {}
+        global GRID
+        GRID = self
+        # No via under the silk, on either side.
+        silk = data.get("silk", [])
+        self.silk_cells = {(c, r) for c in COLS for r in ROWS if not silk_clear((gx(c), gy(r)), silk)}
+        self.no_via |= self.silk_cells
         # The socket's pads of a net are one terminal, the socket node
         # ("S", net, 0), joined to each of them: the Pi joins them.  A net
         # with nothing but socket pads (its 5V pins, an unconnected
@@ -159,6 +215,7 @@ class Grid:
     def add_pad(self, pad: dict) -> None:
         net = pad["net"]
         hx, hy = pad_box(pad)
+        land = pad.get("land", 0) / 2     # a mounting hole's standoff land: no copper in it
         tht = pad["drill"] > 0 and len(pad["layers"]) == 2
         c, r, off = nearest(pad["x"], pad["y"])
         if net and tht:
@@ -177,6 +234,7 @@ class Grid:
         # are the pad's net's alone; a hole keeps its clearance from both
         # layers; a via needs more room than a track.
         reach_t = CLEARANCE + TRACK / 2 + MARGIN
+        reach_p = CLEARANCE + POWER_TRACK / 2 + MARGIN
         reach_v = CLEARANCE + VIA / 2 + MARGIN
         hole = pad["drill"] / 2 + HOLE_CLEARANCE + MARGIN if pad["drill"] > 0 else 0
         for cc in COLS:
@@ -184,23 +242,58 @@ class Grid:
                 dx = abs(gx(cc) - pad["x"])
                 dy = abs(gy(rr) - pad["y"])
                 near_track = dx < hx + reach_t and dy < hy + reach_t
+                near_power = dx < hx + reach_p and dy < hy + reach_p
                 near_via = dx < hx + reach_v and dy < hy + reach_v
                 dist = math.hypot(dx, dy)
-                if near_track or dist < hole + TRACK / 2:
+                if land:
+                    near_track, near_power, near_via = dist < land + reach_t, dist < land + reach_p, dist < land + reach_v
+                for near, width, reserved in ((near_track, TRACK, self.reserved),
+                                              (near_power, POWER_TRACK, self.power_reserved)):
+                    if not (near or dist < hole + width / 2):
+                        continue
                     for layer in (LAYERS if tht or not net or pad["drill"] > 0 else pad["layers"]):
                         key = (layer, cc, rr)
-                        if key in self.reserved and self.reserved[key] != net:
-                            self.reserved[key] = ""       # two different claims: nobody's
+                        if key in reserved and reserved[key] != net:
+                            reserved[key] = ""       # two different claims: nobody's
                         else:
-                            self.reserved[key] = net
+                            reserved[key] = net
                 if near_via or dist < hole + VIA / 2:
                     self.no_via.add((cc, rr))
 
+
+    def hard(self, net: str, layer: str, cell: tuple[int, int], d1: tuple[int, int], d2: tuple[int, int]) -> bool:
+        """Whether a corner of the net's track at a cell, its legs going
+        off d1 and d2, cannot be cut its full length: make_pcb.py would
+        cut it shorter to clear a pad or the edge (copper.chamfer)."""
+        key = (net, layer, cell, frozenset((d1, d2)))
+        if key not in self._hard:
+            x, y = gx(cell[0]), gy(cell[1])
+            a = (x + d1[0] * CHAMFER, y + d1[1] * CHAMFER)
+            b = (x + d2[0] * CHAMFER, y + d2[1] * CHAMFER)
+            edge = lambda p: edge_distance(p[0], p[1], self.outline)  # noqa: E731
+            self._hard[key] = not segment_clear(net, a, b, width_of(net), self.boxes, edge, layer)
+        return self._hard[key]
+
+    def kinked(self, net: str, three: tuple) -> bool:
+        """Whether a staircase's two corners (stairs()'s three steps)
+        cannot both be cut in full: drawn, the diagonal would have a
+        kink in it, one corner's cut shorter than the other's."""
+        (layer, p, q), k1, k2 = three
+        before = next(v for v in k1[1:] if v != p)
+        after = next(v for v in k2[1:] if v != q)
+        along = (q[0] - p[0], q[1] - p[1])
+        back = (-along[0], -along[1])
+        return (self.hard(net, layer, p, (before[0] - p[0], before[1] - p[1]), along)
+                or self.hard(net, layer, q, back, (after[0] - q[0], after[1] - q[1])))
 
     def allowed(self, net: str, layer: str, c: int, r: int) -> bool:
         if (c, r) in self.pad_cells:
             return False     # a through-hole pad's cell is the pad's, on both layers
         owner = self.reserved.get((layer, c, r))
+        if owner is not None and owner != net:
+            return False
+        if is_power(net):
+            owner = self.power_reserved.get((layer, c, r))
         return owner is None or owner == net
 
 
@@ -276,6 +369,84 @@ def is_cell(node) -> bool:
     return node[0] in LAYERS
 
 
+HEADINGS = {(1, 0): "E", (-1, 0): "W", (0, 1): "N", (0, -1): "S"}
+ALONG_ROW = ("E", "W")
+
+
+STEP_OF = {"E": (1, 0), "W": (-1, 0), "N": (0, 1), "S": (0, -1)}
+
+
+def heading(a, b) -> str:
+    """Which way a step of track goes, "E", "W", "N" or "S"; "" for a via
+    or the socket node's edge."""
+    if a[0] == "S" or b[0] == "S" or is_via(a, b):
+        return ""
+    return HEADINGS[(b[1] - a[1], b[2] - a[2])]
+
+
+def turns(first: str, second: str) -> bool:
+    """Whether two headings make a corner: one along a row, one along a column."""
+    return bool(first and second) and (first in ALONG_ROW) != (second in ALONG_ROW)
+
+
+def edge_key(a, b):
+    """A step of track as (layer, cell, cell), the cells in order; None
+    for a via, the socket node's edge or a step between two pads."""
+    if not heading(a, b):
+        return None
+    layer = a[0] if a[0] in LAYERS else b[0]
+    if layer not in LAYERS:
+        return None
+    return (layer, min(a[1:], b[1:]), max(a[1:], b[1:]))
+
+
+def corner_cells(used) -> set:
+    """The cells where a net's copper turns: a step along the row and a
+    step along the column meet there (a corner, or a T's branch)."""
+    seen: dict[tuple, set] = defaultdict(set)
+    for a, b in used:
+        way = heading(a, b)
+        if way:
+            for v in (a, b):
+                if is_cell(v):
+                    seen[v].add(way in ALONG_ROW)
+    return {v for v, ways in seen.items() if len(ways) == 2}
+
+
+def stairs(edges) -> list[tuple]:
+    """The places where two corners one step apart make one diagonal: a
+    step between two cells, the step into its first cell and the step
+    out of its second, those two parallel and on opposite sides of it
+    (on the same side they would make a hairpin).  Each as the three
+    steps' keys (edge_key), the middle one first, for every such three
+    among the edges given."""
+    keys = {edge_key(a, b) for a, b in edges} - {None}
+    middles = {edge_key(a, b) for a, b in edges if is_cell(a) and is_cell(b) and not is_via(a, b)}
+    out = []
+    for layer, p, q in sorted(middles):
+        side = (0, 1) if q[1] == p[1] else (1, 0)      # across the step
+        for s in (1, -1):
+            before = (p[0] - s * side[0], p[1] - s * side[1])
+            after = (q[0] + s * side[0], q[1] + s * side[1])
+            k1 = (layer, min(before, p), max(before, p))
+            k2 = (layer, min(q, after), max(q, after))
+            if k1 in keys and k2 in keys:
+                out.append(((layer, p, q), k1, k2))
+    return out
+
+
+def kinks(used, net: str) -> list[tuple]:
+    """A net's staircases with a kink in them (Grid.kinked)."""
+    return [three for three in stairs(used) if GRID.kinked(net, three)]
+
+
+def diagonals(used, net: str) -> int:
+    """How many separate diagonals a net's copper is drawn with: its
+    corners, less one for each two of them that run into one another
+    (a kinked staircase's two do not)."""
+    return len(corner_cells(used)) - len(stairs(used)) + len(kinks(used, net))
+
+
 def other_layer(node):
     return (("B" if node[0] == "F" else "F"), node[1], node[2])
 
@@ -328,33 +499,61 @@ def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_RO
             used = set()
             left = {t["node"] for t in terms[1:]}
             while left:
-                dist = {v: 0.0 for v in tree}
+                # The search's state is a node, the heading the path came
+                # into it by and, if the cell before was a corner, the
+                # heading into that: enough to price a corner and to tell
+                # a staircase's next corner (same diagonal) from a new one.
+                # ("" for no heading: the tree, a pad, a via.)
+                dist = {(v, "", ""): 0.0 for v in tree}
                 prev = {}
-                heap = [(0.0, v) for v in tree]
+                heap = [(0.0, v, "", "") for v in tree]
                 heapq.heapify(heap)
                 found = None
                 while heap:
-                    d, v = heapq.heappop(heap)
-                    if d > dist.get(v, math.inf):
+                    d, v, came, before = heapq.heappop(heap)
+                    if d > dist.get((v, came, before), math.inf):
                         continue
                     if v in left:
-                        found = v
+                        found = (v, came, before)
                         break
                     for w in adj[v]:
+                        out = heading(v, w)
+                        corner = is_cell(v) and turns(came, out)
                         nd = d + enter_cost(v, w)
-                        if nd < dist.get(w, math.inf) and nd < math.inf:
-                            dist[w] = nd
-                            prev[w] = v
-                            heapq.heappush(heap, (nd, w))
+                        if corner:
+                            nd += -W_CUT + (0 if before == out else W_RUN)
+                        if corner and before == out and v[0] in LAYERS:
+                            # A staircase's second corner: where the two cannot
+                            # both be cut in full (Grid.kinked), a kink.
+                            sc, so = STEP_OF[came], STEP_OF[out]
+                            u = (v[1] - sc[0], v[2] - sc[1])
+                            if (grid.hard(net, v[0], u, (-so[0], -so[1]), sc)
+                                    or grid.hard(net, v[0], v[1:], (-sc[0], -sc[1]), so)):
+                                nd += W_RUN + W_KINK
+                        state = (w, out, came if corner else "")
+                        if nd < dist.get(state, math.inf) and nd < math.inf:
+                            dist[state] = nd
+                            prev[state] = (v, came, before)
+                            heapq.heappush(heap, (nd, *state))
                 if found is None:
                     raise SystemExit(f"{net}: no way from its pads to {left}")
-                v = found
-                while v not in tree:
-                    u = prev[v]
+                # Back along the path to the tree.  A cell fought over for
+                # long is priced beyond what a float can add a step to, and
+                # there a path may loop through a cell at no cost it can
+                # tell: the loop is cut out, the path going straight on from
+                # the cell's first visit.
+                path = [found[0]]
+                state = found
+                while state[0] not in tree:
+                    state = prev[state]
+                    if state[0] in path:
+                        del path[path.index(state[0]) + 1:]
+                    else:
+                        path.append(state[0])
+                for u, v in zip(path, path[1:]):
                     used.add((u, v) if u < v else (v, u))
-                    tree.add(v)
-                    v = u
-                left.discard(found)
+                tree.update(path)
+                left.discard(found[0])
             for v in tree:
                 if is_cell(v):
                     holders[v].add(net)
@@ -456,7 +655,7 @@ class Model:
         cell_users: dict[tuple, list] = defaultdict(list)
         pinned_users: dict[tuple, int] = defaultdict(int)
         via_users: dict[tuple, list] = defaultdict(list)
-        self.steps, self.vias, self.crossings = [], [], []
+        self.steps, self.vias, self.crossings, self.corners, self.joined, self.kinked = [], [], [], [], [], []
         hint = holders_of(warm) if warm else {}
         for net in nets:
             nodes, edges, terms, k = graphs[net]
@@ -471,7 +670,9 @@ class Model:
                 nodes = ({v for v in nodes if v[1:] in region} | {v for v in used_nodes if v[1:] not in region}
                          | {t["node"] for t in terms})
                 pinned = {(a, b) for a, b in used if a[1:] not in region and b[1:] not in region}
-            edges = {(a, b) for a, b in edges if a in nodes and b in nodes}
+            # The kept route's own steps too: repair() starts from routes
+            # that break the rules, and outside the region they stay.
+            edges = {(a, b) for a, b in edges if a in nodes and b in nodes} | pinned
             flows = tree_flows(used, root, {t["node"] for t in terms}) if warm else {}
             pinned_nodes = {v for ed in pinned for v in ed}
             for v in nodes:
@@ -485,9 +686,18 @@ class Model:
                 model.Add(self.x[(net, t["node"])] == 1)
             flow_in = defaultdict(list)
             flow_out = defaultdict(list)
+            ways: dict[tuple, dict[bool, list]] = defaultdict(lambda: {True: [], False: []})
+            by_key: dict[tuple, cp_model.IntVar] = {}
             for a, b in sorted(edges):
                 e = model.NewBoolVar(f"e[{net}]{a}-{b}")
                 self.e[(net, a, b)] = e
+                way = heading(a, b)
+                if way:
+                    for v in (a, b):
+                        if is_cell(v):
+                            ways[v][way in ALONG_ROW].append(e)
+                if edge_key(a, b) is not None:
+                    by_key[edge_key(a, b)] = e
                 if (a, b) in pinned:
                     model.Add(e == 1)
                 model.AddImplication(e, self.x[(net, a)])
@@ -513,6 +723,32 @@ class Model:
                 if is_via(a, b):
                     via_users[a[1:]].append(e)
                     self.vias.append(e)
+            # A corner: a cell where a step along the row and a step
+            # along the column are both the net's.  Two corners one step
+            # apart that run into one diagonal: all three steps the net's.
+            turned = corner_cells(used) if warm else set()
+            for v, both in sorted(ways.items()):
+                if both[True] and both[False]:
+                    corner = model.NewBoolVar(f"corner[{net}]{v}")
+                    for eh in both[True]:
+                        for ev in both[False]:
+                            model.Add(eh + ev - 1 <= corner)
+                    if warm:
+                        model.AddHint(corner, int(v in turned))
+                    self.corners.append(corner)
+            stepped = set(stairs(used)) if warm else set()
+            for three in stairs(edges):
+                if grid.kinked(net, three):
+                    kink = model.NewBoolVar(f"kink[{net}]{three[0]}")
+                    model.Add(sum(by_key[key] for key in three) - 2 <= kink)
+                    self.kinked.append(kink)
+                    continue
+                join = model.NewBoolVar(f"join[{net}]{three[0]}")
+                for key in three:
+                    model.AddImplication(join, by_key[key])
+                if warm:
+                    model.AddHint(join, int(three in stepped))
+                self.joined.append(join)
             tset = {t["node"] for t in terms}
             for v in nodes:
                 inflow = sum(flow_in[v])
@@ -553,7 +789,11 @@ class Model:
                     b_net = b_fixed if b_fixed is not None else hint.get(("B", c, r))
                     model.AddHint(cross, int(f_net is not None and b_net is not None and f_net != b_net))
                 self.crossings.append(cross)
-        model.Minimize(W_VIA * sum(self.vias) + W_CROSS * sum(self.crossings) + W_STEP * sum(self.steps))
+        # A corner saves W_CUT and starts a diagonal, W_RUN; one joined
+        # to the corner before it starts none.
+        model.Minimize(W_VIA * sum(self.vias) + W_CROSS * sum(self.crossings) + W_STEP * sum(self.steps)
+                       + (W_RUN - W_CUT) * sum(self.corners) - W_RUN * sum(self.joined)
+                       + W_KINK * sum(self.kinked))
 
     def solve(self, seconds: float, workers: int, log: bool = False) -> dict[str, set] | None:
         solver = cp_model.CpSolver()
@@ -572,8 +812,8 @@ class Model:
                 for net in self.nets}
 
 
-def score(routed: dict[str, set]) -> tuple[int, int, int]:
-    """A routing's vias, crossings and steps, as the solver counts them."""
+def score(routed: dict[str, set]) -> tuple[int, int, int, int, int]:
+    """A routing's vias, crossings, steps, corners and diagonals, as the solver counts them."""
     taken = holders_of(routed)
     vias = steps = 0
     for net, used in routed.items():
@@ -583,12 +823,14 @@ def score(routed: dict[str, set]) -> tuple[int, int, int]:
                 vias += 1
     cross = sum(1 for (layer, c, r), net in taken.items()
                 if layer == "F" and taken.get(("B", c, r)) not in (None, net))
-    return vias, cross, steps
+    return (vias, cross, steps, sum(len(corner_cells(used)) for used in routed.values()),
+            sum(diagonals(used, net) for net, used in routed.items()))
 
 
 def cost(routed: dict[str, set]) -> int:
-    vias, cross, steps = score(routed)
-    return W_VIA * vias + W_CROSS * cross + W_STEP * steps
+    vias, cross, steps, corners, runs = score(routed)
+    return (W_VIA * vias + W_CROSS * cross + W_STEP * steps - W_CUT * corners + W_RUN * runs
+            + W_KINK * sum(len(kinks(used, net)) for net, used in routed.items()))
 
 
 def shared_cells(routed: dict[str, set]) -> dict[tuple, list[str]]:
@@ -672,16 +914,263 @@ def resolve(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, seed
     raise SystemExit("the shared cells could not be resolved")
 
 
-def improve(grid: Grid, graphs: dict, routed: dict[str, set], seconds: float, workers: int, seed: int, say) -> dict[str, set]:
+def broken(routed: dict[str, set], graphs: dict, grid: Grid | None = None) -> list[tuple]:
+    """The steps and vias of a routing that the rules do not allow, as
+    (net, node, node): a cell that is not the net's to use (another
+    net's pad too near for its width, the edge, a mounting hole's land)
+    or a via where none may stand (under the silk's lettering)."""
+    out = [(net, a, b) for net, used in sorted(routed.items()) for a, b in sorted(used)
+           if (a, b) not in graphs[net][1]]
+    return out
+
+
+#: repair()'s tries for one broken step: the patch's half-width and how
+#: long CP-SAT gets.
+REPAIR_STEPS = ((2, 30), (3, 60), (4, 60), (6, 120), (8, 180), (12, 300))
+
+
+def repair(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, say) -> dict[str, set]:
+    """A routing made for other rules (--resume from an older
+    routes.json) made legal under these, one broken step at a time: the
+    nets through a patch around it re-solved by CP-SAT with the rest
+    kept, the patch wider on each further try.  Inside the patch only
+    what the rules allow is on offer, so what comes back is legal there."""
+    while True:
+        bad = broken(routed, graphs, grid)
+        if not bad:
+            return routed
+        net, a, b = bad[0]
+        cell = a if is_cell(a) else b
+        for radius, seconds in REPAIR_STEPS:
+            region = square(cell[1], cell[2], radius)
+            subset = nets_in(routed, region)
+            others = {n: u for n, u in routed.items() if n not in subset}
+            t0 = time.time()
+            model = Model(grid, graphs, subset, holders_of(others), {n: routed[n] for n in subset}, region)
+            found = model.solve(seconds, workers)
+            left = None if found is None else len(broken({**others, **found}, graphs, grid))
+            say(f"  {net} {a}-{b} against the rules: {len(subset)} nets within {radius} re-solved, {model.status} "
+                f"in {round(time.time() - t0)} s ({len(bad)} broken steps before, {left} after)")
+            if found is not None and left < len(bad):
+                routed = {**others, **found}
+                break
+        else:
+            raise SystemExit(f"{net} {a}-{b} could not be repaired")
+
+
+def straighten(grid: Grid, graphs: dict, routed: dict[str, set], say) -> dict[str, set]:
+    """Each net in turn taken up and laid again from end to end by the
+    maze router's search, every other net's copper fixed: for a net of
+    two pads that is its cheapest route as the objective counts it (the
+    shortest drawn, fewest turns), which a patch-sized search cannot see
+    for a track longer than the patch.  Kept when the whole routing
+    costs less; round and round until a pass changes nothing."""
+    before = cost(routed)
+    changed = True
+    while changed:
+        changed = False
+        for net in sorted(routed):
+            others = {n: u for n, u in routed.items() if n != net}
+            try:
+                found = maze_route(grid, [net], graphs, rounds=1, fixed=holders_of(others))
+            except SystemExit:
+                continue
+            candidate = {**others, net: prune(found[net], {t["node"] for t in graphs[net][2]})}
+            if not shared_cells(candidate) and cost(candidate) < cost(routed):
+                routed = candidate
+                changed = True
+    if cost(routed) < before:
+        say(f"  straightened: objective {before} -> {cost(routed)}")
+    return routed
+
+
+def shape_cost(used: set, net: str) -> int:
+    """A net's copper as the objective counts its drawing: steps, corners cut, diagonals, kinks."""
+    return (W_STEP * len(used) - W_CUT * len(corner_cells(used)) + W_RUN * diagonals(used, net)
+            + W_KINK * len(kinks(used, net)))
+
+
+def chains(used: set, stops: set = frozenset()) -> list[list]:
+    """A net's tracks as runs of cells, each from one end, branch, pad
+    or via to the next, with nothing but track between; a cell in stops
+    (a pad that sits on a cell) ends a run too."""
+    adj: dict[tuple, set] = defaultdict(set)
+    degree: dict[tuple, int] = defaultdict(int)
+    for a, b in used:
+        degree[a] += 1
+        degree[b] += 1
+        if heading(a, b) and is_cell(a) and is_cell(b):
+            adj[a].add(b)
+            adj[b].add(a)
+    through = lambda v: degree[v] == 2 and len(adj[v]) == 2 and v not in stops
+    seen, out = set(), []
+    for start in sorted(adj):
+        if through(start):
+            continue
+        for nxt in sorted(adj[start]):
+            if (start, nxt) in seen:
+                continue
+            path = [start, nxt]
+            while through(path[-1]):
+                path.append(next(v for v in adj[path[-1]] if v != path[-2]))
+            seen.update(((path[0], path[1]), (path[-1], path[-2])))
+            out.append(path)
+    return out
+
+
+def one_diagonal(nx: int, ny: int, hx: str, hy: str) -> set[tuple]:
+    """The ways to go nx steps hx and ny steps hy on a single diagonal:
+    straight, staircase, straight, the straight shared out between the
+    two ends every way."""
+    k, extra, longer = min(nx, ny), abs(nx - ny), hx if nx > ny else hy
+    out = set()
+    for a in range(extra + 1):
+        for first, second in ((hx, hy), (hy, hx)):
+            out.add((longer,) * a + (first, second) * k + (longer,) * (extra - a))
+    return out
+
+
+def jogs(routed: dict[str, set], graphs: dict) -> list[dict]:
+    """The stretches of track drawn with more turns than their two ends
+    need.  A stretch that only ever steps two ways (say east and north)
+    is as short as it gets on one diagonal with the rest straight; drawn
+    any other way it has a jog.  For each such stretch, the shortest
+    first and none that contains another: the net, its cells, and what
+    how many diagonals it is drawn with now, and what
+    drawing it on one diagonal would take: "free" with the cells to use
+    when nothing is in the way (the search missed it), else the other
+    nets in the way ("nets": they must move too), else "rules" alone (a
+    pad, the edge, a hole: the jog is forced)."""
+    holders = holders_of(routed)
+    out = []
+    for net, used in sorted(routed.items()):
+        allowed = graphs[net][1]
+        own = {v for e in used for v in e}
+        now = shape_cost(used, net)
+        for path in chains(used, {t["node"] for t in graphs[net][2]}):
+            heads = [heading(a, b) for a, b in zip(path, path[1:])]
+            flagged: list[tuple[int, int]] = []
+            corners_seen: list[tuple[int, int]] = []
+            for length in range(3, len(heads) + 1):
+                for i in range(len(heads) - length + 1):
+                    j = i + length
+                    win = heads[i:j]
+                    ways = set(win)
+                    if len(ways) != 2 or len({w in ALONG_ROW for w in ways}) != 2:
+                        continue
+                    turns_at = [k for k in range(1, len(win)) if win[k] != win[k - 1]]
+                    runs = sum(1 for n, k in enumerate(turns_at) if n == 0 or k - turns_at[n - 1] > 1)
+                    # A stretch on two diagonals or more is a jog whatever
+                    # corner inside it could be cut wider; one on a single
+                    # diagonal is only that corner.
+                    seen = flagged if runs > 1 else corners_seen
+                    if any(i <= a and b <= j for a, b in seen):
+                        continue
+                    hx, hy = sorted(ways, key=lambda w: w not in ALONG_ROW)
+                    inner = set(path[i + 1:j])
+                    rest = {e for e in used if not (e[0] in inner or e[1] in inner)
+                            and e not in {(min(a, b), max(a, b)) for a, b in zip(path[i:j + 1], path[i + 1:j + 1])}}
+                    best = None
+                    blockers: set[str] = set()
+                    better = False
+                    for cand in sorted(one_diagonal(win.count(hx), win.count(hy), hx, hy)):
+                        if list(cand) == win:
+                            continue
+                        cells, v, why = [path[i]], path[i], set()
+                        for h in cand:
+                            w = (v[0], v[1] + STEP_OF[h][0], v[2] + STEP_OF[h][1])
+                            if (v, w) not in allowed and (w, v) not in allowed:
+                                why.add("rules")
+                            elif holders.get(w) not in (None, net):
+                                why.add(holders[w])
+                            elif w in own and w not in inner and w != path[j]:
+                                why.add("rules")
+                            cells.append(w)
+                            v = w
+                        new = rest | {(min(a, b), max(a, b)) for a, b in zip(cells, cells[1:])}
+                        if shape_cost(new, net) >= now:
+                            continue
+                        better = True
+                        if not why:
+                            best = cells
+                            break
+                        if "rules" not in why:
+                            blockers |= why
+                    if not better:
+                        continue
+                    seen.append((i, j))
+                    out.append({"net": net, "cells": path[i:j + 1],
+                                "diagonals": runs,
+                                "fix": "free" if best else "nets" if blockers else "rules",
+                                "to": best, "nets": sorted(blockers)})
+    return out
+
+
+def untangle(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, say, seconds: float = 30.0) -> dict[str, set]:
+    """Every jog the rules do not force, taken out: one whose straighter
+    cells are free is simply redrawn; one with other nets in the way
+    (tracks side by side, each jogging round the next) has the patch
+    about it re-solved by CP-SAT with all its nets free to move
+    together.  Pass after pass over them all, until one takes none out."""
+    tried: set[tuple] = set()
+    gained = False
+    while True:
+        found = [j for j in jogs(routed, graphs) if j["fix"] == "free" or (j["fix"] == "nets" and j["diagonals"] > 1)]
+        todo = [j for j in found if (j["net"], tuple(j["cells"])) not in tried]
+        if not todo:
+            if not gained:
+                return routed
+            tried.clear()
+            gained = False
+            continue
+        j = todo[0]
+        tried.add((j["net"], tuple(j["cells"])))
+        before = cost(routed)
+        if j["fix"] == "free":
+            inner = set(j["cells"][1:-1])
+            old = {(min(a, b), max(a, b)) for a, b in zip(j["cells"], j["cells"][1:])}
+            kept = {e for e in routed[j["net"]] if e not in old and not (e[0] in inner or e[1] in inner)}
+            candidate = {**routed, j["net"]: kept | {(min(a, b), max(a, b)) for a, b in zip(j["to"], j["to"][1:])}}
+            status = "redrawn"
+        else:
+            cs = [v[1] for v in j["cells"]]
+            rs = [v[2] for v in j["cells"]]
+            region = {(c, r) for c in range(min(cs) - 3, max(cs) + 4) for r in range(min(rs) - 3, max(rs) + 4)}
+            subset = nets_in(routed, region)
+            others = {n: u for n, u in routed.items() if n not in subset}
+            model = Model(grid, graphs, subset, holders_of(others), {n: routed[n] for n in subset}, region)
+            got = model.solve(seconds, workers)
+            if got is None:
+                say(f"  jog on {j['net']} {j['cells'][0]}..{j['cells'][-1]}: {len(subset)} nets, {model.status}")
+                continue
+            candidate = {**others, **got}
+            status = f"{len(subset)} nets re-solved, {model.status}"
+        if cost(candidate) >= before:
+            say(f"  jog on {j['net']} {j['cells'][0]}..{j['cells'][-1]}: {status}, no better")
+        if cost(candidate) < before and not shared_cells(candidate):
+            routed = candidate
+            gained = True
+            say(f"  jog on {j['net']} {j['cells'][0]}..{j['cells'][-1]}: {status}, objective {before} -> {cost(routed)}, "
+                f"{len([x for x in jogs(routed, graphs) if x['fix'] == 'free' or (x['fix'] == 'nets' and x['diagonals'] > 1)])} left")
+
+
+def improve(grid: Grid, graphs: dict, routed: dict[str, set], seconds: float, workers: int, seed: int, say,
+            save=None) -> dict[str, set]:
     """Large-neighbourhood search: a patch of the board around a random
     point on a random net's route, re-solved by CP-SAT with the rest
-    fixed, kept when no worse; for as long as the time allows."""
+    fixed, kept when no worse; for as long as the time allows.  The best
+    so far goes to save() once a minute, so that a search cut short has
+    still left its routes to --resume from."""
     rng = random.Random(seed)
     nets = sorted(routed)
     t0 = time.time()
     rounds = better = 0
+    saved = time.time()
+    routed = straighten(grid, graphs, routed, say)
     while time.time() - t0 < seconds:
         rounds += 1
+        if rounds % STRAIGHTEN_EVERY == 0:
+            routed = straighten(grid, graphs, routed, say)
         pick = rng.choice(nets)
         a, b = rng.choice(sorted(routed[pick]))
         region = square(a[1], a[2], LNS_RADIUS)
@@ -699,6 +1188,14 @@ def improve(grid: Grid, graphs: dict, routed: dict[str, set], seconds: float, wo
             say(f"  round {rounds}: {len(subset)} nets around {a[1:]} re-solved, objective {before} -> {after}")
         if after <= before:
             routed = candidate
+        if save is not None and after < before and time.time() - saved > SAVE_EVERY:
+            save(routed)
+            saved = time.time()
+    routed = straighten(grid, graphs, routed, say)
+    routed = untangle(grid, graphs, routed, workers, say)
+    routed = straighten(grid, graphs, routed, say)
+    if save is not None:
+        save(routed)
     say(f"{rounds} patches tried, {better} improved, in {round(time.time() - t0)} s")
     return routed
 
@@ -769,6 +1266,24 @@ def load_routes(routes: dict, grid: Grid) -> dict[str, set]:
                     if pad in reached:
                         routed[net].add((pad, t["node"]))
     return dict(routed)
+
+
+def check_joined(routed: dict[str, set], grid: Grid) -> None:
+    """Every net's copper joins all its terminals: the last word before
+    routes are written, whatever the searches above did."""
+    for net, terms in grid.terminals.items():
+        parent: dict = {}
+
+        def find(a):
+            while parent.setdefault(a, a) != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        for a, b in routed.get(net, ()):
+            parent[find(a)] = find(b)
+        if len({find(t["node"]) for t in terms}) != 1:
+            raise SystemExit(f"{net}: its route does not join its pads")
 
 
 def node_xy(node, grid: Grid) -> tuple[float, float]:
@@ -856,23 +1371,34 @@ def main() -> None:
         order = json.loads(args.resume.read_text())["stats"]["maze"]["order"]
         if shared_cells(routed) or set(routed) != set(grid.terminals):
             raise SystemExit(f"{args.resume} does not match the pads")
+        routed = repair(grid, graphs, routed, args.workers, say)
     else:
         routed, order = warm_start(grid, graphs, args.tries, args.seed, say)
         routed = resolve(grid, graphs, routed, args.workers, args.seed, say)
     maze = score(routed)
-    say(f"{'resumed' if args.resume else 'maze'} routing: {maze[0]} vias, {maze[1]} crossings, {maze[2]} steps (objective {cost(routed)})")
-    routed = improve(grid, graphs, routed, args.seconds, args.workers, args.seed, say)
-    vias, cross, steps = score(routed)
-    routes = emit(routed, grid)
-    routes["grid"] = {"col0": COL0, "row0": ROW0, "pitch": PITCH}
-    routes["rules"] = {"track": TRACK, "power_track": POWER_TRACK, "via": VIA, "via_drill": VIA_DRILL,
-                       "clearance": CLEARANCE}
-    routes["weights"] = {"via": W_VIA, "crossing": W_CROSS, "step": W_STEP}
-    routes["stats"] = {"vias": vias, "crossings": cross, "steps": steps, "objective": cost(routed),
-                       "nets": len(routed), "seconds": round(time.time() - t0),
-                       "maze": {"vias": maze[0], "crossings": maze[1], "steps": maze[2], "order": order}}
-    args.out.write_text(json.dumps(routes, indent=1) + "\n")
-    say(f"wrote {args.out}: {len(routed)} nets, {vias} vias, {cross} crossings, {steps} steps "
+    say(f"{'resumed' if args.resume else 'maze'} routing: {maze[0]} vias, {maze[1]} crossings, {maze[2]} steps, {maze[3]} corners in {maze[4]} diagonals (objective {cost(routed)})")
+
+    def write(routed: dict[str, set]) -> dict:
+        check_joined(routed, grid)
+        vias, cross, steps, corners, runs = score(routed)
+        routes = emit(routed, grid)
+        routes["grid"] = {"col0": COL0, "row0": ROW0, "pitch": PITCH}
+        routes["rules"] = {"track": TRACK, "power_track": POWER_TRACK, "via": VIA, "via_drill": VIA_DRILL,
+                           "clearance": CLEARANCE, "silk_via": SILK_VIA}
+        routes["weights"] = {"via": W_VIA, "crossing": W_CROSS, "step": W_STEP, "corner_cut": -W_CUT, "diagonal": W_RUN}
+        routes["stats"] = {"vias": vias, "crossings": cross, "steps": steps, "corners": corners, "diagonals": runs,
+                           "objective": cost(routed),
+                           "nets": len(routed), "seconds": round(time.time() - t0),
+                           "maze": {"vias": maze[0], "crossings": maze[1], "steps": maze[2], "corners": maze[3],
+                                    "diagonals": maze[4], "order": order}}
+        args.out.write_text(json.dumps(routes, indent=1) + "\n")
+        return routes
+
+    write(routed)
+    routed = improve(grid, graphs, routed, args.seconds, args.workers, args.seed, say, write)
+    routes = write(routed)
+    vias, cross, steps, corners, runs = score(routed)
+    say(f"wrote {args.out}: {len(routed)} nets, {vias} vias, {cross} crossings, {steps} steps, {corners} corners in {runs} diagonals "
         f"(objective {cost(routed)}); {len(routes['tracks'])} tracks, {round(time.time() - t0)} s")
 
 

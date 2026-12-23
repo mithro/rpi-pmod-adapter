@@ -3,16 +3,20 @@ the board generator (make_pcb.py) and the checker (check_pcb.py): a
 track's width by its net, the via, and the 45-degree corners every right
 angle of a routed path is drawn with.
 
-The power nets (GND, the Pi's 3V3 and each plug's VCC) run wide, so
-they are told apart at a glance: 0.6 mm in the open, necked to 0.38 mm
-where a segment would otherwise come within the clearance of another
-net's pad or the board's edge (on the 1.27 mm routing grid a cell beside
-a 1.7 mm header pad leaves 0.42 mm, so 0.38 mm is the most that passes
-there with the 0.2 mm clearance and the margin), and to the signals'
-0.25 mm in the last resort.  Each segment's width is decided by segment_width() from
-the pads around it, by the board generator and the checker alike.  The
-via is 0.8 mm on a 0.4 mm drill, the common size; two in neighbouring
-cells clear each other by 0.47 mm.
+A net is one width from end to end: the signals 0.25 mm, the power nets
+(GND, the Pi's 3V3 and each plug's VCC) 0.3 mm.  0.3 mm is the most
+that passes everywhere on the 1.27 mm routing grid: the socket's pins
+are 0.04 mm off it (the Pi's pin 1 is where the Pi puts it), so a
+track between two of them has a 1.7 mm pad 1.23 mm to one side, which
+leaves 0.38 mm, and one along the row between the socket's two rows
+has a pad 1.22 mm to one side, 0.37 mm; less the 0.2 mm clearance and
+the margin, 0.155 mm for half the track.  The router keeps a power net out of any cell where
+even that does not fit, and the board generator and the checker both refuse a segment that is
+not clear at its net's width (segment_clear).  The via is 0.8 mm on a
+0.4 mm drill, the common size; two in neighbouring cells clear each
+other by 0.47 mm.  No copper enters a mounting hole's land, where the
+standoff sits (pad_box).  No via stands under the silk's lettering:
+silk_clear() keeps one SILK_VIA from every label, rail box and reference.
 """
 
 from __future__ import annotations
@@ -20,14 +24,16 @@ from __future__ import annotations
 import math
 
 TRACK = 0.25
-POWER_TRACK, NECK_TRACK = 0.6, 0.38
-POWER_WIDTHS = (POWER_TRACK, NECK_TRACK, TRACK)   # the first that fits
+POWER_TRACK = 0.3
 VIA, VIA_DRILL = 0.8, 0.4
 POWER_NETS = ("GND", "+3V3", "VCC_IN", "VCC_OUT", "VCC_BIDIR")
 #: The rules, mm: the copper clearance, the clearance to the board's
 #: edge, and a margin on top of every clearance so that a rounded
 #: coordinate still passes DRC.
-CLEARANCE, EDGE_CLEARANCE, MARGIN = 0.2, 0.5, 0.025
+CLEARANCE, EDGE_CLEARANCE, MARGIN = 0.2, 0.5, 0.015
+#: A via's copper stays this far from the silk's ink on either side: a
+#: tented via still leaves a dimple that breaks a letter printed over it.
+SILK_VIA = 0.1
 #: A corner is cut this far along each leg: half a grid step, so a
 #: staircase of single steps becomes one straight diagonal.  Where two
 #: corners turn the same way one step apart (a hairpin) the cuts are
@@ -35,7 +41,8 @@ CLEARANCE, EDGE_CLEARANCE, MARGIN = 0.2, 0.5, 0.025
 #: than a right angle between two diagonals.  Where the diagonal would
 #: come within the clearance of another net's pad (the corner of a
 #: square pad diagonally across from the corner's cell) the cut is
-#: shortened to the first of CUTS that clears it, or left out.  A corner
+#: shortened to the first of CUTS that clears it at the net's width, or
+#: left out.  A corner
 #: that turns by less than TURN_MIN degrees (a track's last step onto a
 #: pad a little off the grid) is left as it is.
 CHAMFER, HAIRPIN_CHAMFER, TURN_MIN = 0.635, 0.4, 20.0
@@ -56,7 +63,13 @@ def pad_box(pad: dict) -> tuple[float, float, float, float, str, str, tuple[str,
     shape, "circle" for a round pad (an oval one as wide as high) and
     "rect" for any other, and the copper layers it is on ("F", "B"),
     tab frame, from a pads.json entry: x, y, sx, sy, rot, net, shape,
-    layers."""
+    layers.  A mounting hole's entry has "land", the diameter of the
+    standoff's land round it: the land is the obstacle, a round one of
+    no net on both layers, so copper keeps its clearance from where the
+    standoff and the screw's head sit."""
+    if pad.get("land"):
+        half = pad["land"] / 2
+        return (pad["x"] - half, pad["y"] - half, pad["x"] + half, pad["y"] + half, "", "circle", ("F", "B"))
     hx, hy = (pad["sy"] / 2, pad["sx"] / 2) if abs(pad["rot"] % 180 - 90) < 1e-6 else (pad["sx"] / 2, pad["sy"] / 2)
     return (pad["x"] - hx, pad["y"] - hy, pad["x"] + hx, pad["y"] + hy, pad["net"], pad.get("shape", "rect"),
             tuple(pad.get("layers", ("F", "B"))))
@@ -121,16 +134,20 @@ def segment_clear(net: str, a, b, w: float, boxes, edge, layer: str | None = Non
                or segment_box_distance(a, b, box) >= CLEARANCE + w / 2 + MARGIN - 1e-9 for box in boxes)
 
 
-def segment_width(net: str, a, b, boxes, edge, layer: str | None = None) -> float:
-    """The width a segment of a net on a layer is drawn at: a signal's
-    TRACK; for a power net the first of POWER_WIDTHS that is clear
-    (segment_clear)."""
-    if not is_power(net):
-        return TRACK
-    for w in POWER_WIDTHS:
-        if segment_clear(net, a, b, w, boxes, edge, layer):
-            return w
-    return TRACK
+def silk_distance(p, item) -> float:
+    """How far a point is from a piece of silk, a pads.json "silk" entry:
+    {"side", "kind": "rect", "x0", "y0", "x1", "y1"} for a filled box (a
+    label's ink, a knockout block) or {"side", "kind": "line", "x0",
+    "y0", "x1", "y1", "width"} for a stroke; 0 inside it."""
+    if item["kind"] == "rect":
+        return point_box_distance(p, (item["x0"], item["y0"], item["x1"], item["y1"]))
+    return max(0.0, point_segment_distance(p, (item["x0"], item["y0"]), (item["x1"], item["y1"])) - item["width"] / 2)
+
+
+def silk_clear(p, silk) -> bool:
+    """Whether a via at p clears every piece of silk, on either side of
+    the board, by SILK_VIA and the margin."""
+    return all(silk_distance(p, item) >= VIA / 2 + SILK_VIA + MARGIN - 1e-9 for item in silk)
 
 
 def edge_distance(x: float, y: float, outline) -> float:
@@ -209,18 +226,21 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
 
 
 if __name__ == "__main__":
-    # A 1.7 mm pad at the origin on another net: a segment through the
-    # neighbouring cell necks to 0.4, one two cells away runs at 0.6.
+    # A 1.7 mm pad at the origin on another net: a power segment through
+    # the neighbouring cell is clear, at the edge it is not.
     pad = (-0.85, -0.85, 0.85, 0.85, "/UI_IN0", "rect", ("F", "B"))
     back = pad[:6] + (("B",),)
     far = lambda p: 10.0  # noqa: E731
-    print("beside a pad", segment_width("GND", (1.27, -5), (1.27, 5), [pad], far),
-          "two cells off", segment_width("GND", (2.54, -5), (2.54, 5), [pad], far),
-          "own pad", segment_width("GND", (1.27, -5), (1.27, 5), [pad[:4] + ("GND", "rect")], far),
-          "at the edge", segment_width("GND", (0, 0), (5, 0), [], lambda p: 0.7),
-          "a signal", segment_width("/UI_IN0", (1.27, -5), (1.27, 5), [pad], far),
-          "on F beside a back pad", segment_width("GND", (1.27, -5), (1.27, 5), [back], far, "F"),
-          "on B beside it", segment_width("GND", (1.27, -5), (1.27, 5), [back], far, "B"))
+    print("beside a pad", segment_clear("GND", (1.27, -5), (1.27, 5), POWER_TRACK, [pad], far),
+          "half a cell off", segment_clear("GND", (0.635, -5), (0.635, 5), POWER_TRACK, [pad], far),
+          "own pad", segment_clear("GND", (0, -5), (0, 5), POWER_TRACK, [pad[:4] + ("GND", "rect")], far),
+          "at the edge", segment_clear("GND", (0, 0), (5, 0), POWER_TRACK, [], lambda p: 0.7),
+          "on F over a back pad", segment_clear("GND", (0, -5), (0, 5), POWER_TRACK, [back], far, "F"),
+          "on B over it", segment_clear("GND", (0, -5), (0, 5), POWER_TRACK, [back], far, "B"))
+    label = {"side": "F", "kind": "rect", "x0": 0, "y0": 0, "x1": 2, "y1": 1}
+    line = {"side": "B", "kind": "line", "x0": 0, "y0": 0, "x1": 5, "y1": 0, "width": 0.12}
+    print("via under a label", silk_clear((1, 0.5), [label]), "beside it", silk_clear((2.6, 0.5), [label]),
+          "on a silk line", silk_clear((2, 0.3), [line]), "off it", silk_clear((2, 0.6), [line]))
     print("through a pad", segment_box_distance((-5, 0), (5, 0), pad),
           "into a pad", segment_box_distance((-5, 0), (0, 0), pad),
           "past a pad", round(segment_box_distance((-5, 1), (5, 1), pad), 3))

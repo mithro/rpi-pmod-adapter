@@ -12,8 +12,9 @@
 #   scripts/kicad10.sh pcb            write rpi-pmod-adapter.kicad_pcb from
 #                                     the schematic's netlist and routes.json
 #                                     (scripts/make_pcb.py); tmp/pads.json too
-#   scripts/kicad10.sh route [args]   solve routes.json from tmp/pads.json with
-#                                     CP-SAT (scripts/route_pcb.py, on the host;
+#   scripts/kicad10.sh route [args]   write tmp/pads.json afresh, solve
+#                                     routes.json from it with CP-SAT
+#                                     (scripts/route_pcb.py, on the host;
 #                                     --seconds N for the improvement search),
 #                                     then run pcb again
 #   scripts/kicad10.sh pcb-check      DRC with schematic parity, then
@@ -74,10 +75,10 @@ case "${1:-}" in
     ;;
   route)
     shift
-    if [ ! -f tmp/pads.json ]; then
-      run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
-      run python3 scripts/make_pcb.py
-    fi
+    # The pads and the silk as the placement has them now, whatever
+    # routes.json holds: the routes are about to be replaced.
+    run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
+    run python3 scripts/make_pcb.py --pads-only
     uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
     ;;

@@ -39,17 +39,17 @@ def expected_nets() -> dict[str, set[tuple[str, str]]]:
         add(plug.vcc_net, *((plug.ref, p) for p in pinmap.PMOD_VCC), (plug.jumper, 1))
         add("GND", *((plug.ref, p) for p in pinmap.PMOD_GND))
         add("+3V3", (plug.jumper, 2))
-    add("+3V3", *(("J1", p) for p in pinmap.HEADER_3V3), ("U1", 8), ("R1", 1), ("R2", 1), ("R3", 1), ("C1", 1))
+    add("+3V3", *(("J1", p) for p in pinmap.HEADER_3V3), ("U1", 8), ("R1", 1), ("R2", 1), ("R3", 1))
     add("GND", *(("J1", p) for p in pinmap.HEADER_GND), ("U1", 1), ("U1", 2), ("U1", 3), ("U1", 4),
-        ("C1", 2), ("JP4", 2))
+        ("JP4", 2))
     return nets
 
 
 EXPECTED_PARTS = {
     "J1": ("40-pin header, 2x20 socket", "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"),
-    "J2": ("In Pmod (ui_in)", "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"),
-    "J3": ("Out Pmod (uo_out)", "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"),
-    "J4": ("Bidir Pmod (uio)", "TinyTapeout:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER"),
+    "J2": ("In Pmod (ui_in)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "J3": ("Out Pmod (uo_out)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "J4": ("Bidir Pmod (uio)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
     "JP1": ("VCC_IN to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP2": ("VCC_OUT to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP3": ("VCC_BIDIR to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
@@ -58,7 +58,6 @@ EXPECTED_PARTS = {
     "R1": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),
     "R2": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),
     "R3": ("1k", "Resistor_SMD:R_0603_1608Metric"),
-    "C1": ("100n", "Capacitor_SMD:C_0603_1608Metric"),
     "H1": ("M2.5", f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"),
     "H2": ("M2.5", f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"),
 }

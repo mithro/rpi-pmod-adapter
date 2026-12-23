@@ -115,6 +115,9 @@ class Placement(NamedTuple):
 PLUG_X = (GX(10), GX(28), GX(46))
 PLUG_ROW12_Y = GY(0)
 
+#: An 0603's pads are this far either side of its middle.
+R_PAD = 0.825
+
 PLACE = {
     # Flipped left-right and turned 90 puts pad 2 towards the plugs and
     # pad 39 towards x' 0, as on the Pi.
@@ -139,20 +142,22 @@ PLACE = {
     # socket at columns 20 to 23, two columns right of the ID_SD and
     # ID_SC pins (27 and 28, column 18) whose place on the front the
     # write-protect jumper takes, 1-4 (GND) in the lower row.  Its
-    # pull-ups stand one above another left of it, two rows apart as
-    # 0603 courtyards need, in the gap between JP1 and J3 where the
-    # 0.6 mm 3V3 comes up from the lane along the plug edge: pad 1
-    # (3V3) on column 16, the one line there a power track clears
-    # both pad fields on, pad 2 (the signal) to its left, away from
-    # the chip, so no signal is shut in between the 3V3 and the
-    # chip's row of GND pins.  The
+    # pull-ups stand upright left of it, pad 1 (3V3) below and pad 2
+    # (the signal) above, in the gap between JP1 and J3 where the
+    # 0.6 mm 3V3 comes up from the lane along the plug edge on column
+    # 16, the one line there a power track clears both pad fields
+    # on.  R1 and R2 stand side by side on columns 13 and 15, their
+    # 3V3 pads on a tee off that riser along row 4; R3 stands on the
+    # riser's top end, row 8.  Each signal leaves its pad straight up
+    # the pad's own column, towards the socket, and bends a step
+    # beyond it (route_pcb.py, STUB).  The
     # write-protect jumper on the front in the socket's
     # label bands under pins 27 and 28: pin 1 (WP) below, pin 2 (GND)
     # above, nearest the socket.
     "U1": Placement(GX(21.5), GY(10.05), 90, flip=True),
-    "R1": Placement(GX(15.35), GY(4), 180, flip=True),
-    "R2": Placement(GX(15.35), GY(6), 180, flip=True),
-    "R3": Placement(GX(15.35), GY(8), 180, flip=True),
+    "R1": Placement(GX(13), GY(4) + R_PAD, 90, flip=True),
+    "R2": Placement(GX(15), GY(4) + R_PAD, 90, flip=True),
+    "R3": Placement(GX(16), GY(8) + R_PAD, 90, flip=True),
     "JP4": Placement(GX(18), GY(11), 180),
 }
 
@@ -446,7 +451,8 @@ def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
         points = copper.chamfer(track["points"],
-                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side))
+                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
+                                copper.via_ends(track["points"], routes["vias"]))
         for pa, pb in zip(points, points[1:]):
             if not copper.segment_clear(net, pa, pb, width, boxes, edge_of, side):
                 raise SystemExit(f"{net} on {side} from {pa} to {pb} is not clear at {width} mm: route again")

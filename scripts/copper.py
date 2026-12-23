@@ -50,6 +50,9 @@ CHAMFER, HAIRPIN_CHAMFER, TURN_MIN = 0.635, 0.4, 20.0
 CUTS = (CHAMFER, 0.45, 0.3)
 #: A staircase's step this much longer than two cuts still runs into one diagonal.
 STUB_MAX = 0.25
+#: A track's last step onto a via is cut whole when it is no longer than
+#: this: the diagonal runs into the via itself (see chamfer's free ends).
+END_STEP_MAX = 2 * CHAMFER + STUB_MAX
 
 
 def is_power(net: str) -> bool:
@@ -173,15 +176,78 @@ def edge_distance(x: float, y: float, outline) -> float:
     return d
 
 
-def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
+def via_ends(points: list, vias) -> tuple[bool, bool]:
+    """Which ends of a track stand on a via (routes.json's vias)."""
+    at = {(round(v["x"], 3), round(v["y"], 3)) for v in vias}
+    return tuple((round(p[0], 3), round(p[1], 3)) in at for p in (points[0], points[-1]))
+
+
+def chamfer(points: list, clear=None, free: tuple[bool, bool] = (False, False)) -> list[tuple[float, float]]:
     """A polyline with every corner cut off: the path leaves each leg a
     little before the corner and joins the next a little after it, by
     the longest of CUTS whose diagonal clear(a, b) accepts (every one,
     without clear).  Collinear pieces are merged and zero-length ones
-    dropped."""
+    dropped.
+
+    An end that is free (the track's first point, its last) stands on a
+    via, which a track may enter at 45 degrees.  Cut the usual way, a
+    track whose last step turns onto the via would end in a diagonal and
+    then half a step straight into the via, a kink beside the ring.
+    There the last corner is cut by the whole step, so the diagonal runs
+    into the via's centre; along a staircase every second corner is cut
+    whole and the ones between not at all, which is the same diagonal
+    half a step along.  Where that diagonal is not clear the end is cut
+    the usual way."""
     pts = [tuple(p) for p in points]
     if len(pts) < 3:
         return pts
+    for ends in ((True, True), (False, True), (True, False)):
+        if all(f or not e for e, f in zip(ends, free)) and any(ends):
+            out = _chamfer(pts, clear, ends)
+            if out is not None:
+                return out
+    return _chamfer(pts, clear, (False, False))
+
+
+def _whole_cuts(lengths: list, turns: list, from_end: bool) -> dict[int, float] | None:
+    """Corner -> cut, for the corners that running a diagonal into the
+    track's end changes: the whole step, none, the whole step, ... back
+    along the staircase from that end.  None where the end's last step
+    does not turn onto it or the legs do not fit."""
+    n = len(turns)
+    leg = (lambda k: n - k) if from_end else (lambda k: k)             # the k-th leg from the end
+    corner = (lambda k: n - 1 - k) if from_end else (lambda k: k)      # the corner after it
+    cuts: dict[int, float] = {}
+    k = 0
+    while True:
+        if k >= n or not turns[corner(k)]:
+            return cuts or None
+        d = lengths[leg(k)]
+        if d > END_STEP_MAX or lengths[leg(k + 1)] < d - 1e-6:
+            return cuts or None
+        cuts[corner(k)] = d
+        left = lengths[leg(k + 1)] - d
+        if left > 1e-6:
+            # The next leg runs on: its far corner is cut the usual way
+            # from what is left of it, or the leg is too short for that.
+            if k + 1 < n and turns[corner(k + 1)]:
+                if left < CHAMFER - 1e-6:
+                    return None
+                cuts[corner(k + 1)] = -min(CHAMFER, left / 2)          # negative: at most, not exactly
+            return cuts
+        if k + 1 >= n:
+            return cuts
+        if turns[corner(k + 1)] != -turns[corner(k)]:
+            return None                    # not a staircase: the leg is all cut away at a hairpin
+        cuts[corner(k + 1)] = 0.0
+        k += 2
+        if k >= n or turns[corner(k)] != -turns[corner(k - 1)] or lengths[leg(k)] > END_STEP_MAX:
+            return cuts                    # the staircase ends: the usual cut from here
+
+
+def _chamfer(pts: list, clear, ends: tuple[bool, bool]) -> list[tuple[float, float]] | None:
+    """chamfer() with a diagonal run into each of the ends asked for;
+    None where one of them cannot be."""
     legs = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
     lengths = [math.hypot(*v) for v in legs]
     turns = []     # at each interior point: +1/-1 for a turn, 0 for straight on
@@ -213,13 +279,33 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
             if lengths[other] - taken >= CHAMFER + stub - 1e-6:
                 most_at[corner] = CHAMFER + stub
                 break
+    whole: dict[int, float] = {}
+    for from_end, wanted in ((False, ends[0]), (True, ends[1])):
+        if not wanted:
+            continue
+        cuts = _whole_cuts(lengths, turns, from_end)
+        if cuts is None or any(i in whole for i in cuts):
+            return None
+        whole.update(cuts)
+    for i, d in whole.items():
+        if d < 0:
+            most_at[i] = min(most_at[i], -d)
+    whole = {i: d for i, d in whole.items() if d >= 0}
     out = [pts[0]]
     for i, turn in enumerate(turns):
         corner = pts[i + 1]
-        if not turn:
+        if not turn or whole.get(i) == 0.0:
             out.append(corner)
             continue
         u, v = legs[i], legs[i + 1]
+        if i in whole:
+            d = whole[i]
+            a = (corner[0] - u[0] / lengths[i] * d, corner[1] - u[1] / lengths[i] * d)
+            b = (corner[0] + v[0] / lengths[i + 1] * d, corner[1] + v[1] / lengths[i + 1] * d)
+            if clear is not None and not clear(a, b):
+                return None
+            out.extend((a, b))
+            continue
         most = most_at[i]
         for d in (most, *(c for c in CUTS if c < most)):
             a = (corner[0] - u[0] / lengths[i] * d, corner[1] - u[1] / lengths[i] * d)
@@ -279,3 +365,11 @@ if __name__ == "__main__":
                        ("hairpin", [(0, 0), (2.54, 0), (2.54, 1.27), (0, 1.27)]),
                        ("onto a pad", [(0, 0), (0, 2.54), (0.1, 3.81)])):
         print(name, [(round(x, 3), round(y, 3)) for x, y in chamfer(path)])
+    # Onto a via: the last corner cut whole, the staircase half a step along.
+    for name, path in (("corner onto a via", [(0, 0), (2.54, 0), (2.54, 1.27)]),
+                       ("staircase onto a via", [(0, 0), (1.27, 0), (1.27, 1.27), (2.54, 1.27), (2.54, 2.54), (3.81, 2.54)]),
+                       ("between two vias", [(0, 0), (1.27, 0), (1.27, 1.27), (2.54, 1.27)]),
+                       ("straight onto a via", [(0, 0), (1.27, 0), (1.27, 3.81)]),
+                       ("hairpin onto a via", [(0, 0), (2.54, 0), (2.54, 1.27), (1.27, 1.27)])):
+        both = name.startswith("between")
+        print(name, [(round(x, 3), round(y, 3)) for x, y in chamfer(path, None, (both, True))])

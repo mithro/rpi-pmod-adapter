@@ -94,8 +94,13 @@ ROWS = range(-4, 19)
 HOLE_CLEARANCE = 0.25
 #: A pad is on its cell if its centre is within this of the cell's.
 ON_GRID = 0.15
-#: An SMD pad may sit this far off its cell and reach it by a stub.
-STUB = 0.7
+#: An SMD pad may sit this far off its cell and reach it by a stub.  A
+#: pad off the grid along its part's length (a 0603's signal pad, 0.38
+#: mm from one column and 0.89 from the next) takes the cell on the
+#: side away from the part's body, and the track runs straight on from
+#: there for a step: it comes into the pad square on and on its centre
+#: line, and bends a step out, not on the pad's edge under the body.
+STUB = 0.9
 #: The socket: its pads of one net are joined on the Pi, not here.
 SOCKET = "J1"
 #: How many columns beyond its pads' span a two-pad net may wander.
@@ -219,6 +224,8 @@ class Grid:
                 if d < EDGE_CLEARANCE + VIA / 2 + MARGIN:
                     self.no_via.add((c, r))
 
+        # Where each SMD part's body is: its courtyard's middle.
+        self.bodies = {c["ref"]: ((c["x0"] + c["x1"]) / 2, (c["y0"] + c["y1"]) / 2) for c in data.get("courtyards", [])}
         for pad in data["pads"]:
             self.add_pad(pad)
         self.boxes = [copper_pad_box(pad) for pad in data["pads"]]
@@ -258,11 +265,29 @@ class Grid:
             self.terminals[net].append({"node": ("P", c, r), "x": pad["x"], "y": pad["y"], "layer": None,
                                         "ref": pad["ref"], "pad": pad["pad"]})
         elif net:
+            (layer,) = pad["layers"]
+            lead = None
+            if off > ON_GRID and pad["ref"] in self.bodies:
+                # Off the grid: the cell on the far side from the body,
+                # along whichever axis the pad is off it, and straight on.
+                bx, by = self.bodies[pad["ref"]]
+                dx, dy = pad["x"] - gx(c), pad["y"] - gy(r)
+                if abs(dx) > ON_GRID and abs(dy) <= ON_GRID:
+                    lead = (1 if pad["x"] > bx else -1, 0)
+                    c = (math.ceil if lead[0] > 0 else math.floor)((pad["x"] - COL0) / PITCH)
+                elif abs(dy) > ON_GRID and abs(dx) <= ON_GRID:
+                    lead = (0, 1 if pad["y"] > by else -1)
+                    r = (math.ceil if lead[1] > 0 else math.floor)((pad["y"] - ROW0) / PITCH)
+                off = math.hypot(pad["x"] - gx(c), pad["y"] - gy(r))
             if off > STUB:
                 raise SystemExit(f"{pad['ref']} pad {pad['pad']} is {off:.2f} from a cell, past a stub's reach")
-            (layer,) = pad["layers"]
             self.terminals[net].append({"node": (layer, c, r), "x": pad["x"], "y": pad["y"], "layer": layer,
-                                        "ref": pad["ref"], "pad": pad["pad"]})
+                                        "ref": pad["ref"], "pad": pad["pad"], "lead": lead})
+            if lead:
+                # The stub's cell is the pad's net's, like the pad's own.
+                for reserved in (self.reserved, self.power_reserved):
+                    reserved[(layer, c, r)] = net if reserved.get((layer, c, r), net) == net else ""
+                self.no_via.add((c, r))
         # Cells a track could not sit in without touching the pad's copper
         # are the pad's net's alone; a hole keeps its clearance from both
         # layers; a via needs more room than a track.
@@ -373,6 +398,9 @@ def net_graph(grid: Grid, net: str) -> tuple[set, set, list, int]:
         n = (layer, c, r)
         return n if n in nodes else None
 
+    # A pad that leads out (Grid.add_pad): its cell's one edge is straight on.
+    leads = {t["node"]: (t["node"][0], t["node"][1] + t["lead"][0], t["node"][2] + t["lead"][1])
+             for t in terms if t.get("lead")}
     edges = set()
     for layer in LAYERS:
         for c in COLS:
@@ -381,6 +409,9 @@ def net_graph(grid: Grid, net: str) -> tuple[set, set, list, int]:
                 if a is None:
                     continue
                 for dc, dr in ((1, 0), (0, 1)):
+                    far = (layer, c + dc, r + dr)
+                    if leads.get(a, far) != far or leads.get(far, a) != a:
+                        continue       # a leading pad's cell: only straight on from it
                     if dr and is_power(net) and cell_xy(c, r, True)[0] != cell_xy(c, r + dr, True)[0]:
                         continue       # the power column changes x here: no straight on
                     if dc and is_power(net) and r == POWER_LANE + 1:

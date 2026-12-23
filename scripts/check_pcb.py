@@ -98,19 +98,19 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
 #: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
-#: socket's body, its pull-ups in a column left of it, and WP's jumper on the
+#: socket's body, its pull-ups upright left of it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (28.745, 18.1635, 90),
-    "R1": (20.9345, 10.48, 180), "R2": (20.9345, 13.02, 180), "R3": (20.9345, 15.56, 180),
+    "R1": (17.95, 11.305, 90), "R2": (20.49, 11.305, 90), "R3": (21.76, 16.385, 90),
     "JP4": (24.30, 19.37, 180),
 }
 BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
-CLUSTER = (19.4, 32.8, 9.7, 23.8)
+CLUSTER = (17.0, 32.8, 9.7, 23.8)
 GAPS = {"JP1": (PLUG_END_X["J2"], 24.30), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
@@ -569,7 +569,8 @@ def expected_segments(routes, fps, chain) -> list:
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
         points = copper.chamfer(track["points"],
-                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side))
+                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
+                                copper.via_ends(track["points"], routes["vias"]))
         for a, b in zip(points, points[1:]):
             if not copper.segment_clear(net, a, b, width, boxes, edge_of, side):
                 fail(f"{ROUTES.name}'s {net} on {side} from {_k(a)} to {_k(b)} is not clear at {width} mm")

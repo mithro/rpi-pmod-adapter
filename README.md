@@ -1,247 +1,308 @@
 # RPi Pmod adapter
 
 A Raspberry Pi HAT that sits on the Pi's 40-pin header and presents three
-Pmod plugs, one for each Tiny Tapeout bank, so the Pi can emulate the Pmod
-peripherals a Tiny Tapeout design talks to.  It plugs sideways into a Tiny
-Tapeout demoboard or a Digilent Arty A7: its plugs are 22.86 mm (0.9 in)
-apart, the pitch the Pmod specification sets between a host's ports, so
-three hosts in a row take all three plugs at once.
+Pmod plugs, one for each Tiny Tapeout bank.  The plugs go straight into
+the Pmod ports of a Tiny Tapeout demoboard or a Digilent Arty A7.
 
 ![The board from above](images/pcb-top.png)
 
-![The board, isometric](images/pcb-iso.png)
+- [Pin map](#pin-map): which Pi pin is which signal.
+- [Using a board](#using-a-board): fitting one to a Pi and a host.
+- [Getting boards made](#getting-boards-made): ordering from a board house.
 
-- [How it works](#how-it-works): the plugs, the jumpers, the silk screen,
-  the ID EEPROM and the pin map.
-- [Getting one made](#getting-one-made): the parts, the board and the
-  Gerbers.
-- [For developers](#for-developers): the scripts that generate and check
-  everything.
-
-## How it works
+## Pin map
 
 - The Pi is the peripheral: it plays the Pmod devices a Tiny Tapeout
   design expects, so each plug carries one Tiny Tapeout bank, bit for bit.
-- Bits 0 to 3 of a bank are on Pmod pins 1 to 4 and bits 4 to 7 on pins 7
-  to 10; pins 5 and 11 are GND and pins 6 and 12 are VCC, as on every Pmod.
-- Every GPIO from 4 to 27 carries one bit; GPIO 0 and 1 are the HAT ID
-  EEPROM's bus and GPIO 2 and 3 are left open.
-- The Pi's 5V pins are not connected; the board takes its 3V3 from the
-  Pi's pins 1 and 17.
+- Every GPIO from 4 to 27 carries one bit.
 
-### The three plugs
+| Plug          | Bank          | Driver |
+|---------------|---------------|--------|
+| J2 In Pmod    | `ui_in[7:0]`  | Pi     |
+| J3 Out Pmod   | `uo_out[7:0]` | chip   |
+| J4 Bidir Pmod | `uio[7:0]`    | either |
 
-| Plug | Silk title             | Tiny Tapeout bank | Data flow             | Pmod pins 1-4 (bits 0-3) | Pmod pins 7-10 (bits 4-7) | VCC jumper |
-|------|------------------------|-------------------|-----------------------|--------------------------|---------------------------|------------|
-| J2   | `In Pmod ui_in (ui)`   | `ui_in[7:0]`      | Pi drives, chip reads | GPIO 16, 17, 18, 14      | GPIO 19, 20, 21, 4        | JP1        |
-| J3   | `Out Pmod uo_out (uo)` | `uo_out[7:0]`     | chip drives, Pi reads | GPIO 5, 22, 23, 24       | GPIO 15, 25, 26, 27       | JP2        |
-| J4   | `Bidir Pmod uio (io)`  | `uio[7:0]`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 12, 13, 6, 7         | JP3        |
+In the tables below, `Pi` is the pin number on the Pi's 40-pin header and
+`Pmod` is the plug and its Pmod pin.
 
-- The GPIOs are chosen so the Pi's hardware blocks land where they help:
-  the SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) on the QSPI flash and
-  PSRAM signals, the two hardware UARTs on the Tiny Tapeout UART0 and
-  UART1 signals, and each bank inside one PIO window on the Pi 5.
-- [docs/pin-map.md](docs/pin-map.md) has the full tables: the header pin
-  by pin, every Pmod pin, and one table per emulated device.
+### In Pmod (J2)
 
-![The three Pmod connectors, pin by pin](docs/pin-map/pmod-connectors.svg)
+| Pmod  | Signal     | GPIO   | Pi |
+|-------|------------|--------|----|
+| J2-1  | `ui_in[0]` | GPIO16 | 36 |
+| J2-2  | `ui_in[1]` | GPIO17 | 11 |
+| J2-3  | `ui_in[2]` | GPIO18 | 12 |
+| J2-4  | `ui_in[3]` | GPIO14 | 8  |
+| J2-5  | GND        |        |    |
+| J2-6  | VCC        |        |    |
+| J2-7  | `ui_in[4]` | GPIO19 | 35 |
+| J2-8  | `ui_in[5]` | GPIO20 | 38 |
+| J2-9  | `ui_in[6]` | GPIO21 | 40 |
+| J2-10 | `ui_in[7]` | GPIO4  | 7  |
+| J2-11 | GND        |        |    |
+| J2-12 | VCC        |        |    |
 
-### The jumpers
+### Out Pmod (J3)
 
-All four are 2-pin headers, open unless you fit a shunt.  Leave JP1 to
-JP3 open unless you mean to tie a host's Pmod VCC to the Pi's 3V3, for a
-host that does not power its own Pmod VCC pins; with two live supplies on
-one rail, keep it open.
+| Pmod  | Signal      | GPIO   | Pi |
+|-------|-------------|--------|----|
+| J3-1  | `uo_out[0]` | GPIO5  | 29 |
+| J3-2  | `uo_out[1]` | GPIO22 | 15 |
+| J3-3  | `uo_out[2]` | GPIO23 | 16 |
+| J3-4  | `uo_out[3]` | GPIO24 | 18 |
+| J3-5  | GND         |        |    |
+| J3-6  | VCC         |        |    |
+| J3-7  | `uo_out[4]` | GPIO15 | 10 |
+| J3-8  | `uo_out[5]` | GPIO25 | 22 |
+| J3-9  | `uo_out[6]` | GPIO26 | 37 |
+| J3-10 | `uo_out[7]` | GPIO27 | 13 |
+| J3-11 | GND         |        |    |
+| J3-12 | VCC         |        |    |
 
-| Jumper | Where                                  | Fitted                                                | Open (no shunt)                                               |
-|--------|----------------------------------------|-------------------------------------------------------|---------------------------------------------------------------|
-| JP1    | Beside the In Pmod, on its VCC side    | J2's VCC pins (6 and 12) are fed from the Pi's 3V3    | J2's VCC pins connect to nothing on this board                |
-| JP2    | Beside the Out Pmod, on its VCC side   | J3's VCC pins are fed from the Pi's 3V3               | J3's VCC pins connect to nothing on this board                |
-| JP3    | Beside the Bidir Pmod, on its VCC side | J4's VCC pins are fed from the Pi's 3V3               | J4's VCC pins connect to nothing on this board                |
-| JP4    | On the front, in the socket's label bands at pins 27 and 28 | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
+### Bidir Pmod (J4)
 
-- Each plug's VCC pins reach the Pi's 3V3 only through its own jumper, so
-  a host's 3V3 and the Pi's never meet unless you fit the shunt.
-- On each VCC jumper, the pin labelled `VCC`, the one further from the
-  plug edge in line with the plug's pins 7 to 12, is the plug's VCC; the
-  pin labelled `3V3`, nearest the plug edge, is the Pi's.
+| Pmod  | Signal   | GPIO   | Pi |
+|-------|----------|--------|----|
+| J4-1  | `uio[0]` | GPIO8  | 24 |
+| J4-2  | `uio[1]` | GPIO10 | 19 |
+| J4-3  | `uio[2]` | GPIO9  | 21 |
+| J4-4  | `uio[3]` | GPIO11 | 23 |
+| J4-5  | GND      |        |    |
+| J4-6  | VCC      |        |    |
+| J4-7  | `uio[4]` | GPIO12 | 32 |
+| J4-8  | `uio[5]` | GPIO13 | 33 |
+| J4-9  | `uio[6]` | GPIO6  | 31 |
+| J4-10 | `uio[7]` | GPIO7  | 26 |
+| J4-11 | GND      |        |    |
+| J4-12 | VCC      |        |    |
 
-### The silk screen
+### By header pin
 
-- `G16` at a plug pad means Pi GPIO 16; the labels sit below the pin 1-6
-  row and above the pin 7-12 row, with the plug's title above both.
-- Under the socket are two bands of upright text, one per socket row:
-  the nearer band names the even pins (2 to 40) and the farther the odd
-  (1 to 39), as the legend at the right end says.
-- A socket label is the Tiny Tapeout signal the Pi's pin carries, `ui0`,
-  `uo0` or `io0` for bit 0 of `ui_in`, `uo_out` or `uio`, or its rail;
-  `nc` is a pin the board leaves open.
-- Every `GND` label is knocked out of a solid block, and every `VCC`,
-  `3V3` or `5V` label is boxed, so the rails stand out from the signals.
-- The version on the front is the output of `git describe` for the commit
-  the board was exported from; `-dirty` on the end means a tracked file
-  other than a render was modified at export (`scripts/describe.py`).
-- On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
-  board's title to its right.
+`Name` is the Pi's own name for the pin; `open` is a pin the board does
+not connect.
 
-### Pmod orientation
+| Signal      | Name          | Pi | Pi | Name            | Signal      |
+|-------------|---------------|----|----|-----------------|-------------|
+| 3V3         | 3V3           | 1  | 2  | 5V              | open        |
+| open        | GPIO2/SDA     | 3  | 4  | 5V              | open        |
+| open        | GPIO3/SCL     | 5  | 6  | GND             | GND         |
+| `ui_in[7]`  | GPIO4/GPCLK0  | 7  | 8  | GPIO14/TXD      | `ui_in[3]`  |
+| GND         | GND           | 9  | 10 | GPIO15/RXD      | `uo_out[4]` |
+| `ui_in[1]`  | GPIO17        | 11 | 12 | GPIO18/PCM_CLK  | `ui_in[2]`  |
+| `uo_out[7]` | GPIO27        | 13 | 14 | GND             | GND         |
+| `uo_out[1]` | GPIO22        | 15 | 16 | GPIO23          | `uo_out[2]` |
+| 3V3         | 3V3           | 17 | 18 | GPIO24          | `uo_out[3]` |
+| `uio[1]`    | GPIO10/MOSI   | 19 | 20 | GND             | GND         |
+| `uio[2]`    | GPIO9/MISO    | 21 | 22 | GPIO25          | `uo_out[5]` |
+| `uio[3]`    | GPIO11/SCLK   | 23 | 24 | GPIO8/CE0       | `uio[0]`    |
+| GND         | GND           | 25 | 26 | GPIO7/CE1       | `uio[7]`    |
+| ID_SD       | GPIO0/ID_SD   | 27 | 28 | GPIO1/ID_SC     | ID_SC       |
+| `uo_out[0]` | GPIO5         | 29 | 30 | GND             | GND         |
+| `uio[6]`    | GPIO6         | 31 | 32 | GPIO12/PWM0     | `uio[4]`    |
+| `uio[5]`    | GPIO13/PWM1   | 33 | 34 | GND             | GND         |
+| `ui_in[4]`  | GPIO19/PCM_FS | 35 | 36 | GPIO16          | `ui_in[0]`  |
+| `uo_out[6]` | GPIO26        | 37 | 38 | GPIO20/PCM_DIN  | `ui_in[5]`  |
+| GND         | GND           | 39 | 40 | GPIO21/PCM_DOUT | `ui_in[6]`  |
 
-- The plugs hang under the board, so the row nearest the plug edge is
-  the upper row at the host, where the Pmod specification puts pins 1 to
-  6.
-- Pin 1 is the square pad at the left end of that row seen from above,
-  and VCC (pins 6 and 12) is at the right end, beside the plug's jumper,
-  as the specification's figures draw a host's port.
-- The plugs are 22.86 mm (0.9 in) apart centre to centre, the pitch the
-  specification sets between host ports along a board edge, which is
-  where the demoboard's hosts are and, to within 0.06 mm in the model,
-  the Arty's.
-
-### The HAT ID EEPROM
-
-- U1 is a CAT24C32, a 32 kbit I2C EEPROM, answering at address 0x50 on
-  ID_SD and ID_SC (GPIO 0 and 1, header pins 27 and 28).
-- R1 and R2 (3.9k) pull ID_SD and ID_SC up to 3V3 and R3 (1k) pulls WP
-  up, so the EEPROM is write-protected unless JP4 is fitted.
-- The chip and its resistors are on the back, just below the socket's
-  body; JP4 is on the front where pins 27 and 28 would be labelled.
-- What to write into the EEPROM is not part of this repository.
-
-### The 40-pin header
-
-Each side of the diagram reads, from the outside in: the Tiny Tapeout
-signal, its direction, what the Pi 5 and the Pi 4 can do on that pin,
-then the GPIO number and the header pin.
-
-![Legend](docs/pin-map/legend.svg)
 
 ![40-pin header](docs/pin-map/40-pin-header.svg)
 
-The per-device tables in [docs/pin-map.md](docs/pin-map.md) show which
-Pi pins play each Pmod device:
+![Legend](docs/pin-map/legend.svg)
 
-| Device                                                                                                  | Plugs      |
-|---------------------------------------------------------------------------------------------------------|------------|
-| [UART0](docs/pin-map/device-uart0.svg), [UART1](docs/pin-map/device-uart1.svg)                          | In and Out |
-| [UART2](docs/pin-map/device-uart2.svg), [UART3](docs/pin-map/device-uart3.svg)                          | Bidir      |
-| [SPI Alt](docs/pin-map/device-spi-alt.svg)                                                              | In and Out |
-| [SPI Top Row](docs/pin-map/device-spi-top-row.svg), [SPI Bot Row](docs/pin-map/device-spi-bot-row.svg) | Bidir      |
-| [Game Pad](docs/pin-map/device-game-pad.svg)                                                            | In         |
-| [VGA](docs/pin-map/device-vga.svg)                                                                      | Out        |
-| [QSPI Flash and PSRAM](docs/pin-map/device-qspi-flash-and-psram.svg)                                    | Bidir      |
-| [Digilent pmodsf3](docs/pin-map/device-digilent-pmodsf3.svg)                                            | Bidir      |
-| [Digilent I2C Pmod](docs/pin-map/device-digilent-i2c-pmod.svg)                                          | Bidir      |
+![The three Pmod connectors, pin by pin](docs/pin-map/pmod-connectors.svg)
 
-### Where it sits
+### By Pmod device
 
-- The socket stands on the Pi's header, so the adapter's underside is
-  about 11 mm above the Pi: the socket's 8.5 mm and the header's 2.54 mm,
-  as `scripts/make_models.py` models it.
-- The plugs go into three neighbouring Pmod hosts of the board beside the
-  Pi; on an Arty A7 the model puts the Arty's top face about 2.7 mm above
-  the Pi's.
-- The two mounting holes land on the Pi's holes beside the header.
+Each link is a diagram of the Pi pins that play that device;
+[docs/pin-map.md](docs/pin-map.md) shows them all on one page.
+
+| Device                 | Plug    |
+|------------------------|---------|
+| [UART0]                | In, Out |
+| [UART1]                | In, Out |
+| [SPI Alt]              | In, Out |
+| [Game Pad]             | In      |
+| [VGA]                  | Out     |
+| [UART2]                | Bidir   |
+| [UART3]                | Bidir   |
+| [SPI Top Row]          | Bidir   |
+| [SPI Bot Row]          | Bidir   |
+| [Digilent pmodsf3]     | Bidir   |
+| [QSPI Flash and PSRAM] | Bidir   |
+| [Digilent I2C Pmod]    | Bidir   |
+
+[UART0]: docs/pin-map/device-uart0.svg
+[UART1]: docs/pin-map/device-uart1.svg
+[SPI Alt]: docs/pin-map/device-spi-alt.svg
+[Game Pad]: docs/pin-map/device-game-pad.svg
+[VGA]: docs/pin-map/device-vga.svg
+[UART2]: docs/pin-map/device-uart2.svg
+[UART3]: docs/pin-map/device-uart3.svg
+[SPI Top Row]: docs/pin-map/device-spi-top-row.svg
+[SPI Bot Row]: docs/pin-map/device-spi-bot-row.svg
+[Digilent pmodsf3]: docs/pin-map/device-digilent-pmodsf3.svg
+[QSPI Flash and PSRAM]: docs/pin-map/device-qspi-flash-and-psram.svg
+[Digilent I2C Pmod]: docs/pin-map/device-digilent-i2c-pmod.svg
+
+The GPIOs are chosen so the Pi's hardware blocks land where they help:
+
+- The SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) is on the QSPI flash
+  and PSRAM signals.
+- The two hardware UARTs are on the Tiny Tapeout UART0 and UART1 signals.
+- Each bank sits inside one PIO window on the Pi 5.
+
+## Using a board
 
 ![The board on a Pi 4B and an Arty A7](images/assembly-iso.png)
+
+### Fitting it
+
+1. Push the 2x20 socket under the board onto the Pi's 40-pin header, pin
+   1 on pin 1; the two mounting holes land on the Pi's holes beside the
+   header.
+2. Leave JP1, JP2 and JP3 open unless the host does not power its own
+   Pmod VCC pins (see [Jumpers](#jumpers)).
+3. Push the three plugs into three neighbouring Pmod ports of the board
+   beside the Pi.
+
+| Fact                     | Value       |
+|--------------------------|-------------|
+| Plug pitch               | 22.86 mm    |
+| Board underside above Pi | about 11 mm |
+| Mounting screws          | M2.5        |
+| Arty A7 ports (as drawn) | JB, JC, JD  |
+
+- Pin 1 of each plug is the square pad, at the left end of the row
+  nearest the plug edge seen from above; VCC (pins 6 and 12) is at the
+  right end, beside the plug's jumper.
+- At a plug pad, a label such as `G16` means Pi GPIO 16.
+- The version on the front says which commit the board was made from.
 
 ![Along the header from the pin-1 end: Pi, adapter, Arty](images/assembly-end.png)
 
 ![The plugs in the Arty's hosts](images/assembly-plugs.png)
 
-## Getting one made
+### Jumpers
 
-### Parts
+All four are 2-pin headers, open unless you fit a shunt.
 
-| Ref        | Part                                                                                | Footprint                                                                  | Side  | Qty |
-|------------|-------------------------------------------------------------------------------------|----------------------------------------------------------------------------|-------|-----|
-| J1         | 2x20 socket, 2.54 mm pitch, for the Pi's header                                     | `PinSocket_2x20_P2.54mm_Vertical`                                          | under | 1   |
-| J2, J3, J4 | 2x6 right-angle Pmod plug (the Tiny Tapeout library's Amphenol 10129382-912001BLF)  | `PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered` (this project's)  | under | 3   |
-| JP1 to JP4 | 1x2 pin header, 2.54 mm pitch, with a shunt                                         | `PinHeader_1x02_P2.54mm_Vertical`                                          | top   | 4   |
-| U1         | CAT24C32 I2C EEPROM                                                                 | `SOIC-8_3.9x4.9mm_P1.27mm`                                                 | back  | 1   |
-| R1, R2     | 3.9k resistor                                                                       | `R_0603_1608Metric`                                                        | back  | 2   |
-| R3         | 1k resistor                                                                         | `R_0603_1608Metric`                                                        | back  | 1   |
-| H1, H2     | 2.75 mm unplated hole for an M2.5 screw                                             | `MountingHole_2.75mm_M2.5_Land6.2` (this project's)                        |       | 2   |
+| Ref | For    | Fitted   | Open            |
+|-----|--------|----------|-----------------|
+| JP1 | J2 VCC | Pi 3V3   | unconnected     |
+| JP2 | J3 VCC | Pi 3V3   | unconnected     |
+| JP3 | J4 VCC | Pi 3V3   | unconnected     |
+| JP4 | EEPROM | writable | write-protected |
 
-- "Under" means the part's body hangs below the board; the socket and the
-  plugs are through-hole, the EEPROM and the resistors are surface-mount
-  on the back, and the jumpers stand on top.
-- The project's own footprints are in `rpi-pmod-adapter.pretty`; the
-  others are KiCad's.
+- Fit JP1 to JP3 only for a host that does not power its own Pmod VCC
+  pins.
+- With a host that does, keep them open: a shunt would tie the host's
+  3V3 to the Pi's.
+- Each jumper sits beside its plug, on the plug's VCC side; JP4 is on the
+  front, by the socket's pins 27 and 28.
 
-### The board
+### Power
 
-| Fact           | Value                                                                                         |
-|----------------|-----------------------------------------------------------------------------------------------|
-| Outline        | 65.65 x 29.5 mm, rounded corners: 0.65 mm over the HAT's 65 mm width, with no tab             |
-| Layers         | 2, 1.6 mm thick                                                                               |
-| Signal tracks  | 0.25 mm                                                                                       |
-| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), necked to 0.38 mm beside the 1.7 mm header pads, 0.25 mm in the last resort |
-| Vias           | 0.8 mm on a 0.4 mm drill                                                                      |
-| Clearance      | 0.2 mm copper to copper, 0.5 mm copper to edge                                                |
-| Mounting holes | 2.75 mm, unplated, on the Pi's two holes beside the header, with the HAT's 6.2 mm keep-out round each for a standoff |
+| Net | Pi pins                      | State     |
+|-----|------------------------------|-----------|
+| 3V3 | 1, 17                        | connected |
+| 5V  | 2, 4                         | open      |
+| GND | 6, 9, 14, 20, 25, 30, 34, 39 | connected |
+
+- The Pi's 3V3 feeds the ID EEPROM and its pull-ups, and a plug's VCC
+  pins only through that plug's jumper.
+- Pmod pins 5 and 11 are GND and pins 6 and 12 are VCC, as on every Pmod.
+
+### ID EEPROM
+
+| Fact          | Value         |
+|---------------|---------------|
+| Part          | CAT24C32      |
+| Size          | 32 kbit       |
+| Bus           | I2C           |
+| Address       | 0x50          |
+| ID_SD         | GPIO0, pin 27 |
+| ID_SC         | GPIO1, pin 28 |
+| Write protect | on, JP4 open  |
+
+- Fit a shunt on JP4 to let the Pi write the EEPROM.
+- What to write into the EEPROM is not part of this repository.
+
+## Getting boards made
 
 ![The board from below](images/pcb-bottom.png)
 
-![The board side-on](images/pcb-side.png)
-
 ### Gerbers
 
-The board is exported with KiCad 10's `kicad-cli`, which
-`scripts/kicad10.sh` runs in KiCad's Docker image (`kicad/kicad:10.0-full`).
+The repository holds no Gerbers; export them from the commit you want
+made.  You need `git`, Docker (the `kicad/kicad:10.0-full` image) and
+`uv`.
 
 ```sh
-scripts/kicad10.sh gerbers      # Gerbers and drill files into tmp/gerbers/
+scripts/kicad10.sh gerbers
 ```
 
-That runs these two commands; run them yourself to change the layers or
-the drill format (`scripts/kicad10.sh -- pcb export gerbers --help` lists
-the options):
+That writes these into `tmp/gerbers/`; send the board house all of them.
 
-```sh
-scripts/kicad10.sh -- pcb export gerbers -D "GIT_DESCRIBE=$(uv run --no-project python -I scripts/describe.py)" \
-    -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
-    -o tmp/gerbers/ rpi-pmod-adapter.kicad_pcb
-scripts/kicad10.sh -- pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \
-    -o tmp/gerbers/ rpi-pmod-adapter.kicad_pcb
-```
+| File                                | Holds             |
+|-------------------------------------|-------------------|
+| `rpi-pmod-adapter-F_Cu.gtl`         | front copper      |
+| `rpi-pmod-adapter-B_Cu.gbl`         | back copper       |
+| `rpi-pmod-adapter-F_Mask.gts`       | front solder mask |
+| `rpi-pmod-adapter-B_Mask.gbs`       | back solder mask  |
+| `rpi-pmod-adapter-F_Silkscreen.gto` | front silk        |
+| `rpi-pmod-adapter-B_Silkscreen.gbo` | back silk         |
+| `rpi-pmod-adapter-F_Paste.gtp`      | front paste       |
+| `rpi-pmod-adapter-B_Paste.gbp`      | back paste        |
+| `rpi-pmod-adapter-Edge_Cuts.gm1`    | outline           |
+| `rpi-pmod-adapter-PTH.drl`          | plated holes      |
+| `rpi-pmod-adapter-NPTH.drl`         | unplated holes    |
+| `rpi-pmod-adapter-PTH-drl_map.gbr`  | plated hole map   |
+| `rpi-pmod-adapter-NPTH-drl_map.gbr` | unplated hole map |
+| `rpi-pmod-adapter-job.gbrjob`       | Gerber job file   |
 
-- The front silk holds the text variable `${GIT_DESCRIBE}`, so every
-  export must define it, as above, or the board says `${GIT_DESCRIBE}`;
-  the script already does this for the DRC and the renders.
-- In the KiCad GUI, set it under Board Setup, Text Variables before
-  plotting.
-- The repository holds no Gerbers: export them from the commit you want
-  made, and the version on the silk will say which one that was.
+- The script puts the commit's `git describe` on the front silk, so each
+  board says which commit it was made from.
+- The drill files are Excellon.
 
-## For developers
+### Order form
 
-The schematic, the symbol library and the board are generated: change
-`scripts/pinmap.py`, `scripts/make_schematic.py`, `scripts/make_pcb.py`
-or `scripts/labels.py`, not the `.kicad_sch` or `.kicad_pcb`.  Each
-script's docstring says what it does in full.
+| Field          | Value           |
+|----------------|-----------------|
+| Layers         | 2               |
+| Size           | 65.65 x 29.5 mm |
+| Thickness      | 1.6 mm          |
+| Corner radius  | 1.5 mm          |
+| Min track      | 0.25 mm         |
+| Min spacing    | 0.2 mm          |
+| Copper to edge | 0.5 mm          |
+| Via pad        | 0.8 mm          |
+| Min drill      | 0.4 mm          |
+| Plated holes   | 105             |
+| Unplated holes | 2 x 2.75 mm     |
 
-| Command                         | What it does                                                                                                              |
-|---------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| `scripts/kicad10.sh schematic`  | Writes `rpi-pmod-adapter.kicad_sch` and `.kicad_sym` from the pin map (`make_schematic.py`)                               |
-| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`) and the pin map against the docs (`check_pinmap_docs.py`) |
-| `scripts/kicad10.sh images`     | `images/schematic.svg`                                                                                                    |
-| `scripts/kicad10.sh pcb`        | Writes `rpi-pmod-adapter.kicad_pcb` from the netlist and `routes.json` (`make_pcb.py`)                                    |
-| `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
-| `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
-| `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
-| `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
-| `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
-| `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
-| `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |
+- The repository does not set a surface finish, a copper weight or a
+  solder-mask colour: choose them on the order form.
+- The repository holds no BOM or placement file for an assembly service.
 
-- `git submodule update --init` after cloning: the Pmod plug's symbol
-  comes from the `tinytapeout-kicad-libs` submodule (its footprint is
-  this project's own, in `rpi-pmod-adapter.pretty`).
-- The pin-map diagrams are drawn by
-  [docs/pin-map/index.html](docs/pin-map/index.html), which holds the pin
-  map as data; `docs/pin-map.md` says how to re-export the SVG files.
+### Parts
 
-![The schematic](images/schematic.svg)
+| Ref        | # | Part        | Value or type  | Mount        | Side  |
+|------------|---|-------------|----------------|--------------|-------|
+| J1         | 1 | 2x20 socket | 2.54 mm pitch  | through-hole | under |
+| J2, J3, J4 | 3 | 2x6 plug    | right-angle    | through-hole | under |
+| JP1 to JP4 | 4 | 1x2 header  | 2.54 mm pitch  | through-hole | top   |
+| U1         | 1 | I2C EEPROM  | CAT24C32, SOIC | surface      | back  |
+| R1, R2     | 2 | Resistor    | 3.9k, 0603     | surface      | back  |
+| R3         | 1 | Resistor    | 1k, 0603       | surface      | back  |
+
+- `#` is the quantity per board.
+- "Under" means the part's body hangs below the board; the "back" parts
+  are surface-mount on the underside.
+- The Pmod plug is the Tiny Tapeout library's Amphenol
+  10129382-912001BLF.
+- U1 is SOIC-8, 3.9 x 4.9 mm body, 1.27 mm pitch.
+- JP1 to JP4 each want a 2.54 mm shunt when used.
+- H1 and H2 are the two unplated M2.5 mounting holes; nothing is fitted.
 
 ## Credits and licence
 
@@ -250,3 +311,5 @@ script's docstring says what it does in full.
 - The Pmod symbol and footprint come from Pat Deegan's
   [tinytapeout-kicad-libs](https://github.com/psychogenic/tinytapeout-kicad-libs).
 - Licensed under the Apache License, Version 2.0: see [LICENSE](LICENSE).
+
+Changing the board itself: see [docs/DEVELOPING.md](docs/DEVELOPING.md).

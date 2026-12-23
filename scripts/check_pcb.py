@@ -98,19 +98,19 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
 #: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
-#: socket's body, its pull-ups below it, and WP's jumper on the
+#: socket's body, its pull-ups in a column left of it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (28.745, 18.1635, 90),
-    "R1": (26.84, 12.766, 90), "R2": (29.38, 12.766, 90), "R3": (31.92, 12.766, 90),
+    "R1": (20.9345, 10.48, 180), "R2": (20.9345, 13.02, 180), "R3": (20.9345, 15.56, 180),
     "JP4": (24.30, 19.37, 180),
 }
 BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
-CLUSTER = (22.4, 32.8, 11.0, 23.8)
+CLUSTER = (19.4, 32.8, 9.7, 23.8)
 GAPS = {"JP1": (PLUG_END_X["J2"], 24.30), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
@@ -542,7 +542,7 @@ def pad_boxes(fps) -> list:
         if ref in HOLES:
             x, y = HOLES[ref]
             half = HOLE_LAND / 2
-            boxes.append((x - half, y - half, x + half, y + half, "", "circle", ("F", "B")))
+            boxes.append((x - half, y - half, x + half, y + half, "", "land", ("F", "B")))
             continue
         for pad in fp.pads():
             corners = pad_outline(fp, pad)

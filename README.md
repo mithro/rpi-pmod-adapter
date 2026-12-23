@@ -176,7 +176,7 @@ Pi pins play each Pmod device:
 | Outline        | 65.65 x 29.5 mm, rounded corners: 0.65 mm over the HAT's 65 mm width, with no tab             |
 | Layers         | 2, 1.6 mm thick                                                                               |
 | Signal tracks  | 0.25 mm                                                                                       |
-| Power tracks   | 0.3 mm (GND, the Pi's 3V3, each plug's VCC), the widest that passes between two socket pins; every net is one width from end to end |
+| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), with no necks; every net is one width from end to end |
 | Vias           | 0.8 mm on a 0.4 mm drill, none under lettering                                                |
 | Silk           | 0.8 mm text in 0.12 mm strokes; 0.15 mm or more from every pad, the edge and other silk, lettering 0.1 mm from vias, checked by DRC (`rpi-pmod-adapter.kicad_dru`) |
 | Clearance      | 0.2 mm copper to copper, 0.5 mm copper to edge                                                |

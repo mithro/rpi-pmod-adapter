@@ -138,16 +138,21 @@ PLACE = {
     # along the rows: 5-8 (SDA, SCL, WP, VCC) in the row nearest the
     # socket at columns 20 to 23, two columns right of the ID_SD and
     # ID_SC pins (27 and 28, column 18) whose place on the front the
-    # write-protect jumper takes, 1-4 (GND) in the lower row.  Below
-    # the chip its pull-ups, pad 2 (the signal) up and pad 1 (3V3)
-    # down, two columns apart as 0603 courtyards need.  The
+    # write-protect jumper takes, 1-4 (GND) in the lower row.  Its
+    # pull-ups stand one above another left of it, two rows apart as
+    # 0603 courtyards need, in the gap between JP1 and J3 where the
+    # 0.6 mm 3V3 comes up from the lane along the plug edge: pad 1
+    # (3V3) on column 16, the one line there a power track clears
+    # both pad fields on, pad 2 (the signal) to its left, away from
+    # the chip, so no signal is shut in between the 3V3 and the
+    # chip's row of GND pins.  The
     # write-protect jumper on the front in the socket's
     # label bands under pins 27 and 28: pin 1 (WP) below, pin 2 (GND)
     # above, nearest the socket.
     "U1": Placement(GX(21.5), GY(10.05), 90, flip=True),
-    "R1": Placement(GX(20), GY(5.8), 90, flip=True),
-    "R2": Placement(GX(22), GY(5.8), 90, flip=True),
-    "R3": Placement(GX(24), GY(5.8), 90, flip=True),
+    "R1": Placement(GX(15.35), GY(4), 180, flip=True),
+    "R2": Placement(GX(15.35), GY(6), 180, flip=True),
+    "R3": Placement(GX(15.35), GY(8), 180, flip=True),
     "JP4": Placement(GX(18), GY(11), 180),
 }
 

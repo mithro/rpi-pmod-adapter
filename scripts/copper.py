@@ -4,15 +4,16 @@ track's width by its net, the via, and the 45-degree corners every right
 angle of a routed path is drawn with.
 
 A net is one width from end to end: the signals 0.25 mm, the power nets
-(GND, the Pi's 3V3 and each plug's VCC) 0.3 mm.  0.3 mm is the most
-that passes everywhere on the 1.27 mm routing grid: the socket's pins
-are 0.04 mm off it (the Pi's pin 1 is where the Pi puts it), so a
-track between two of them has a 1.7 mm pad 1.23 mm to one side, which
-leaves 0.38 mm, and one along the row between the socket's two rows
-has a pad 1.22 mm to one side, 0.37 mm; less the 0.2 mm clearance and
-the margin, 0.155 mm for half the track.  The router keeps a power net out of any cell where
-even that does not fit, and the board generator and the checker both refuse a segment that is
-not clear at its net's width (segment_clear).  The via is 0.8 mm on a
+(GND, the Pi's 3V3 and each plug's VCC) 0.6 mm, with no neck anywhere.
+A 0.6 mm track needs 1.35 mm from a 1.7 mm pad's centre (0.85 of pad,
+the 0.2 mm clearance, 0.3 of track), more than the 1.27 mm routing
+grid's pitch: a power track does not pass between two pins 2.54 mm
+apart, nor run in the row or column beside a row of pins, and it
+reaches a pin end on.  The router keeps a power net out of every cell
+where its width does not fit and gives it two lines of its own
+(route_pcb.py: a lane along the plug edge, and a column past the
+socket's pin-1 end), and the board generator and the checker both
+refuse a segment that is not clear at its net's width (segment_clear).  The via is 0.8 mm on a
 0.4 mm drill, the common size; two in neighbouring cells clear each
 other by 0.47 mm.  No copper enters a mounting hole's land, where the
 standoff sits (pad_box).  No via stands under the silk's lettering:
@@ -24,7 +25,7 @@ from __future__ import annotations
 import math
 
 TRACK = 0.25
-POWER_TRACK = 0.3
+POWER_TRACK = 0.6
 VIA, VIA_DRILL = 0.8, 0.4
 POWER_NETS = ("GND", "+3V3", "VCC_IN", "VCC_OUT", "VCC_BIDIR")
 #: The rules, mm: the copper clearance, the clearance to the board's
@@ -47,6 +48,8 @@ SILK_VIA = 0.1
 #: pad a little off the grid) is left as it is.
 CHAMFER, HAIRPIN_CHAMFER, TURN_MIN = 0.635, 0.4, 20.0
 CUTS = (CHAMFER, 0.45, 0.3)
+#: A staircase's step this much longer than two cuts still runs into one diagonal.
+STUB_MAX = 0.25
 
 
 def is_power(net: str) -> bool:
@@ -65,11 +68,11 @@ def pad_box(pad: dict) -> tuple[float, float, float, float, str, str, tuple[str,
     tab frame, from a pads.json entry: x, y, sx, sy, rot, net, shape,
     layers.  A mounting hole's entry has "land", the diameter of the
     standoff's land round it: the land is the obstacle, a round one of
-    no net on both layers, so copper keeps its clearance from where the
-    standoff and the screw's head sit."""
+    no net on both layers and shape "land", so copper stays out of where
+    the standoff and the screw's head sit."""
     if pad.get("land"):
         half = pad["land"] / 2
-        return (pad["x"] - half, pad["y"] - half, pad["x"] + half, pad["y"] + half, "", "circle", ("F", "B"))
+        return (pad["x"] - half, pad["y"] - half, pad["x"] + half, pad["y"] + half, "", "land", ("F", "B"))
     hx, hy = (pad["sy"] / 2, pad["sx"] / 2) if abs(pad["rot"] % 180 - 90) < 1e-6 else (pad["sx"] / 2, pad["sy"] / 2)
     return (pad["x"] - hx, pad["y"] - hy, pad["x"] + hx, pad["y"] + hy, pad["net"], pad.get("shape", "rect"),
             tuple(pad.get("layers", ("F", "B"))))
@@ -113,7 +116,7 @@ def segment_box_distance(a, b, box) -> float:
     less its radius (negative inside it); for a box, both being convex,
     the nearest points are at a corner of one of them, and a segment
     that enters or crosses the box is at distance 0."""
-    if box[5] == "circle":
+    if box[5] in ("circle", "land"):
         centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
         return point_segment_distance(centre, a, b) - (box[2] - box[0]) / 2
     corners = ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3]))
@@ -127,11 +130,14 @@ def segment_clear(net: str, a, b, w: float, boxes, edge, layer: str | None = Non
     """Whether a segment of a net drawn w wide on a copper layer ("F" or
     "B"; None for either) clears every other net's pad on that layer by
     CLEARANCE and the edge by EDGE_CLEARANCE (edge is a function of a
-    point giving its distance inside the outline), MARGIN on top of both."""
+    point giving its distance inside the outline), MARGIN on top of both.
+    A mounting hole's land (shape "land") is no copper, only a place
+    copper stays out of: the segment's own edge must be outside it."""
     if min(edge(a), edge(b)) < EDGE_CLEARANCE + w / 2 + MARGIN - 1e-9:
         return False
     return all(box[4] == net or not on_layer(box, layer)
-               or segment_box_distance(a, b, box) >= CLEARANCE + w / 2 + MARGIN - 1e-9 for box in boxes)
+               or segment_box_distance(a, b, box) >= (0 if box[5] == "land" else CLEARANCE) + w / 2 + MARGIN - 1e-9
+               for box in boxes)
 
 
 def silk_distance(p, item) -> float:
@@ -192,6 +198,21 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
         after = turns[i] if i < len(turns) else 0
         hairpin = before and after and before == after and length < 2 * CHAMFER + 1e-6
         room.append(min(HAIRPIN_CHAMFER if hairpin else CHAMFER, length / 2))
+    most_at = [min(room[i], room[i + 1]) for i in range(len(turns))]
+    # A staircase's step a little longer than the grid's (a power net
+    # stepping off its own line): two full cuts would leave a stub of
+    # the step between two parallel diagonals, so one of them, the one
+    # whose other leg has the room, is cut by the stub more and the
+    # two run into one.
+    for j in range(1, len(lengths) - 1):
+        stub = lengths[j] - 2 * CHAMFER
+        if not (1e-6 < stub < STUB_MAX and turns[j - 1] and turns[j] == -turns[j - 1]):
+            continue
+        for corner, other, far in ((j - 1, j - 1, j - 2), (j, j + 1, j + 1)):
+            taken = CHAMFER if 0 <= far < len(turns) and turns[far] else 0.0
+            if lengths[other] - taken >= CHAMFER + stub - 1e-6:
+                most_at[corner] = CHAMFER + stub
+                break
     out = [pts[0]]
     for i, turn in enumerate(turns):
         corner = pts[i + 1]
@@ -199,7 +220,7 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
             out.append(corner)
             continue
         u, v = legs[i], legs[i + 1]
-        most = min(room[i], room[i + 1])
+        most = most_at[i]
         for d in (most, *(c for c in CUTS if c < most)):
             a = (corner[0] - u[0] / lengths[i] * d, corner[1] - u[1] / lengths[i] * d)
             b = (corner[0] + v[0] / lengths[i + 1] * d, corner[1] + v[1] / lengths[i + 1] * d)

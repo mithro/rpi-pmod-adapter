@@ -87,7 +87,7 @@ ROOT = Path(__file__).resolve().parent.parent
 #: The grid, tab frame.
 COL0, ROW0, PITCH = 1.44, 5.40, 1.27
 COLS = range(0, 51)
-ROWS = range(-3, 19)
+ROWS = range(-4, 19)
 #: The rules, mm: the clearance to a plain hole; the track, the via and
 #: the clearances come from copper.py.  A cell is kept clear for the
 #: signals' track and, apart, for the power nets' wider one.
@@ -125,7 +125,7 @@ LNS_RADIUS, LNS_SECONDS = 3, 20.0
 #: contested cell gains per round; neither has a ceiling, so a cell
 #: fought over for long becomes dearer than any detour or via, and
 #: the only cells still shared at the end are ones with no way around.
-PRICE0, PRICE_GROWTH, GRUDGE = 0.5, 1.1, 1.0
+PRICE0, PRICE_GROWTH, PRICE_MAX, GRUDGE = 0.5, 1.1, 1e6, 1.0
 #: The improvement search straightens every net after this many patches.
 STRAIGHTEN_EVERY = 20
 #: The improvement search writes its best routes out this often, seconds.
@@ -142,6 +142,36 @@ def gx(c: int) -> float:
 
 def gy(r: int) -> float:
     return ROW0 + PITCH * r
+
+
+#: The power nets' own lines.  A 0.6 mm track needs 1.35 mm from a
+#: 1.7 mm pad's centre, so it cannot run in the row or column next to a
+#: row of pins (1.27 mm off), nor pass between two pins.  Two lines are
+#: its own.  Row -4, a lane along the bottom edge at y' 0.88 that only
+#: power may use: 0.58 mm inside the edge and 0.285 mm below a signal in
+#: row -3, so both layers keep their signal lane under the plugs and
+#: the 3V3 for the three jumpers runs beside it.  No power track runs
+#: along row -3 itself, where it would be 0.11 mm from another in the
+#: lane.  Column 45, past
+#: the socket's pin-1 end, at x' 58.69 from row POWER_COL_FROM up: the
+#: one line that clears both pin 2 (1.41 mm) and the mounting hole's
+#: land, by which 3V3 leaves pin 1 round the end of the socket.  Where
+#: the column changes x a power track may not run straight on (it would
+#: be drawn 5 degrees off): it turns above.
+POWER_LANE = -4
+POWER_ROW_Y = {POWER_LANE: 0.88}
+POWER_COL_X = {45: 58.69}
+POWER_COL_FROM = 12
+
+
+def cell_xy(c: int, r: int, power: bool = False) -> tuple[float, float]:
+    """Where a cell's track runs: the grid's point, or for a power net its own line's."""
+    x, y = gx(c), gy(r)
+    if power:
+        y = POWER_ROW_Y.get(r, y)
+        if c in POWER_COL_X and r >= POWER_COL_FROM:
+            x = POWER_COL_X[c]
+    return x, y
 
 
 def nearest(x: float, y: float) -> tuple[int, int, float]:
@@ -170,6 +200,7 @@ class Grid:
         # the same for a power net's wider track
         self.power_reserved: dict[tuple[str, int, int], str] = {}
         self.no_via: set[tuple[int, int]] = set()
+        self.power_only: set[tuple[str, int, int]] = set()    # the power lane's cells
         self.track_ok: set[tuple[str, int, int]] = set()
         self.terminals: dict[str, list[dict]] = defaultdict(list)   # net -> pad terminals
         self.pad_cells: dict[tuple[int, int], dict] = {}            # THT pad cells
@@ -177,10 +208,12 @@ class Grid:
         for c in COLS:
             for r in ROWS:
                 d = edge_distance(gx(c), gy(r), self.outline)
-                if d < EDGE_CLEARANCE + TRACK / 2 + MARGIN:
+                if r == POWER_LANE:
+                    self.power_only |= {(layer, c, r) for layer in LAYERS}
+                elif d < EDGE_CLEARANCE + TRACK / 2 + MARGIN:
                     for layer in LAYERS:
                         self.reserved[(layer, c, r)] = ""
-                if d < EDGE_CLEARANCE + POWER_TRACK / 2 + MARGIN:
+                if edge_distance(*cell_xy(c, r, True), self.outline) < EDGE_CLEARANCE + POWER_TRACK / 2 + MARGIN:
                     for layer in LAYERS:
                         self.power_reserved[(layer, c, r)] = ""
                 if d < EDGE_CLEARANCE + VIA / 2 + MARGIN:
@@ -241,15 +274,20 @@ class Grid:
             for rr in ROWS:
                 dx = abs(gx(cc) - pad["x"])
                 dy = abs(gy(rr) - pad["y"])
+                px, py = cell_xy(cc, rr, True)
+                pdx, pdy = abs(px - pad["x"]), abs(py - pad["y"])
                 near_track = dx < hx + reach_t and dy < hy + reach_t
-                near_power = dx < hx + reach_p and dy < hy + reach_p
+                near_power = pdx < hx + reach_p and pdy < hy + reach_p
                 near_via = dx < hx + reach_v and dy < hy + reach_v
-                dist = math.hypot(dx, dy)
+                dist, pdist = math.hypot(dx, dy), math.hypot(pdx, pdy)
                 if land:
-                    near_track, near_power, near_via = dist < land + reach_t, dist < land + reach_p, dist < land + reach_v
-                for near, width, reserved in ((near_track, TRACK, self.reserved),
-                                              (near_power, POWER_TRACK, self.power_reserved)):
-                    if not (near or dist < hole + width / 2):
+                    # The land is not copper: a track's own edge stays out of it.
+                    near_track = dist < land + TRACK / 2 + MARGIN
+                    near_power = pdist < land + POWER_TRACK / 2 + MARGIN
+                    near_via = dist < land + VIA / 2 + MARGIN
+                for near, width, reserved, far in ((near_track, TRACK, self.reserved, dist),
+                                                   (near_power, POWER_TRACK, self.power_reserved, pdist)):
+                    if not (near or far < hole + width / 2):
                         continue
                     for layer in (LAYERS if tht or not net or pad["drill"] > 0 else pad["layers"]):
                         key = (layer, cc, rr)
@@ -267,7 +305,7 @@ class Grid:
         cut it shorter to clear a pad or the edge (copper.chamfer)."""
         key = (net, layer, cell, frozenset((d1, d2)))
         if key not in self._hard:
-            x, y = gx(cell[0]), gy(cell[1])
+            x, y = cell_xy(*cell, is_power(net))
             a = (x + d1[0] * CHAMFER, y + d1[1] * CHAMFER)
             b = (x + d2[0] * CHAMFER, y + d2[1] * CHAMFER)
             edge = lambda p: edge_distance(p[0], p[1], self.outline)  # noqa: E731
@@ -289,6 +327,8 @@ class Grid:
     def allowed(self, net: str, layer: str, c: int, r: int) -> bool:
         if (c, r) in self.pad_cells:
             return False     # a through-hole pad's cell is the pad's, on both layers
+        if (layer, c, r) in self.power_only and not is_power(net):
+            return False
         owner = self.reserved.get((layer, c, r))
         if owner is not None and owner != net:
             return False
@@ -341,6 +381,10 @@ def net_graph(grid: Grid, net: str) -> tuple[set, set, list, int]:
                 if a is None:
                     continue
                 for dc, dr in ((1, 0), (0, 1)):
+                    if dr and is_power(net) and cell_xy(c, r, True)[0] != cell_xy(c, r + dr, True)[0]:
+                        continue       # the power column changes x here: no straight on
+                    if dc and is_power(net) and r == POWER_LANE + 1:
+                        continue       # not along the signals' lane, 0.71 mm above the power lane
                     if c + dc in COLS and r + dr in ROWS:
                         b = layer_node(layer, c + dc, r + dr)
                         if b is not None and b != a:
@@ -452,7 +496,8 @@ def other_layer(node):
 
 
 def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_ROUNDS, seed: int = 0,
-               fixed: dict[tuple, str] | None = None) -> dict[str, set]:
+               fixed: dict[tuple, str] | None = None, start: dict[str, set] | None = None,
+               say=None) -> dict[str, set]:
     """Every net by Dijkstra, costed as the solver costs it, over and over
     with the others in place: a cell another net holds may be taken at a
     price that rises each round, and a cell fought over keeps a grudge,
@@ -460,16 +505,28 @@ def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_RO
     Each pad joins the net's tree by the cheapest path.  When the rounds
     run out some cells may still be shared: resolve() settles them.
     Cells in `fixed` (layer node -> net) are other, settled nets' copper:
-    not for taking at any price."""
+    not for taking at any price.  Given `start`, some nets' routes to
+    begin from: those nets are left as they lie, and only a net with no
+    route, or one on a cell another net has come to share, is laid
+    again."""
     fixed = fixed or {}
     holders: dict[tuple, set] = defaultdict(set)     # layer node -> nets on it
     routed: dict[str, set] = {}
+    for net, used in (start or {}).items():
+        routed[net] = set(used)
+        for a, b in used:
+            for v in (a, b):
+                if is_cell(v):
+                    holders[v].add(net)
+    hot: set[str] = set()
     grudge: dict[tuple, float] = defaultdict(float)
     price = PRICE0
     rng = random.Random(seed)
     order = list(order)
-    for _ in range(rounds):
+    for round_ in range(rounds):
         for net in order:
+            if start is not None and net in routed and net not in hot:
+                continue
             nodes, edges, terms, k = graphs[net]
             if net in routed:
                 for a, b in routed[net]:
@@ -563,7 +620,13 @@ def maze_route(grid: Grid, order: list[str], graphs: dict, rounds: int = MAZE_RO
             return routed
         for v in contested:
             grudge[v] += GRUDGE
-        price *= PRICE_GROWTH
+        hot = {net for v in contested for net in holders[v]}
+        if say is not None and round_ % 10 == 0:
+            say(f"  round {round_}: {len(contested)} cells shared, by {', '.join(sorted(hot))}")
+        # Capped far above any detour's cost, so sharing a cell is never
+        # the cheaper way, and short of where the float stops telling one
+        # route's steps from another's.
+        price = min(price * PRICE_GROWTH, PRICE_MAX)
         rng.shuffle(order)
     return routed
 
@@ -864,8 +927,8 @@ def nets_in(routed: dict[str, set], region: set) -> list[str]:
 #: resolve()'s tries for one shared cell: the patch's half-width, and
 #: whether CP-SAT re-solves the patch (with how many seconds) or the maze
 #: router re-negotiates its nets from scratch with the rest fixed.
-RESOLVE_STEPS = (("sat", 2, 60), ("sat", 3, 60), ("maze", 3, 0), ("maze", 5, 0), ("maze", 8, 0),
-                 ("sat", 4, 180), ("maze", 12, 0), ("maze", 20, 0))
+RESOLVE_STEPS = (("sat", 2, 60), ("sat", 3, 60), ("sat", 4, 120), ("sat", 6, 180), ("sat", 8, 300),
+                 ("sat", 12, 600), ("maze", 5, 0), ("maze", 8, 0), ("maze", 12, 0), ("maze", 20, 0))
 
 
 def resolve(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, seed: int, say) -> dict[str, set]:
@@ -1235,14 +1298,19 @@ def load_routes(routes: dict, grid: Grid) -> dict[str, set]:
     """A routes.json read back as the routing it came from, to improve on."""
     routed: dict[str, set] = defaultdict(set)
 
-    def node(layer, x, y):
+    def node(layer, x, y, power=False):
         c, r, off = nearest(x, y)
+        if power and off > ON_GRID:           # on one of the power nets' own lines
+            for rr in (r, *POWER_ROW_Y):
+                px, py = cell_xy(c, rr, True)
+                if math.hypot(x - px, y - py) <= ON_GRID:
+                    r, off = rr, 0.0
         if off > ON_GRID:
             return None                       # a stub's end on an off-grid pad
         return ("P", c, r) if (c, r) in grid.pad_cells else (layer, c, r)
 
     for track in routes["tracks"]:
-        pts = [node(track["layer"], *pt) for pt in track["points"]]
+        pts = [node(track["layer"], *pt, is_power(track["net"])) for pt in track["points"]]
         for a, b in zip(pts, pts[1:]):
             if a is None or b is None:
                 continue
@@ -1286,11 +1354,11 @@ def check_joined(routed: dict[str, set], grid: Grid) -> None:
             raise SystemExit(f"{net}: its route does not join its pads")
 
 
-def node_xy(node, grid: Grid) -> tuple[float, float]:
+def node_xy(node, grid: Grid, net: str = "") -> tuple[float, float]:
     if node[0] == "P":
         pad = grid.pad_cells[node[1:]]
         return pad["x"], pad["y"]
-    return gx(node[1]), gy(node[2])
+    return cell_xy(node[1], node[2], is_power(net))
 
 
 def emit(routed: dict[str, set], grid: Grid) -> dict:
@@ -1302,7 +1370,7 @@ def emit(routed: dict[str, set], grid: Grid) -> dict:
         by_layer: dict[str, set] = {"F": set(), "B": set()}
         for a, b in used:
             if is_via(a, b):
-                x, y = node_xy(a, grid)
+                x, y = node_xy(a, grid, net)
                 vias.append({"net": net, "x": round(x, 3), "y": round(y, 3), "size": VIA, "drill": VIA_DRILL})
                 continue
             if a[0] == "S" or b[0] == "S":
@@ -1323,7 +1391,7 @@ def emit(routed: dict[str, set], grid: Grid) -> dict:
                 a, b = next(iter(sorted(left))) if not starts else (sorted(starts)[0], None)
                 if b is None:
                     b = next(w for w in adj[a] if ((a, w) if a < w else (w, a)) in left)
-                points = [node_xy(a, grid), node_xy(b, grid)]
+                points = [node_xy(a, grid, net), node_xy(b, grid, net)]
                 left.discard((a, b) if a < b else (b, a))
                 prev, cur = a, b
                 while True:
@@ -1332,7 +1400,7 @@ def emit(routed: dict[str, set], grid: Grid) -> dict:
                         break
                     w = nxt[0]
                     left.discard((cur, w) if cur < w else (w, cur))
-                    x, y = node_xy(w, grid)
+                    x, y = node_xy(w, grid, net)
                     (x0, y0), (x1, y1) = points[-2], points[-1]
                     if (abs(x0 - x1) < 1e-9 and abs(x1 - x) < 1e-9) or (abs(y0 - y1) < 1e-9 and abs(y1 - y) < 1e-9):
                         points[-1] = (x, y)
@@ -1343,7 +1411,7 @@ def emit(routed: dict[str, set], grid: Grid) -> dict:
                                "points": [[round(x, 3), round(y, 3)] for x, y in points]})
         for t in grid.terminals[net]:
             if t["layer"] is not None:
-                x, y = node_xy(t["node"], grid)
+                x, y = node_xy(t["node"], grid, net)
                 if abs(x - t["x"]) > 1e-6 or abs(y - t["y"]) > 1e-6:
                     tracks.append({"net": net, "layer": t["layer"], "width": width_of(net),
                                    "points": [[round(t["x"], 3), round(t["y"], 3)], [round(x, 3), round(y, 3)]]})
@@ -1361,6 +1429,8 @@ def main() -> None:
     ap.add_argument("--tries", type=int, default=4, help="maze routing orders to start from")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--resume", type=Path, help="a routes.json to improve on instead of routing afresh")
+    ap.add_argument("--rounds", type=int, default=150, help="with --resume: negotiation rounds for the nets laid again")
+    ap.add_argument("--again", default="", help="with --resume: nets to take up and lay again, comma separated")
     args = ap.parse_args()
     say = lambda msg: print(msg, flush=True)
     grid = Grid(json.loads(args.pads.read_text()))
@@ -1371,6 +1441,17 @@ def main() -> None:
         order = json.loads(args.resume.read_text())["stats"]["maze"]["order"]
         if shared_cells(routed) or set(routed) != set(grid.terminals):
             raise SystemExit(f"{args.resume} does not match the pads")
+        bad = sorted({net for net, _, _ in broken(routed, graphs)} | set(filter(None, args.again.split(","))))
+        if bad:
+            # Routes made for other rules: the nets that break these are
+            # taken up and laid again, the rest moving only where they
+            # must make room.
+            say(f"{', '.join(bad)} break the rules: laid again")
+            power_first = sorted(order, key=lambda n: (not is_power(n), order.index(n)))
+            routed = maze_route(grid, power_first, graphs, rounds=args.rounds, seed=args.seed,
+                                start={n: u for n, u in routed.items() if n not in bad}, say=say)
+            say(f"  {len(shared_cells(routed))} cells shared after: {sorted(shared_cells(routed).items())}")
+            routed = resolve(grid, graphs, routed, args.workers, args.seed, say)
         routed = repair(grid, graphs, routed, args.workers, say)
     else:
         routed, order = warm_start(grid, graphs, args.tries, args.seed, say)

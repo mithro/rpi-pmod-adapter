@@ -225,13 +225,14 @@ script's docstring says what it does in full.
 | Command                         | What it does                                                                                                              |
 |---------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | `scripts/kicad10.sh schematic`  | Writes `rpi-pmod-adapter.kicad_sch` and `.kicad_sym` from the pin map (`make_schematic.py`)                               |
-| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`) and the pin map against the docs (`check_pinmap_docs.py`) |
+| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`), the pin map against the docs (`check_pinmap_docs.py`) and the crossings page against the pin map (`crossings.py --check`) |
 | `scripts/kicad10.sh images`     | `images/schematic.svg`                                                                                                    |
 | `scripts/kicad10.sh pcb`        | Writes `rpi-pmod-adapter.kicad_pcb` from the netlist and `routes.json` (`make_pcb.py`)                                    |
 | `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
+| `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams, the trace crossings of the pin map and of three alternatives (`crossings.py`); `--solve` minimises each afresh |
 | `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
 | `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
 | `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |

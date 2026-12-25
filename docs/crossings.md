@@ -1,9 +1,9 @@
 # Trace crossings between the Pi header and the Pmod plugs
 
 These diagrams ask how far the choice of GPIO for each Tiny Tapeout signal
-can untangle the board. Only the first is the board as built: the others are
-alternatives that were examined, and none has been applied to
-[the pin map](pin-map.md).
+can untangle the board. The first is the board as built, with
+[the pin map](pin-map.md) it has now, and the second the pin map it had before.
+The last two are alternatives that were examined and not applied.
 
 This page and its diagrams are written by
 [`scripts/crossings.py`](../scripts/crossings.py): run `scripts/kicad10.sh crossings`.
@@ -38,20 +38,14 @@ real board a crossing is a change of layer, not a short.
 
 | Pin map | Self-crossings | In | Out | Bidir | Between plugs |
 |---|---|---|---|---|---|
-| The pin map as built | 28 | 6 | 12 | 10 | 113 |
-| PIO roles kept, bits re-ordered inside each plug | 16 | 0 | 7 | 9 | 113 |
+| The pin map as built | 16 | 0 | 7 | 9 | 113 |
+| The pin map before the bits were re-ordered | 28 | 6 | 12 | 10 | 113 |
 | GPIOs may change plug, GPIO 2 and 3 open | 13 | 0 | 6 | 7 | 72 |
 | GPIOs may change plug, GPIO 2 and 3 used | 11 | 0 | 4 | 7 | 67 |
 
 ## The pin map as built
 
-The board as it is.
-
-![The pin map as built](crossings/current.svg)
-
-## PIO roles kept, bits re-ordered inside each plug
-
-Each GPIO stays in its plug, so each bank stays in its Pi 5 PIO window; only the order of the bits inside a plug changes. GPIO 12 and 13 trade their QSPI data bits.
+The board as it is. Each bank is inside its Pi 5 PIO window, and the bits inside each plug are in the order with the fewest self-crossings that allows.
 
 | Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|
@@ -59,7 +53,19 @@ Each GPIO stays in its plug, so each bank stays in its Pi 5 PIO window; only the
 | Out | 5 | 26 | 24 | 23 | 15 | 25 | 22 | 27 |
 | Bidir | 8 | 10 | 9 | 11 | 13 | 12 | 6 | 7 |
 
-![PIO roles kept, bits re-ordered inside each plug](crossings/pio-kept.svg)
+![The pin map as built](crossings/current.svg)
+
+## The pin map before the bits were re-ordered
+
+The same GPIOs in each plug, in the order the board first had. Against it, 11 bits moved: five of the In plug, four of the Out plug, and GPIO 12 and 13, which traded their QSPI data bits.
+
+| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| In | 16 | 17 | 18 | 14 | 19 | 20 | 21 | 4 |
+| Out | 5 | 22 | 23 | 24 | 15 | 25 | 26 | 27 |
+| Bidir | 8 | 10 | 9 | 11 | 12 | 13 | 6 | 7 |
+
+![The pin map before the bits were re-ordered](crossings/before.svg)
 
 ## GPIOs may change plug, GPIO 2 and 3 open
 

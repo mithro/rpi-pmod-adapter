@@ -33,9 +33,9 @@ three hosts in a row take all three plugs at once.
 
 | Plug | Silk title             | Tiny Tapeout bank | Data flow             | Pmod pins 1-4 (bits 0-3) | Pmod pins 7-10 (bits 4-7) | VCC jumper |
 |------|------------------------|-------------------|-----------------------|--------------------------|---------------------------|------------|
-| J2   | `In Pmod ui_in (ui)`   | `ui_in[7:0]`      | Pi drives, chip reads | GPIO 16, 17, 18, 14      | GPIO 19, 20, 21, 4        | JP1        |
-| J3   | `Out Pmod uo_out (uo)` | `uo_out[7:0]`     | chip drives, Pi reads | GPIO 5, 22, 23, 24       | GPIO 15, 25, 26, 27       | JP2        |
-| J4   | `Bidir Pmod uio (io)`  | `uio[7:0]`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 12, 13, 6, 7         | JP3        |
+| J2   | `In Pmod ui_in (ui)`   | `ui_in[7:0]`      | Pi drives, chip reads | GPIO 21, 16, 18, 14      | GPIO 20, 19, 17, 4        | JP1        |
+| J3   | `Out Pmod uo_out (uo)` | `uo_out[7:0]`     | chip drives, Pi reads | GPIO 5, 26, 24, 23       | GPIO 15, 25, 22, 27       | JP2        |
+| J4   | `Bidir Pmod uio (io)`  | `uio[7:0]`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 13, 12, 6, 7         | JP3        |
 
 - The GPIOs are chosen so the Pi's hardware blocks land where they help:
   the SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) on the QSPI flash and

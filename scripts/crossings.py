@@ -108,17 +108,19 @@ class Case:
     pio: bool = False        # the Pi 5 PIO roles are kept
     pulled_up: bool = False  # GPIO 2 and 3 may carry signals
     gpio: Map = AS_BUILT     # the pin map the case settled on
-    optimised: bool = True
+    optimised: bool = True   # --solve proves no pin map under the case's rules does better
 
 
 CASES = (
     Case("current", "the pin map as built",
-         "The board as it is.", pio=True, optimised=False),
-    Case("pio-kept", "PIO roles kept, bits re-ordered inside each plug",
-         "Each GPIO stays in its plug, so each bank stays in its Pi 5 PIO window; only the order "
-         "of the bits inside a plug changes. GPIO 12 and 13 trade their QSPI data bits.",
-         pio=True,
-         gpio=((21, 16, 18, 14, 20, 19, 17, 4), (5, 26, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 13, 12, 6, 7))),
+         "The board as it is. Each bank is inside its Pi 5 PIO window, and the bits inside each plug "
+         "are in the order with the fewest self-crossings that allows.",
+         pio=True),
+    Case("before", "the pin map before the bits were re-ordered",
+         "The same GPIOs in each plug, in the order the board first had. Against it, 11 bits moved: "
+         "five of the In plug, four of the Out plug, and GPIO 12 and 13, which traded their QSPI data bits.",
+         pio=True, optimised=False,
+         gpio=((16, 17, 18, 14, 19, 20, 21, 4), (5, 22, 23, 24, 15, 25, 26, 27), (8, 10, 9, 11, 12, 13, 6, 7))),
     Case("swap-gpio-2-3-open", "GPIOs may change plug, GPIO 2 and 3 open",
          "The PIO windows are given up: five GPIOs change plug.",
          gpio=((26, 16, 13, 14, 21, 20, 19, 4), (5, 7, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 12, 6, 17, 18))),
@@ -543,9 +545,9 @@ def page(layouts: dict[str, Layout]) -> str:
     names = [p.name.split()[0] for p in pinmap.PLUGS]
     o = ["# Trace crossings between the Pi header and the Pmod plugs", "",
          "These diagrams ask how far the choice of GPIO for each Tiny Tapeout signal",
-         "can untangle the board. Only the first is the board as built: the others are",
-         "alternatives that were examined, and none has been applied to",
-         "[the pin map](pin-map.md).", "",
+         "can untangle the board. The first is the board as built, with",
+         "[the pin map](pin-map.md) it has now, and the second the pin map it had before.",
+         "The last two are alternatives that were examined and not applied.", "",
          "This page and its diagrams are written by",
          "[`scripts/crossings.py`](../scripts/crossings.py): run `scripts/kicad10.sh crossings`.", "",
          "## How to read a diagram", "",
@@ -579,10 +581,9 @@ def page(layouts: dict[str, Layout]) -> str:
     for case in CASES:
         title = case.title[0].upper() + case.title[1:]
         o += ["", f"## {title}", "", case.note, ""]
-        if case.optimised:
-            o += ["| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |", "|---|---|---|---|---|---|---|---|---|"]
-            o += [f"| {name} | " + " | ".join(str(g) for g in row) + " |" for name, row in zip(names, case.gpio)]
-            o.append("")
+        o += ["| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |", "|---|---|---|---|---|---|---|---|---|"]
+        o += [f"| {name} | " + " | ".join(str(g) for g in row) + " |" for name, row in zip(names, case.gpio)]
+        o.append("")
         o.append(f"![{title}](crossings/{case.key}.svg)")
     return "\n".join(o) + "\n"
 

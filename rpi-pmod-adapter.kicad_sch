@@ -2601,7 +2601,7 @@
 		)
 		(uuid "b8791fdf-498e-5a77-ac7a-db545fe7c875")
 	)
-	(label "UI_IN1"
+	(label "UI_IN6"
 		(at 44.45 46.99 180)
 		(effects
 			(font
@@ -2675,7 +2675,7 @@
 		)
 		(uuid "cfec7aee-b540-541f-88ec-f11f76f0530f")
 	)
-	(label "UO_OUT1"
+	(label "UO_OUT6"
 		(at 44.45 52.07 180)
 		(effects
 			(font
@@ -2696,7 +2696,7 @@
 		)
 		(uuid "9f8e252b-22dd-51d8-8428-39b6ed3e9290")
 	)
-	(label "UO_OUT2"
+	(label "UO_OUT3"
 		(at 110.49 52.07 0)
 		(effects
 			(font
@@ -2795,7 +2795,7 @@
 		)
 		(uuid "b1482a7f-6d72-5d3b-b62c-1bb7d3c34f1c")
 	)
-	(label "UO_OUT3"
+	(label "UO_OUT2"
 		(at 110.49 54.61 0)
 		(effects
 			(font
@@ -3126,7 +3126,7 @@
 		)
 		(uuid "1c268720-a98e-5613-8a08-3d3063cd9697")
 	)
-	(label "UIO4"
+	(label "UIO5"
 		(at 110.49 72.39 0)
 		(effects
 			(font
@@ -3147,7 +3147,7 @@
 		)
 		(uuid "f40e9e34-02ae-5733-996c-a9dbf64412d0")
 	)
-	(label "UIO5"
+	(label "UIO4"
 		(at 44.45 74.93 180)
 		(effects
 			(font
@@ -3179,7 +3179,7 @@
 		)
 		(uuid "5a764092-3309-555f-b229-89d4a3bc3307")
 	)
-	(label "UI_IN4"
+	(label "UI_IN5"
 		(at 44.45 77.47 180)
 		(effects
 			(font
@@ -3200,7 +3200,7 @@
 		)
 		(uuid "b998c743-6c60-5c09-a887-953891b01843")
 	)
-	(label "UI_IN0"
+	(label "UI_IN1"
 		(at 110.49 77.47 0)
 		(effects
 			(font
@@ -3221,7 +3221,7 @@
 		)
 		(uuid "c68d9edd-a1a7-51ff-873f-5aeac7e3aa29")
 	)
-	(label "UO_OUT6"
+	(label "UO_OUT1"
 		(at 44.45 80.01 180)
 		(effects
 			(font
@@ -3242,7 +3242,7 @@
 		)
 		(uuid "ccf6f871-3116-57e0-b628-04e274e34c57")
 	)
-	(label "UI_IN5"
+	(label "UI_IN4"
 		(at 110.49 80.01 0)
 		(effects
 			(font
@@ -3341,7 +3341,7 @@
 		)
 		(uuid "d91be68a-7ec5-5dd1-a2e7-3ae0839e29c4")
 	)
-	(label "UI_IN6"
+	(label "UI_IN0"
 		(at 110.49 82.55 0)
 		(effects
 			(font

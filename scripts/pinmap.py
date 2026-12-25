@@ -75,9 +75,9 @@ class Plug:
 
 
 PLUGS = (
-    Plug("J2", "In Pmod", "ui_in", "UI_IN", (16, 17, 18, 14, 19, 20, 21, 4), "VCC_IN", "JP1"),
-    Plug("J3", "Out Pmod", "uo_out", "UO_OUT", (5, 22, 23, 24, 15, 25, 26, 27), "VCC_OUT", "JP2"),
-    Plug("J4", "Bidir Pmod", "uio", "UIO", (8, 10, 9, 11, 12, 13, 6, 7), "VCC_BIDIR", "JP3"),
+    Plug("J2", "In Pmod", "ui_in", "UI_IN", (21, 16, 18, 14, 20, 19, 17, 4), "VCC_IN", "JP1"),
+    Plug("J3", "Out Pmod", "uo_out", "UO_OUT", (5, 26, 24, 23, 15, 25, 22, 27), "VCC_OUT", "JP2"),
+    Plug("J4", "Bidir Pmod", "uio", "UIO", (8, 10, 9, 11, 13, 12, 6, 7), "VCC_BIDIR", "JP3"),
 )
 
 

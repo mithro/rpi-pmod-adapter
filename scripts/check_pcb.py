@@ -98,13 +98,13 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
 #: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
-#: socket's body, its pull-ups upright left of it, and WP's jumper on the
+#: socket's body, its pull-ups right of it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
-    "U1": (28.745, 18.1635, 90),
-    "R1": (17.95, 11.305, 90), "R2": (20.49, 11.305, 90), "R3": (21.76, 16.385, 90),
-    "JP4": (24.30, 19.37, 180),
+    "U1": (24.30, 17.465, 0),
+    "R1": (31.095, 20.64, 180), "R2": (31.095, 18.10, 180), "R3": (31.095, 15.56, 180),
+    "JP4": (24.30, 13.02, -90),
 }
 BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
@@ -143,9 +143,9 @@ PLUG_LINES = (1.08, 7.18)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.45, 0.75)
-JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 17.25, (27, 28)
+JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 15.25, ()
 FRONT_TEXTS = {"${GIT_DESCRIBE}": (2.0, 15.0)}
-BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (29.4, 9.9)}
+BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (24.3, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the finding matches: none, but the connections the Pi makes.
 DRC_ACCEPTED: dict[str, re.Pattern] = {}

@@ -137,28 +137,25 @@ PLACE = {
     "JP1": Placement(GX(13), GY(0), 0),
     "JP2": Placement(GX(31), GY(0), 0),
     "JP3": Placement(GX(49), GY(0), 0),
-    # The ID EEPROM on the back just below the socket's body, its pins
-    # along the rows: 5-8 (SDA, SCL, WP, VCC) in the row nearest the
-    # socket at columns 20 to 23, two columns right of the ID_SD and
-    # ID_SC pins (27 and 28, column 18) whose place on the front the
-    # write-protect jumper takes, 1-4 (GND) in the lower row.  Its
-    # pull-ups stand upright left of it, pad 1 (3V3) below and pad 2
-    # (the signal) above, in the gap between JP1 and J3 where the
-    # 0.6 mm 3V3 comes up from the lane along the plug edge on column
-    # 16, the one line there a power track clears both pad fields
-    # on.  R1 and R2 stand side by side on columns 13 and 15, their
-    # 3V3 pads on a tee off that riser along row 4; R3 stands on the
-    # riser's top end, row 8.  Each signal leaves its pad straight up
-    # the pad's own column, towards the socket, and bends a step
-    # beyond it (route_pcb.py, STUB).  The
-    # write-protect jumper on the front in the socket's
-    # label bands under pins 27 and 28: pin 1 (WP) below, pin 2 (GND)
-    # above, nearest the socket.
-    "U1": Placement(GX(21.5), GY(10.05), 90, flip=True),
-    "R1": Placement(GX(13), GY(4) + R_PAD, 90, flip=True),
-    "R2": Placement(GX(15), GY(4) + R_PAD, 90, flip=True),
-    "R3": Placement(GX(16), GY(8) + R_PAD, 90, flip=True),
-    "JP4": Placement(GX(18), GY(11), 180),
+    # The ID EEPROM on the back below the socket's body, under the ID
+    # pins (27 and 28, column 18), its pins along the columns and on
+    # routing rows 8 to 11: 1-4 (GND) at column 16, under the socket's
+    # GND pin 30, and 8 to 5 (VCC, WP, SCL, SDA) at column 20, its
+    # middle on column 18, the one line a track runs on under its
+    # body.  ID_SC comes straight down that line from pin 28 and WP
+    # runs on down it to the write-protect jumper.  The pull-ups lie
+    # right of it, two rows apart as 0603 courtyards need: pad 1 (3V3)
+    # on column 24, where one 3V3 track joins the three, pad 2 (the
+    # signal) facing the chip; R2 level with its pin, R1 a row above
+    # its and R3 a row below.  The write-protect jumper on the front
+    # two rows below the chip, clear of its body on the back where the
+    # jumper is soldered: pin 1 (WP) on column 18, pin 2 (GND) on
+    # column 16, under the chip's GND pins.
+    "U1": Placement(GX(18), GY(9.5), 0, flip=True),
+    "R1": Placement(GX(24) - R_PAD, GY(12), 180, flip=True),
+    "R2": Placement(GX(24) - R_PAD, GY(10), 180, flip=True),
+    "R3": Placement(GX(24) - R_PAD, GY(8), 180, flip=True),
+    "JP4": Placement(GX(18), GY(6), -90),
 }
 
 

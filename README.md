@@ -58,7 +58,7 @@ one rail, keep it open.
 | JP1    | Beside the In Pmod, on its VCC side    | J2's VCC pins (6 and 12) are fed from the Pi's 3V3    | J2's VCC pins connect to nothing on this board                |
 | JP2    | Beside the Out Pmod, on its VCC side   | J3's VCC pins are fed from the Pi's 3V3               | J3's VCC pins connect to nothing on this board                |
 | JP3    | Beside the Bidir Pmod, on its VCC side | J4's VCC pins are fed from the Pi's 3V3               | J4's VCC pins connect to nothing on this board                |
-| JP4    | On the front, in the socket's label bands at pins 27 and 28 | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
+| JP4    | On the front, below the socket's labels for pins 27 and 28  | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
 
 - Each plug's VCC pins reach the Pi's 3V3 only through its own jumper, so
   a host's 3V3 and the Pi's never meet unless you fit the shunt.
@@ -105,7 +105,7 @@ one rail, keep it open.
 - R1 and R2 (3.9k) pull ID_SD and ID_SC up to 3V3 and R3 (1k) pulls WP
   up, so the EEPROM is write-protected unless JP4 is fitted.
 - The chip and its resistors are on the back, just below the socket's
-  body; JP4 is on the front where pins 27 and 28 would be labelled.
+  body; JP4 is on the front below them, marked WP.
 - What to write into the EEPROM is not part of this repository.
 
 ### The 40-pin header

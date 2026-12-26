@@ -219,8 +219,11 @@ All four are 2-pin headers, open unless you fit a shunt.
   pins.
 - With a host that does, keep them open: a shunt would tie the host's
   3V3 to the Pi's.
-- Each jumper sits beside its plug, on the plug's VCC side; JP4 is on the
-  front, between the `OUTPUT` and `BIDIR` titles.
+- Each jumper sits beside its plug, on the plug's VCC side; JP4 is
+  between the `OUTPUT` and `BIDIR` titles.
+- All four jumpers are fitted under the board, with every other part;
+  their pins are named on the top.  Set them before the board goes on
+  the Pi.
 
 ### Power
 
@@ -282,6 +285,8 @@ to JLCPCB or NextPCB as the order.
 | `rpi-pmod-adapter-PTH-drl_map.gbr`  | plated hole map   |
 | `rpi-pmod-adapter-NPTH-drl_map.gbr` | unplated hole map |
 | `rpi-pmod-adapter-job.gbrjob`       | Gerber job file   |
+| `bom.csv`                           | parts list        |
+| `positions.csv`                     | part placement    |
 
 - The script puts the commit's `git describe` on the front silk, so each
   board says which commit it was made from.
@@ -305,7 +310,12 @@ to JLCPCB or NextPCB as the order.
 
 - The repository does not set a surface finish, a copper weight or a
   solder-mask colour: choose them on the order form.
-- The repository holds no BOM or placement file for an assembly service.
+- `bom.csv` and `positions.csv` are for an assembly service.  They name
+  every part generically (a 2.54 mm pin socket or pin header of a size,
+  a resistor of a value), so any maker's part of that shape fits.
+- Every part is fitted on the bottom of the board; nothing is placed on
+  the top.  `positions.csv` is in mm from the board's bottom-left corner
+  seen from the top.
 
 ### Parts
 
@@ -313,7 +323,7 @@ to JLCPCB or NextPCB as the order.
 |------------|---|-------------|----------------|--------------|-------|
 | J1         | 1 | 2x20 socket | 2.54 mm pitch  | through-hole | under |
 | J2, J3, J4 | 3 | 2x6 plug    | right-angle    | through-hole | under |
-| JP1 to JP4 | 4 | 1x2 header  | 2.54 mm pitch  | through-hole | top   |
+| JP1 to JP4 | 4 | 1x2 header  | 2.54 mm pitch  | through-hole | under |
 | U1         | 1 | I2C EEPROM  | CAT24C32, SOIC | surface      | back  |
 | R1, R2     | 2 | Resistor    | 3.9k, 0603     | surface      | back  |
 | R3         | 1 | Resistor    | 1k, 0603       | surface      | back  |
@@ -321,8 +331,9 @@ to JLCPCB or NextPCB as the order.
 - `#` is the quantity per board.
 - "Under" means the part's body hangs below the board; the "back" parts
   are surface-mount on the underside.
-- The Pmod plug is the Tiny Tapeout library's Amphenol
-  10129382-912001BLF.
+- Every connector is a generic 2.54 mm part: the plugs are 2x6
+  right-angle pin headers (the Tiny Tapeout library's footprint is drawn
+  for Amphenol's 10129382-912001BLF, one such part).
 - U1 is SOIC-8, 3.9 x 4.9 mm body, 1.27 mm pitch.
 - JP1 to JP4 each want a 2.54 mm shunt when used.
 - H1 and H2 are the two unplated M2.5 mounting holes; nothing is fitted.

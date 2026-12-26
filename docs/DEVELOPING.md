@@ -34,7 +34,7 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
 | `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
 | `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams (`crossings.py`); `--solve` minimises each case afresh                         |
-| `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
+| `scripts/kicad10.sh gerbers`     | Gerbers, drill files, `bom.csv` and `positions.csv` into `tmp/gerbers/`                                                    |
 | `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
 | `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |
 
@@ -47,7 +47,8 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 
 ## Exporting
 
-`scripts/kicad10.sh gerbers` runs these two commands; run them yourself
+`scripts/kicad10.sh gerbers` runs these two commands, then
+`scripts/make_fab.py` for the parts and placement lists; run them yourself
 to change the layers or the drill format (`scripts/kicad10.sh -- pcb
 export gerbers --help` lists the options):
 
@@ -118,7 +119,8 @@ The labels are laid out by `scripts/labels.py`.
 - On each VCC jumper, the pin labelled `VCC`, the one further from the
   plug edge in line with the plug's pins 7 to 12, is the plug's VCC; the
   pin labelled `3V3`, nearest the plug edge, is the Pi's.
-- JP4 is on the front, between the `OUTPUT` and `BIDIR` titles.
+- JP4 is between the `OUTPUT` and `BIDIR` titles.  The four jumpers are
+  fitted on the back; their references and pin names are on the front.
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
   board's title to its right.
 

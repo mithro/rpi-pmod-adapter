@@ -28,8 +28,9 @@
 #                                     Pi 4B, its plugs in the real Tiny
 #                                     Tapeout demoboard (fetched into tmp/),
 #                                     into images/
-#   scripts/kicad10.sh gerbers        Gerbers and Excellon drill files for a
-#                                     board house, into tmp/gerbers/
+#   scripts/kicad10.sh gerbers        Gerbers, Excellon drill files, bom.csv and
+#                                     positions.csv for a board house, into
+#                                     tmp/gerbers/
 #   scripts/kicad10.sh crossings [args]  docs/crossings.md and its diagrams
 #                                     (scripts/crossings.py, on the host;
 #                                     --check to compare, --solve to
@@ -106,6 +107,8 @@ case "${1:-}" in
         -o tmp/gerbers/ "$PCB"
     run kicad-cli pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \
         -o tmp/gerbers/ "$PCB"
+    # The parts list and the placement list, for an assembly service.
+    run python3 scripts/make_fab.py
     ;;
   pcb-check)
     # DRC's exit code is not used: the unrouted connections count as

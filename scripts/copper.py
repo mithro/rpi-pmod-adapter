@@ -182,6 +182,21 @@ def via_ends(points: list, vias) -> tuple[bool, bool]:
     return tuple((round(p[0], 3), round(p[1], 3)) in at for p in (points[0], points[-1]))
 
 
+def pieces(points: list, vias) -> list[list]:
+    """A track's polyline cut at every via it passes through on the way:
+    a corner standing on a via is where two tracks meet it, not a corner
+    to cut, or the cut would carry the copper round the via's centre."""
+    at = {(round(v["x"], 3), round(v["y"], 3)) for v in vias}
+    out, piece = [], [points[0]]
+    for p in points[1:-1]:
+        piece.append(p)
+        if (round(p[0], 3), round(p[1], 3)) in at:
+            out.append(piece)
+            piece = [p]
+    out.append(piece + [points[-1]])
+    return out
+
+
 def chamfer(points: list, clear=None, free: tuple[bool, bool] = (False, False)) -> list[tuple[float, float]]:
     """A polyline with every corner cut off: the path leaves each leg a
     little before the corner and joins the next a little after it, by

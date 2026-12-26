@@ -447,21 +447,22 @@ def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
-        points = copper.chamfer(track["points"],
-                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
-                                copper.via_ends(track["points"], routes["vias"]))
-        for pa, pb in zip(points, points[1:]):
-            if not copper.segment_clear(net, pa, pb, width, boxes, edge_of, side):
-                raise SystemExit(f"{net} on {side} from {pa} to {pb} is not clear at {width} mm: route again")
-            a, b = at(*pa), at(*pb)
-            seg = pcbnew.PCB_TRACK(board)
-            seg.SetStart(a)
-            seg.SetEnd(b)
-            seg.SetWidth(pcbnew.FromMM(width))
-            seg.SetLayer(layer[track["layer"]])
-            seg.SetNet(nets[track["net"]])
-            board.Add(seg)
-            segments += 1
+        for piece in copper.pieces(track["points"], routes["vias"]):
+            points = copper.chamfer(piece,
+                                    lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
+                                    copper.via_ends(piece, routes["vias"]))
+            for pa, pb in zip(points, points[1:]):
+                if not copper.segment_clear(net, pa, pb, width, boxes, edge_of, side):
+                    raise SystemExit(f"{net} on {side} from {pa} to {pb} is not clear at {width} mm: route again")
+                a, b = at(*pa), at(*pb)
+                seg = pcbnew.PCB_TRACK(board)
+                seg.SetStart(a)
+                seg.SetEnd(b)
+                seg.SetWidth(pcbnew.FromMM(width))
+                seg.SetLayer(layer[track["layer"]])
+                seg.SetNet(nets[track["net"]])
+                board.Add(seg)
+                segments += 1
     for via in routes["vias"]:
         if not copper.silk_clear((via["x"], via["y"]), silk):
             raise SystemExit(f"the via of {via['net']} at ({via['x']}, {via['y']}) is under the silk: route again")

@@ -568,13 +568,14 @@ def expected_segments(routes, fps, chain) -> list:
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
-        points = copper.chamfer(track["points"],
-                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
-                                copper.via_ends(track["points"], routes["vias"]))
-        for a, b in zip(points, points[1:]):
-            if not copper.segment_clear(net, a, b, width, boxes, edge_of, side):
-                fail(f"{ROUTES.name}'s {net} on {side} from {_k(a)} to {_k(b)} is not clear at {width} mm")
-            out.append((side + ".Cu", net, width, a, b))
+        for piece in copper.pieces(track["points"], routes["vias"]):
+            points = copper.chamfer(piece,
+                                    lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
+                                    copper.via_ends(piece, routes["vias"]))
+            for a, b in zip(points, points[1:]):
+                if not copper.segment_clear(net, a, b, width, boxes, edge_of, side):
+                    fail(f"{ROUTES.name}'s {net} on {side} from {_k(a)} to {_k(b)} is not clear at {width} mm")
+                out.append((side + ".Cu", net, width, a, b))
     return out
 
 

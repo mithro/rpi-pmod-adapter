@@ -294,8 +294,11 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
         if net is not None:
             pad.SetNet(nets[net])
         if (part.ref, pad.GetNumber()) in NO_BACK_PAD:
-            layers = pad.GetLayerSet()
-            layers.RemoveLayer(pcbnew.B_Cu)
+            # A set built here: one taken from the pad and cut down is
+            # written back out as every copper layer.
+            layers = pcbnew.LSET()
+            for layer in (pcbnew.F_Cu, pcbnew.F_Mask, pcbnew.B_Mask):
+                layers.AddLayer(layer)
             pad.SetLayerSet(layers)
     # By index: iterating the vector hands out copies, and the edit is lost.
     models = fp.Models()

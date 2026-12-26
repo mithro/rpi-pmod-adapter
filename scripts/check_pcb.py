@@ -429,6 +429,15 @@ def test_socket(fps):
         holes = [fp.pad_centre(p) for p in fp.pads() if text(p[1]) == number and text(p[2]) == "thru_hole"]
         if len(holes) != 1 or not close(holes[0], want):
             fail(f"J1 pad {number} is at {holes}, not {want}")
+    # The 5V pins, which join nothing, have copper on the front only,
+    # where the socket is soldered: 3V3 passes pin 2 on the back.
+    for pad in fp.pads():
+        if text(pad[2]) != "thru_hole":
+            continue
+        copper = sorted(text(l) for l in child(pad, "layers")[1:] if text(l).endswith(".Cu"))
+        want = ["F.Cu"] if text(pad[1]) in ("2", "4") else ["*.Cu"]
+        if copper != want:
+            fail(f"J1 pad {text(pad[1])} has copper on {copper}, not {want}")
 
 
 def test_plugs(fps):

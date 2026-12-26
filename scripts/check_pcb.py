@@ -172,12 +172,18 @@ DRC_ACCEPTED: dict[str, re.Pattern] = {
     "silk_overlap": re.compile(rf"^({_TITLE} \| {_FRAME}|{_FRAME} \| {_TITLE}"
                                r"|PCB text 'GND' on F\.Silkscreen \| Rectangle on F\.Silkscreen"
                                r"|Rectangle on F\.Silkscreen \| PCB text 'GND' on F\.Silkscreen)$"),
+    # The socket's two 5V pins have no pad on the back (make_pcb.py's
+    # NO_BACK_PAD), which KiCad calls questionable, on the back and on
+    # the inner layers the board has none of, and a footprint unlike
+    # its library's.
+    "padstack": re.compile(r"^PTH pad (2|4) \[unconnected-\(J1-5V-Pad\1\)\] of J1$"),
+    "lib_footprint_mismatch": re.compile(r"^Footprint J1$"),
 }
 #: How many of each the drawing has, no more and no fewer: a bar over
 #: each plug's two GND pads; each bar against its two GND labels, and
 #: each title block against its frame's side, its corner's fill and the
 #: arc round it (the longest block, OUTPUT, reaches the far arc too).
-DRC_ACCEPTED_COUNT = {"silk_over_copper": 6, "silk_overlap": 16}
+DRC_ACCEPTED_COUNT = {"silk_over_copper": 6, "silk_overlap": 16, "padstack": 4, "lib_footprint_mismatch": 1}
 #: The silk's clearance, mm: from every pad, the edge and other silk
 #: (the project's min_silk_clearance and the rule file's pad rule), and
 #: a via's from the silk's lettering (the rule file's via rule).  DRC enforces them;
@@ -434,10 +440,11 @@ def test_socket(fps):
     for pad in fp.pads():
         if text(pad[2]) != "thru_hole":
             continue
-        copper = sorted(text(l) for l in child(pad, "layers")[1:] if text(l).endswith(".Cu"))
-        want = ["F.Cu"] if text(pad[1]) in ("2", "4") else ["*.Cu"]
-        if copper != want:
-            fail(f"J1 pad {text(pad[1])} has copper on {copper}, not {want}")
+        stack = child(pad, "padstack")
+        back = [nums(child(l, "size")) for l in children(stack, "layer") if text(l[1]) == "B.Cu"] if stack else []
+        want = [nums(child(pad, "drill"))[:1] * 2] if text(pad[1]) in ("2", "4") else []
+        if back != want:
+            fail(f"J1 pad {text(pad[1])} has a back pad of its own of {back}, not {want}")
 
 
 def test_plugs(fps):
@@ -1122,7 +1129,7 @@ def test_drc(report: Path, unrouted: int, pi_joined: int | None):
     if bad:
         fail(f"DRC reports {', '.join(f'{n} {k}' for k, n in bad.items())}; see {report.relative_to(ROOT)}")
     if accepted != DRC_ACCEPTED_COUNT:
-        fail(f"DRC reports {accepted} of the silk findings the titles are drawn with, not {DRC_ACCEPTED_COUNT}; "
+        fail(f"DRC reports {accepted} of the findings the board accepts, not {DRC_ACCEPTED_COUNT}; "
              f"see {report.relative_to(ROOT)}")
     expected = unrouted if pi_joined is None else pi_joined
     if got != expected:

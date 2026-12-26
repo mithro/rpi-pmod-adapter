@@ -294,12 +294,12 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
         if net is not None:
             pad.SetNet(nets[net])
         if (part.ref, pad.GetNumber()) in NO_BACK_PAD:
-            # A set built here: one taken from the pad and cut down is
-            # written back out as every copper layer.
-            layers = pcbnew.LSET()
-            for layer in (pcbnew.F_Cu, pcbnew.F_Mask, pcbnew.B_Mask):
-                layers.AddLayer(layer)
-            pad.SetLayerSet(layers)
+            # KiCad puts a plated hole's pad on every copper layer,
+            # whatever its layer set says; its size on the back is its
+            # own.  As wide as the hole, it is no copper at all.
+            pad.Padstack().SetMode(pcbnew.PADSTACK.MODE_FRONT_INNER_BACK)
+            for layer in (pcbnew.In1_Cu, pcbnew.B_Cu):
+                pad.SetSize(layer, pad.GetDrillSize())
     # By index: iterating the vector hands out copies, and the edit is lost.
     models = fp.Models()
     for i in range(len(models)):
@@ -374,8 +374,8 @@ def add_plug_frame(board: pcbnew.BOARD, title: pcbnew.PCB_TEXT, leg1_x: float) -
 #: Pads with no copper on the back.  The socket's two 5V pins join
 #: nothing and are soldered on the front, where the socket's pins come
 #: through; without their back pads the 3V3 that leaves pin 1 round the
-#: socket's end has pin 2's bare hole beside it, 0.67 mm away, and no
-#: 5V copper.
+#: socket's end has pin 2's plated hole beside it, 0.57 mm away, and
+#: not a 5V pad at 0.22 mm.
 NO_BACK_PAD = {("J1", "2"), ("J1", "4")}
 
 def add_labels(board: pcbnew.BOARD) -> None:

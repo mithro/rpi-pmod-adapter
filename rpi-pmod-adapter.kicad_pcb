@@ -4344,10 +4344,21 @@
 			(at -2.54 0 90)
 			(size 1.7 1.7)
 			(drill 1)
-			(layers "*.Mask" "F.Cu")
+			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J1-5V-Pad2)")
 			(uuid "7f27dfc7-966e-45fa-ae4a-1b6d78ee0edf")
+			(padstack
+				(mode front_inner_back)
+				(layer "Inner"
+					(shape circle)
+					(size 1 1)
+				)
+				(layer "B.Cu"
+					(shape circle)
+					(size 1 1)
+				)
+			)
 		)
 		(pad "3" thru_hole circle
 			(at 0 -2.54 90)
@@ -4362,10 +4373,21 @@
 			(at -2.54 -2.54 90)
 			(size 1.7 1.7)
 			(drill 1)
-			(layers "*.Mask" "F.Cu")
+			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J1-5V-Pad4)")
 			(uuid "72fe28d3-5068-46c0-94a0-55b7739393dd")
+			(padstack
+				(mode front_inner_back)
+				(layer "Inner"
+					(shape circle)
+					(size 1 1)
+				)
+				(layer "B.Cu"
+					(shape circle)
+					(size 1 1)
+				)
+			)
 		)
 		(pad "5" thru_hole circle
 			(at 0 -5.08 90)

@@ -33,9 +33,9 @@ three hosts in a row take all three plugs at once.
 
 | Plug | Silk title        | Tiny Tapeout bank | Demoboard host | Data flow             | Pmod pins 1-4 (bits 0-3) | Pmod pins 7-10 (bits 4-7) | VCC jumper |
 |------|-------------------|-------------------|----------------|-----------------------|--------------------------|---------------------------|------------|
-| J2   | `OUTPUT` `uo_out` | `uo_out[7:0]`     | `OUTPUT`       | chip drives, Pi reads | GPIO 5, 26, 24, 23       | GPIO 15, 25, 22, 27       | JP1        |
+| J2   | `OUTPUT` `uo_out` | `uo_out[7:0]`     | `OUTPUT`       | chip drives, Pi reads | GPIO 5, 26, 16, 25       | GPIO 15, 21, 20, 19       | JP1        |
 | J3   | `BIDIR` `uio`     | `uio[7:0]`        | `BIDIR`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 13, 12, 6, 7         | JP2        |
-| J4   | `INPUT` `ui_in`   | `ui_in[7:0]`      | `INPUT`        | Pi drives, chip reads | GPIO 21, 16, 18, 14      | GPIO 20, 19, 17, 4        | JP3        |
+| J4   | `INPUT` `ui_in`   | `ui_in[7:0]`      | `INPUT`        | Pi drives, chip reads | GPIO 24, 23, 18, 14      | GPIO 22, 27, 17, 4        | JP3        |
 
 - The plugs are in the order of a Tiny Tapeout demoboard's hosts.  The
   boards meet edge to edge, half a turn apart, so J4 goes into the
@@ -45,7 +45,8 @@ three hosts in a row take all three plugs at once.
 - The GPIOs are chosen so the Pi's hardware blocks land where they help:
   the SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) on the QSPI flash and
   PSRAM signals, the two hardware UARTs on the Tiny Tapeout UART0 and
-  UART1 signals, and each bank inside one PIO window on the Pi 5.
+  UART1 signals, and each bank inside one PIO window on the Pi 5 (the
+  In bank's OUT window is GPIO 14 to 27, with GPIO 4 its SET pin).
 - [docs/pin-map.md](docs/pin-map.md) has the full tables: the header pin
   by pin, every Pmod pin, and one table per emulated device.
 
@@ -266,7 +267,7 @@ script's docstring says what it does in full.
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
 | `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
-| `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams, the trace crossings of the pin map and of three alternatives (`crossings.py`); `--solve` minimises each afresh |
+| `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams, the trace crossings of the pin map and of two other allocations (`crossings.py`); `--solve` minimises each afresh |
 | `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
 | `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
 | `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |

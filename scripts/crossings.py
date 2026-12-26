@@ -31,10 +31,15 @@ What a pin map must keep (RULES in docs/crossings.md says the same):
     a UART's own two pins stay together (UARTS);
   * the SPI slave's four pins stay on uio[0] to uio[3] (SPI_SLAVE).
 
-A case (CASES) adds to that: whether the Pi 5's PIO roles are kept (every
-GPIO stays in its plug, so each bank stays in its PIO window; the chip
-selects stay on GPIO 6 and 7 and the QSPI data on 12 and 13), and whether
-GPIO 2 and 3, which have the Pi's pull-ups on them, may carry signals.
+A case (CASES) adds to that: whether the Pi 5's PIO roles are kept, for
+every bank (pio: every GPIO stays in its plug) or for the Bidir bank alone
+(pio_bidir: its GPIOs stay, the chip selects on GPIO 6 and 7 and the QSPI
+data on 12 and 13; the In and Out banks may trade GPIOs, the In bank's
+PIO OUT window growing to hold them); whether GPIO 2 and 3, which have
+the Pi's pull-ups on them, may carry signals; and what is minimised
+(all_first: every crossing alike, which is what decides whether the board
+can be routed when a plug is far from its GPIOs; else the self-crossings
+first).
 
 The same numbers are reached three ways, and every run compares them:
 
@@ -106,29 +111,34 @@ class Case:
     title: str
     note: str                # a paragraph for the page
     pio: bool = False        # the Pi 5 PIO roles are kept
+    pio_bidir: bool = False  # only the Bidir plug's: its GPIOs stay, QSPI data and chip selects in place
     pulled_up: bool = False  # GPIO 2 and 3 may carry signals
     gpio: Map = AS_BUILT     # the pin map the case settled on
     optimised: bool = True   # --solve proves no pin map under the case's rules does better
+    all_first: bool = False  # what is minimised: every crossing alike (self-crossings break ties), not self-crossings first
 
 
 CASES = (
     Case("current", "the pin map as built",
-         "The board as it is. Each bank is inside its Pi 5 PIO window, and the bits inside each plug "
-         "are in the order with the fewest self-crossings that allows.",
-         pio=True),
-    Case("before", "the pin map before the bits were re-ordered",
-         "The same GPIOs in each plug, in the order the board first had. Against it, 11 bits moved: "
-         "five of the In plug, four of the Out plug, and GPIO 12 and 13, which traded their QSPI data bits.",
-         pio=True, optimised=False,
-         gpio=((5, 22, 23, 24, 15, 25, 26, 27), (8, 10, 9, 11, 12, 13, 6, 7), (16, 17, 18, 14, 19, 20, 21, 4))),
-    Case("swap-gpio-2-3-open", "GPIOs may change plug, GPIO 2 and 3 open",
-         "The PIO windows are given up: five GPIOs change plug.",
-         gpio=((5, 7, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 12, 6, 17, 18), (26, 16, 13, 14, 21, 20, 19, 4))),
-    Case("swap-gpio-2-3-used", "GPIOs may change plug, GPIO 2 and 3 used",
-         "As above, with GPIO 2 and 3 also carrying signals and two other GPIOs left open. Both "
-         "land on chip outputs, which would then drive the Pi's fixed 1.8 kΩ pull-ups on those pins.",
-         pulled_up=True,
-         gpio=((5, 7, 23, 2, 15, 25, 22, 3), (8, 10, 9, 11, 12, 27, 18, 17), (21, 19, 6, 14, 26, 20, 16, 4))),
+         "The board as it is. The plugs are in the order of the Tiny Tapeout demoboard's hosts, "
+         "which the board meets half a turn round: Out, Bidir, In along the plug edge as drawn. "
+         "The Bidir bank keeps the GPIOs of its Pi 5 PIO roles (QSPI data on GPIO 9, 10, 12, 13, "
+         "chip selects on 8, 6, 7); the In and Out banks share the rest so that the fewest lines "
+         "cross. The In bank's PIO OUT window is GPIO 14 to 27, with GPIO 4 its SET pin; the "
+         "other GPIOs inside that window are the Out bank's, which the Pi only reads.",
+         pio_bidir=True, all_first=True),
+    Case("banks-kept", "every bank on the GPIOs it had before the plugs were reordered",
+         "The In bank on GPIO 14 and 16 to 21, its PIO OUT window when the In plug was at the "
+         "other end of the board. Four of those GPIOs are at the far end of the header from the "
+         "In plug now, and six of the Out bank's are far from the Out plug: the lines cross three "
+         "times as often, and the board could not be routed this way without a short.",
+         pio_bidir=True, optimised=False,
+         gpio=((5, 26, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 13, 12, 6, 7), (21, 16, 18, 14, 20, 19, 17, 4))),
+    Case("any-bank", "any GPIO on any bank",
+         "The Bidir bank's PIO roles given up too: GPIO 13 and 7's bits go to GPIO 6 and 25, so "
+         "the QSPI data is no longer on neighbouring GPIOs. Six crossings fewer than the board has.",
+         all_first=True,
+         gpio=((5, 26, 19, 13, 15, 21, 20, 16), (8, 10, 9, 11, 6, 12, 7, 25), (24, 23, 18, 14, 22, 27, 17, 4))),
 )
 
 # ---------------------------------------------------------------- the pins
@@ -177,6 +187,12 @@ def bottom_x(plug: int, bit: int, sides: tuple[int, ...]) -> int:
 
 # ------------------------------------------------------- the rules, checked
 
+def stays(case: Case) -> list[int]:
+    """The GPIOs the case holds on the plug they are built on."""
+    bidir = next(i for i, p in enumerate(pinmap.PLUGS) if p.bank == "uio")
+    return [g for g, (i, _) in BUILT_AT.items() if case.pio or (case.pio_bidir and i == bidir)]
+
+
 def broken_rules(case: Case) -> list[str]:
     """What the case's pin map breaks, in words; nothing if it stands."""
     out = []
@@ -194,8 +210,8 @@ def broken_rules(case: Case) -> list[str]:
         out.append("a hardware UART is not on a Tiny Tapeout UART's two signals")
     if any(at.get(g) != BUILT_AT[g] for g in SPI_SLAVE):
         out.append("the SPI slave is not on uio[0] to uio[3]")
-    if case.pio:
-        if any(at.get(g, (None,))[0] != BUILT_AT[g][0] for g in BUILT_AT):
+    if case.pio or case.pio_bidir:
+        if any(at.get(g, (None,))[0] != BUILT_AT[g][0] for g in stays(case)):
             out.append("a GPIO has left its plug, so its PIO window")
         if any(at.get(g) != BUILT_AT[g] for g in PIO_CHIP_SELECTS):
             out.append("a chip select is not on its PIO JMP pin")
@@ -257,7 +273,7 @@ def count(gmap: Map) -> Layout:
 
 # ----------------------------------------------- minimising, with CP-SAT
 
-def optimise(case: Case, seconds: float = 600.0) -> tuple[Map, int, int]:
+def optimise(case: Case, seconds: float = 600.0, all_first: bool = False) -> tuple[Map, int, int]:
     """The pin map with the fewest self-crossings the case's rules allow,
     then the fewest crossings: (map, self-crossings, crossings), proved."""
     gpios = sorted(set(BUILT_AT) | (set(PULLED_UP) if case.pulled_up else set()))
@@ -311,9 +327,9 @@ def optimise(case: Case, seconds: float = 600.0) -> tuple[Map, int, int]:
         m.Add(slot[b] == built[b]).OnlyEnforceIf(traded.Not())
         m.Add(slot[a] == built[b]).OnlyEnforceIf(traded)
         m.Add(slot[b] == built[a]).OnlyEnforceIf(traded)
-    if case.pio:
-        for g, (i, _) in BUILT_AT.items():
-            m.Add(plug[g] == i)
+    if case.pio or case.pio_bidir:
+        for g in stays(case):
+            m.Add(plug[g] == BUILT_AT[g][0])
         for g in PIO_CHIP_SELECTS:
             m.Add(slot[g] == built[g])
         for g in PIO_QSPI_DATA:
@@ -352,7 +368,11 @@ def optimise(case: Case, seconds: float = 600.0) -> tuple[Map, int, int]:
     solver.parameters.max_time_in_seconds = seconds
     solver.parameters.num_workers = 16
     least = []
-    for goal in (sum(self_crossings), sum(crossings), sum(changed_plug), sum(moved)):
+    # all_first: every crossing counts alike, the self-crossings only breaking ties.
+    goals = [sum(self_crossings), sum(crossings), sum(changed_plug), sum(moved)]
+    if all_first:
+        goals[:2] = goals[1::-1]
+    for goal in goals:
         m.Minimize(goal)
         status = solver.Solve(m)
         if status != cp_model.OPTIMAL:
@@ -360,7 +380,7 @@ def optimise(case: Case, seconds: float = 600.0) -> tuple[Map, int, int]:
         least.append(round(solver.ObjectiveValue()))
         m.Add(goal == least[-1])
     at = {solver.Value(slot[g]): g for g in gpios}
-    return tuple(tuple(at[8 * i + k] for k in range(8)) for i in range(plugs)), least[0], least[1]
+    return tuple(tuple(at[8 * i + k] for k in range(8)) for i in range(plugs)), *sorted(least[:2])
 
 
 # ------------------------------------------------------------- the drawing
@@ -547,8 +567,9 @@ def page(layouts: dict[str, Layout]) -> str:
     o = ["# Trace crossings between the Pi header and the Pmod plugs", "",
          "These diagrams ask how far the choice of GPIO for each Tiny Tapeout signal",
          "can untangle the board. The first is the board as built, with",
-         "[the pin map](pin-map.md) it has now, and the second the pin map it had before.",
-         "The last two are alternatives that were examined and not applied.", "",
+         "[the pin map](pin-map.md) it has now. The second is every bank on the GPIOs it",
+         "had before the plugs were put in the demoboard's order, and the third the fewest",
+         "crossings any allocation reaches; neither is applied.", "",
          "This page and its diagrams are written by",
          "[`scripts/crossings.py`](../scripts/crossings.py): run `scripts/kicad10.sh crossings`.", "",
          "## How to read a diagram", "",
@@ -573,12 +594,12 @@ def page(layouts: dict[str, Layout]) -> str:
          "  none of the cases.",
          "- The SPI slave is on `uio[0]` to `uio[3]`.", "",
          "## Results", "",
-         "| Pin map | Self-crossings | " + " | ".join(names) + " | Between plugs |",
-         "|---|---|" + "---|" * len(names) + "---|"]
+         "| Pin map | Crossings | Between plugs | Self-crossings | " + " | ".join(names) + " |",
+         "|---|---|---|---|" + "---|" * len(names)]
     for case in CASES:
         lay = layouts[case.key]
-        o.append(f"| {case.title[0].upper()}{case.title[1:]} | {lay.self_crossings} | "
-                 + " | ".join(str(n) for n in lay.inside) + f" | {lay.between} |")
+        o.append(f"| {case.title[0].upper()}{case.title[1:]} | {lay.crossings} | {lay.between} | {lay.self_crossings} | "
+                 + " | ".join(str(n) for n in lay.inside) + " |")
     for case in CASES:
         title = case.title[0].upper() + case.title[1:]
         o += ["", f"## {title}", "", case.note, ""]
@@ -604,7 +625,7 @@ def main() -> int:
         layouts[case.key] = lay = count(case.gpio)
         print(f"{case.key}: {lay.self_crossings} self-crossings {lay.inside}, {lay.between} between plugs")
         if args.solve and case.optimised:
-            gmap, least_self, least_all = optimise(case, args.seconds)
+            gmap, least_self, least_all = optimise(case, args.seconds, case.all_first)
             again = count(gmap)                       # the solver's own map, counted the other way
             print(f"  solver: {least_self} self-crossings, {least_all} crossings, with")
             print("    gpio=(" + ", ".join("(" + ", ".join(map(str, row)) + ")" for row in gmap) + ")")

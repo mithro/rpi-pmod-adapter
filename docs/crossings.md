@@ -2,8 +2,9 @@
 
 These diagrams ask how far the choice of GPIO for each Tiny Tapeout signal
 can untangle the board. The first is the board as built, with
-[the pin map](pin-map.md) it has now, and the second the pin map it had before.
-The last two are alternatives that were examined and not applied.
+[the pin map](pin-map.md) it has now. The second is every bank on the GPIOs it
+had before the plugs were put in the demoboard's order, and the third the fewest
+crossings any allocation reaches; neither is applied.
 
 This page and its diagrams are written by
 [`scripts/crossings.py`](../scripts/crossings.py): run `scripts/kicad10.sh crossings`.
@@ -36,16 +37,27 @@ real board a crossing is a change of layer, not a short.
 
 ## Results
 
-| Pin map | Self-crossings | Out | Bidir | In | Between plugs |
-|---|---|---|---|---|---|
-| The pin map as built | 16 | 7 | 9 | 0 | 112 |
-| The pin map before the bits were re-ordered | 28 | 12 | 10 | 6 | 112 |
-| GPIOs may change plug, GPIO 2 and 3 open | 13 | 6 | 7 | 0 | 136 |
-| GPIOs may change plug, GPIO 2 and 3 used | 11 | 4 | 7 | 0 | 138 |
+| Pin map | Crossings | Between plugs | Self-crossings | Out | Bidir | In |
+|---|---|---|---|---|---|---|
+| The pin map as built | 43 | 23 | 20 | 11 | 9 | 0 |
+| Every bank on the GPIOs it had before the plugs were reordered | 128 | 112 | 16 | 7 | 9 | 0 |
+| Any GPIO on any bank | 37 | 16 | 21 | 12 | 9 | 0 |
 
 ## The pin map as built
 
-The board as it is. Each bank is inside its Pi 5 PIO window, and the bits inside each plug are in the order with the fewest self-crossings that allows.
+The board as it is. The plugs are in the order of the Tiny Tapeout demoboard's hosts, which the board meets half a turn round: Out, Bidir, In along the plug edge as drawn. The Bidir bank keeps the GPIOs of its Pi 5 PIO roles (QSPI data on GPIO 9, 10, 12, 13, chip selects on 8, 6, 7); the In and Out banks share the rest so that the fewest lines cross. The In bank's PIO OUT window is GPIO 14 to 27, with GPIO 4 its SET pin; the other GPIOs inside that window are the Out bank's, which the Pi only reads.
+
+| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Out | 5 | 26 | 16 | 25 | 15 | 21 | 20 | 19 |
+| Bidir | 8 | 10 | 9 | 11 | 13 | 12 | 6 | 7 |
+| In | 24 | 23 | 18 | 14 | 22 | 27 | 17 | 4 |
+
+![The pin map as built](crossings/current.svg)
+
+## Every bank on the GPIOs it had before the plugs were reordered
+
+The In bank on GPIO 14 and 16 to 21, its PIO OUT window when the In plug was at the other end of the board. Four of those GPIOs are at the far end of the header from the In plug now, and six of the Out bank's are far from the Out plug: the lines cross three times as often, and the board could not be routed this way without a short.
 
 | Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|
@@ -53,40 +65,16 @@ The board as it is. Each bank is inside its Pi 5 PIO window, and the bits inside
 | Bidir | 8 | 10 | 9 | 11 | 13 | 12 | 6 | 7 |
 | In | 21 | 16 | 18 | 14 | 20 | 19 | 17 | 4 |
 
-![The pin map as built](crossings/current.svg)
+![Every bank on the GPIOs it had before the plugs were reordered](crossings/banks-kept.svg)
 
-## The pin map before the bits were re-ordered
+## Any GPIO on any bank
 
-The same GPIOs in each plug, in the order the board first had. Against it, 11 bits moved: five of the In plug, four of the Out plug, and GPIO 12 and 13, which traded their QSPI data bits.
-
-| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|---|
-| Out | 5 | 22 | 23 | 24 | 15 | 25 | 26 | 27 |
-| Bidir | 8 | 10 | 9 | 11 | 12 | 13 | 6 | 7 |
-| In | 16 | 17 | 18 | 14 | 19 | 20 | 21 | 4 |
-
-![The pin map before the bits were re-ordered](crossings/before.svg)
-
-## GPIOs may change plug, GPIO 2 and 3 open
-
-The PIO windows are given up: five GPIOs change plug.
+The Bidir bank's PIO roles given up too: GPIO 13 and 7's bits go to GPIO 6 and 25, so the QSPI data is no longer on neighbouring GPIOs. Six crossings fewer than the board has.
 
 | Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|
-| Out | 5 | 7 | 24 | 23 | 15 | 25 | 22 | 27 |
-| Bidir | 8 | 10 | 9 | 11 | 12 | 6 | 17 | 18 |
-| In | 26 | 16 | 13 | 14 | 21 | 20 | 19 | 4 |
+| Out | 5 | 26 | 19 | 13 | 15 | 21 | 20 | 16 |
+| Bidir | 8 | 10 | 9 | 11 | 6 | 12 | 7 | 25 |
+| In | 24 | 23 | 18 | 14 | 22 | 27 | 17 | 4 |
 
-![GPIOs may change plug, GPIO 2 and 3 open](crossings/swap-gpio-2-3-open.svg)
-
-## GPIOs may change plug, GPIO 2 and 3 used
-
-As above, with GPIO 2 and 3 also carrying signals and two other GPIOs left open. Both land on chip outputs, which would then drive the Pi's fixed 1.8 kΩ pull-ups on those pins.
-
-| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|---|
-| Out | 5 | 7 | 23 | 2 | 15 | 25 | 22 | 3 |
-| Bidir | 8 | 10 | 9 | 11 | 12 | 27 | 18 | 17 |
-| In | 21 | 19 | 6 | 14 | 26 | 20 | 16 | 4 |
-
-![GPIOs may change plug, GPIO 2 and 3 used](crossings/swap-gpio-2-3-used.svg)
+![Any GPIO on any bank](crossings/any-bank.svg)

@@ -149,6 +149,24 @@ Pi pins play each Pmod device:
 
 ![The plugs in the Arty's hosts](images/assembly-plugs.png)
 
+On the Tiny Tapeout demoboard (v3 rev 3.4, the ETR board, from
+[TinyTapeout/tt-demo-pcb](https://github.com/TinyTapeout/tt-demo-pcb) at
+`babd080`, Apache-2.0, fetched for the render and not kept here):
+
+- The demoboard is its real KiCad board, the Pi the simplified model.
+- Every plug pad meets a host pad: the hosts are 22.86 mm apart too, and
+  their tops touch the adapter's underside, the demoboard's top face
+  6.68 mm below the adapter's.
+- The boards meet edge to edge, half a turn apart, so along the edge the
+  adapter's In, Out and Bidir plugs are in the demoboard's `OUTPUT`,
+  `BIDIR` and `INPUT` hosts, as `scripts/render_assembly_tt.py` prints.
+
+![The board on a Pi 4B, its plugs in the Tiny Tapeout demoboard](images/assembly-tt-iso.png)
+
+![The same from above](images/assembly-tt-top.png)
+
+![The plugs in the demoboard's hosts](images/assembly-tt-plugs.png)
+
 ## Getting one made
 
 ### Parts
@@ -232,6 +250,7 @@ script's docstring says what it does in full.
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
+| `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
 | `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams, the trace crossings of the pin map and of three alternatives (`crossings.py`); `--solve` minimises each afresh |
 | `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
 | `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |

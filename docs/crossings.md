@@ -2,9 +2,8 @@
 
 These diagrams ask how far the choice of GPIO for each Tiny Tapeout signal
 can untangle the board. The first is the board as built, with
-[the pin map](pin-map.md) it has now. The second is every bank on the GPIOs it
-had before the plugs were put in the demoboard's order, and the third the fewest
-crossings any allocation reaches; neither is applied.
+[the pin map](pin-map.md) it has now. The second is the fewest crossings any
+allocation reaches, which is not applied.
 
 This page and its diagrams are written by
 [`scripts/crossings.py`](../scripts/crossings.py): run `scripts/kicad10.sh crossings`.
@@ -40,7 +39,6 @@ real board a crossing is a change of layer, not a short.
 | Pin map | Crossings | Between plugs | Self-crossings | Out | Bidir | In |
 |---|---|---|---|---|---|---|
 | The pin map as built | 43 | 23 | 20 | 11 | 9 | 0 |
-| Every bank on the GPIOs it had before the plugs were reordered | 128 | 112 | 16 | 7 | 9 | 0 |
 | Any GPIO on any bank | 37 | 16 | 21 | 12 | 9 | 0 |
 
 ## The pin map as built
@@ -54,18 +52,6 @@ The board as it is. The plugs are in the order of the Tiny Tapeout demoboard's h
 | In | 24 | 23 | 18 | 14 | 22 | 27 | 17 | 4 |
 
 ![The pin map as built](crossings/current.svg)
-
-## Every bank on the GPIOs it had before the plugs were reordered
-
-The In bank on GPIO 14 and 16 to 21, its PIO OUT window when the In plug was at the other end of the board. Four of those GPIOs are at the far end of the header from the In plug now, and six of the Out bank's are far from the Out plug: the lines cross three times as often, and the board could not be routed this way without a short.
-
-| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|---|
-| Out | 5 | 26 | 24 | 23 | 15 | 25 | 22 | 27 |
-| Bidir | 8 | 10 | 9 | 11 | 13 | 12 | 6 | 7 |
-| In | 21 | 16 | 18 | 14 | 20 | 19 | 17 | 4 |
-
-![Every bank on the GPIOs it had before the plugs were reordered](crossings/banks-kept.svg)
 
 ## Any GPIO on any bank
 

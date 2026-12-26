@@ -176,8 +176,8 @@ board, and `scripts/render_assembly.py` attaches them for the
 
 - [crossings.md](crossings.md) draws the signals between the Pi's header
   and the plugs as horizontal and vertical lines, counts where they
-  cross, and compares the pin map with two other allocations of the
-  GPIOs.  Fewer crossings, fewer vias.
+  cross, and compares the pin map with the allocation that has the
+  fewest.  Fewer crossings, fewer vias.
 - `scripts/crossings.py` counts the crossings by trying every choice,
   minimises them with CP-SAT and draws the page; `check` fails if the
   page and `scripts/pinmap.py` disagree.

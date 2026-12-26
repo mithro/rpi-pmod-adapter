@@ -127,13 +127,6 @@ CASES = (
          "cross. The In bank's PIO OUT window is GPIO 14 to 27, with GPIO 4 its SET pin; the "
          "other GPIOs inside that window are the Out bank's, which the Pi only reads.",
          pio_bidir=True, all_first=True),
-    Case("banks-kept", "every bank on the GPIOs it had before the plugs were reordered",
-         "The In bank on GPIO 14 and 16 to 21, its PIO OUT window when the In plug was at the "
-         "other end of the board. Four of those GPIOs are at the far end of the header from the "
-         "In plug now, and six of the Out bank's are far from the Out plug: the lines cross three "
-         "times as often, and the board could not be routed this way without a short.",
-         pio_bidir=True, optimised=False,
-         gpio=((5, 26, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 13, 12, 6, 7), (21, 16, 18, 14, 20, 19, 17, 4))),
     Case("any-bank", "any GPIO on any bank",
          "The Bidir bank's PIO roles given up too: GPIO 13 and 7's bits go to GPIO 6 and 25, so "
          "the QSPI data is no longer on neighbouring GPIOs. Six crossings fewer than the board has.",
@@ -567,9 +560,8 @@ def page(layouts: dict[str, Layout]) -> str:
     o = ["# Trace crossings between the Pi header and the Pmod plugs", "",
          "These diagrams ask how far the choice of GPIO for each Tiny Tapeout signal",
          "can untangle the board. The first is the board as built, with",
-         "[the pin map](pin-map.md) it has now. The second is every bank on the GPIOs it",
-         "had before the plugs were put in the demoboard's order, and the third the fewest",
-         "crossings any allocation reaches; neither is applied.", "",
+         "[the pin map](pin-map.md) it has now. The second is the fewest crossings any",
+         "allocation reaches, which is not applied.", "",
          "This page and its diagrams are written by",
          "[`scripts/crossings.py`](../scripts/crossings.py): run `scripts/kicad10.sh crossings`.", "",
          "## How to read a diagram", "",

@@ -221,6 +221,7 @@ class Part(NamedTuple):
     uuid: str        # the schematic symbol's
     nets: dict[str, str]  # pad number -> net name
     fields: dict[str, str]  # the symbol's Description and Datasheet
+    dnp: bool        # do not populate: the board house leaves the part off
 
 
 def read_netlist(path: Path) -> list[Part]:
@@ -240,7 +241,8 @@ def read_netlist(path: Path) -> list[Part]:
                 fields[fname] = str(field[2]) if len(field) > 2 else ""
         parts.append(Part(ref, str(find(comp, "value")[1]), str(find(comp, "footprint")[1]),
                           str(find(comp, "tstamps")[1]),
-                          {pin: net for (r, pin), net in nets.items() if r == ref}, fields))
+                          {pin: net for (r, pin), net in nets.items() if r == ref}, fields,
+                          any(str(find(prop, "name")[1]).lower() == "dnp" for prop in find_all(comp, "property"))))
     return parts
 
 
@@ -266,6 +268,7 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     for field in fp.GetFields():
         if field.GetName() in part.fields:
             field.SetText(part.fields[field.GetName()])
+    fp.SetDNP(part.dnp)
     # Flip needs the footprint on a board; KiCad crashes otherwise.
     board.Add(fp)
     pos = at(p.x, p.y)

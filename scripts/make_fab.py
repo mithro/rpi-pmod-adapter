@@ -11,6 +11,10 @@ fits.  Every part is fitted on the bottom of the board, and the script
 fails if one is not: a footprint must be flipped onto the back, or be
 the plug's, which is drawn from the front with its body under the board.
 
+A part marked do-not-populate in the schematic (the jumpers: fit one
+by hand where it is wanted) is in bom.csv with "no (DNP)" under
+Populate, and not in positions.csv.
+
 positions.csv gives each part's origin in mm from the board's
 bottom-left corner as seen from the top (x to the right, y up), pin 1
 for a header or socket and the centre for a surface-mount part, with
@@ -70,26 +74,29 @@ def main() -> None:
             on_top.append(fp.GetReference())
         pos = fp.GetPosition()
         parts.append({"ref": fp.GetReference(), "name": name, "value": fp.GetValue() if name in VALUED else "",
+                      "fit": not fp.IsDNP(),
                       "x": pcbnew.ToMM(pos.x - left), "y": pcbnew.ToMM(bottom - pos.y),
                       "angle": fp.GetOrientationDegrees() % 360})
     if on_top:
         sys.exit(f"fitted on the top of the board: {', '.join(sorted(on_top, key=ref_key))}")
     parts.sort(key=lambda p: ref_key(p["ref"]))
     args.out.mkdir(parents=True, exist_ok=True)
-    groups: dict[tuple[str, str], list[str]] = {}
+    groups: dict[tuple[str, str, bool], list[str]] = {}
     for p in parts:
-        groups.setdefault((p["name"], p["value"]), []).append(p["ref"])
+        groups.setdefault((p["name"], p["value"], p["fit"]), []).append(p["ref"])
     with (args.out / "bom.csv").open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["Designator", "Quantity", "Description", "Value", "Package"])
-        for (name, value), refs in sorted(groups.items(), key=lambda g: ref_key(g[1][0])):
-            w.writerow([",".join(refs), len(refs), GENERIC[name][0], value, GENERIC[name][1]])
+        w.writerow(["Designator", "Quantity", "Description", "Value", "Package", "Populate"])
+        for (name, value, fit), refs in sorted(groups.items(), key=lambda g: ref_key(g[1][0])):
+            w.writerow([",".join(refs), len(refs), GENERIC[name][0], value, GENERIC[name][1], "yes" if fit else "no (DNP)"])
     with (args.out / "positions.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["Designator", "X (mm)", "Y (mm)", "Side", "Rotation"])
-        for p in parts:
+        placed = [p for p in parts if p["fit"]]
+        for p in placed:
             w.writerow([p["ref"], f"{p['x']:.3f}", f"{p['y']:.3f}", "bottom", f"{p['angle']:g}"])
-    print(f"wrote {args.out}/bom.csv ({len(groups)} lines) and positions.csv ({len(parts)} parts, all on the bottom)")
+    print(f"wrote {args.out}/bom.csv ({len(groups)} lines) and positions.csv ({len(placed)} parts, all on the bottom; "
+          f"{len(parts) - len(placed)} not populated)")
 
 
 if __name__ == "__main__":

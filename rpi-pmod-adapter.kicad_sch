@@ -4018,7 +4018,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "fd4a6c05-46d2-5de4-8bc2-3de584647f21")
 		(property "Reference" "JP1"
 			(at 271.78 40.386 0)
@@ -4736,7 +4736,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "fef6cc00-efef-516e-881f-d069f06c5f34")
 		(property "Reference" "JP2"
 			(at 271.78 75.946 0)
@@ -5454,7 +5454,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "e1cf75d3-7977-5ead-890a-1b29d954b415")
 		(property "Reference" "JP3"
 			(at 271.78 111.506 0)
@@ -6614,7 +6614,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "ef3e6011-eb5a-5f22-be6a-701579f93fff")
 		(property "Reference" "JP4"
 			(at 134.62 136.906 0)

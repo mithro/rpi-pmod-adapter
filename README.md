@@ -221,9 +221,9 @@ All four are 2-pin headers, open unless you fit a shunt.
   3V3 to the Pi's.
 - Each jumper sits beside its plug, on the plug's VCC side; JP4 is
   between the `OUTPUT` and `BIDIR` titles.
-- All four jumpers are fitted under the board, with every other part;
-  their pins are named on the top.  Set them before the board goes on
-  the Pi.
+- The four jumpers are not populated: the board comes with their holes
+  empty.  Solder a 1x2 header under the board, with every other part,
+  where one is wanted; the pins are named on the top.
 
 ### Power
 
@@ -315,7 +315,7 @@ to JLCPCB or NextPCB as the order.
   a resistor of a value), so any maker's part of that shape fits.
 - Every part is fitted on the bottom of the board; nothing is placed on
   the top.  `positions.csv` is in mm from the board's bottom-left corner
-  seen from the top.
+  seen from the top, and leaves out the parts that are not populated.
 
 ### Parts
 
@@ -335,7 +335,9 @@ to JLCPCB or NextPCB as the order.
   right-angle pin headers (the Tiny Tapeout library's footprint is drawn
   for Amphenol's 10129382-912001BLF, one such part).
 - U1 is SOIC-8, 3.9 x 4.9 mm body, 1.27 mm pitch.
-- JP1 to JP4 each want a 2.54 mm shunt when used.
+- JP1 to JP4 are marked do-not-populate: an assembly service leaves
+  them off, and `bom.csv` says so.  Solder a 1x2 header where a jumper
+  is wanted; each wants a 2.54 mm shunt when used.
 - H1 and H2 are the two unplated M2.5 mounting holes; nothing is fitted.
 
 ## Credits and licence

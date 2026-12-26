@@ -253,7 +253,7 @@ class Sheet:
     # symbols
     def symbol(self, ref: str, lib: str, name: str, at, rot: int = 0, *, value: str,
                footprint: str = "", datasheet: str = "", description: str | None = None,
-               in_bom: bool = True, hide_ref: bool = False, hide_value: bool = False,
+               in_bom: bool = True, dnp: bool = False, hide_ref: bool = False, hide_value: bool = False,
                prop_at: dict[str, tuple] | None = None) -> dict[str, tuple[float, float]]:
         """Place ``lib:name`` with its origin at ``at``; returns each pin's
         sheet position by pin number.  ``prop_at`` moves a property's text,
@@ -290,7 +290,7 @@ class Sheet:
 
         node = [S("symbol"), [S("lib_id"), f"{lib}:{name}"], [S("at"), mm(sx), mm(sy), rot], [S("unit"), 1],
                 [S("body_style"), 1], [S("exclude_from_sim"), S("no")], [S("in_bom"), S("yes" if in_bom else "no")],
-                [S("on_board"), S("yes")], [S("in_pos_files"), S("yes")], [S("dnp"), S("no")],
+                [S("on_board"), S("yes")], [S("in_pos_files"), S("yes")], [S("dnp"), S("yes" if dnp else "no")],
                 [S("uuid"), uid("symbol/" + ref)],
                 prop("Reference", ref, hide_ref), prop("Value", value, hide_value),
                 prop("Footprint", footprint, True), prop("Datasheet", datasheet, True),
@@ -443,7 +443,7 @@ def plugs(sh: Sheet) -> None:
         sh.wire(right, (corner[0], right[1]), f"{plug.ref}/{pinmap.PMOD_VCC[1]}")
         sh.wire((corner[0], right[1]), corner, f"{plug.ref}/vcc-drop")
         jp = sh.symbol(plug.jumper, "Jumper", "Jumper_2_Open", (JUMPER_X, corner[1]),
-                       value=f"{plug.vcc_net} to 3V3", footprint=FP_JUMPER,
+                       value=f"{plug.vcc_net} to 3V3", footprint=FP_JUMPER, dnp=True,
                        description="2-pin header; fit the shunt to feed the plug's VCC from the Pi's 3V3")
         # A pin only joins a wire at the wire's end, so the run to the
         # jumper is two wires meeting at the PWR_FLAG.
@@ -491,7 +491,7 @@ def eeprom(sh: Sheet) -> None:
         sh.stub(corner, "R", net, f"{ref}/label")
     # Write protect, as the design guide draws it: a jumper to short WP
     # to GND for rewriting.
-    jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP to GND", footprint=FP_JUMPER,
+    jp = sh.symbol("JP4", "Jumper", "Jumper_2_Open", WP_JUMPER_AT, value="WP to GND", footprint=FP_JUMPER, dnp=True,
                    description="2-pin header; fit the shunt to ground WP and allow writing the ID EEPROM")
     sh.stub(jp["1"], "L", "WP", "JP4/1")
     corner = (jp["2"][0] + STUB, jp["2"][1])

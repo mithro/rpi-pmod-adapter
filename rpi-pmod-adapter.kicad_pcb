@@ -3077,7 +3077,7 @@
 			)
 		)
 		(path "/ef3e6011-eb5a-5f22-be6a-701579f93fff")
-		(attr through_hole)
+		(attr through_hole dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -1.38 -3.92)
@@ -3311,7 +3311,7 @@
 			)
 		)
 		(path "/e1cf75d3-7977-5ead-890a-1b29d954b415")
-		(attr through_hole)
+		(attr through_hole dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 1.38 -1.27)
@@ -4346,7 +4346,7 @@
 			)
 		)
 		(path "/fef6cc00-efef-516e-881f-d069f06c5f34")
-		(attr through_hole)
+		(attr through_hole dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 1.38 -1.27)
@@ -5252,7 +5252,7 @@
 			)
 		)
 		(path "/fd4a6c05-46d2-5de4-8bc2-3de584647f21")
-		(attr through_hole)
+		(attr through_hole dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 1.38 -1.27)

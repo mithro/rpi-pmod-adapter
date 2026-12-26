@@ -164,6 +164,11 @@ def gy(r: int) -> float:
 #: the column changes x a power track may not run straight on (it would
 #: be drawn 5 degrees off): it turns above.
 POWER_LANE = -4
+#: The lane is 3V3's alone.  GND in it would drop from each plug's GND
+#: pin through row -3 on the lane's other layer, as 3V3's risers do on
+#: theirs, and the two between them would cut the signals' lane at
+#: every plug on both layers; GND reaches the plugs from the board side.
+LANE_NETS = ("+3V3",)
 POWER_ROW_Y = {POWER_LANE: 0.88}
 POWER_COL_X = {45: 58.69}
 POWER_COL_FROM = 12
@@ -352,7 +357,7 @@ class Grid:
     def allowed(self, net: str, layer: str, c: int, r: int) -> bool:
         if (c, r) in self.pad_cells:
             return False     # a through-hole pad's cell is the pad's, on both layers
-        if (layer, c, r) in self.power_only and not is_power(net):
+        if (layer, c, r) in self.power_only and net not in LANE_NETS:
             return False
         owner = self.reserved.get((layer, c, r))
         if owner is not None and owner != net:
@@ -962,6 +967,15 @@ RESOLVE_STEPS = (("sat", 2, 60), ("sat", 3, 60), ("sat", 4, 120), ("sat", 6, 180
                  ("sat", 12, 600), ("maze", 5, 0), ("maze", 8, 0), ("maze", 12, 0), ("maze", 20, 0))
 
 
+class Unresolved(SystemExit):
+    """resolve() gave up: the routing as far as it got, cells still
+    shared, so that an hour's work is not thrown away with the error."""
+
+    def __init__(self, message: str, routed: dict[str, set]):
+        super().__init__(message)
+        self.routed = routed
+
+
 def resolve(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, seed: int, say) -> dict[str, set]:
     """A maze routing with cells still shared made legal, one shared cell
     at a time: the nets through a patch around it re-solved by CP-SAT
@@ -1004,8 +1018,8 @@ def resolve(grid: Grid, graphs: dict, routed: dict[str, set], workers: int, seed
                 routed = {**others, **found}
                 break
         else:
-            raise SystemExit(f"cell {cell}, shared by {fighting}, could not be resolved")
-    raise SystemExit("the shared cells could not be resolved")
+            raise Unresolved(f"cell {cell}, shared by {fighting}, could not be resolved", routed)
+    raise Unresolved("the shared cells could not be resolved", routed)
 
 
 def broken(routed: dict[str, set], graphs: dict, grid: Grid | None = None) -> list[tuple]:
@@ -1467,6 +1481,20 @@ def main() -> None:
     grid = Grid(json.loads(args.pads.read_text()))
     graphs = {net: net_graph(grid, net) for net in sorted(grid.terminals)}
     t0 = time.time()
+
+    def resolved(routed: dict[str, set]) -> dict[str, set]:
+        """resolve(), and when it gives up what it had, written beside
+        --out as *.partial.json: region re-solves and --resume take it."""
+        try:
+            return resolve(grid, graphs, routed, args.workers, args.seed, say)
+        except Unresolved as gave_up:
+            partial = emit(gave_up.routed, grid)
+            partial["stats"] = {"maze": {"order": order}}
+            path = args.out.with_suffix(".partial.json")
+            path.write_text(json.dumps(partial, indent=1) + "\n")
+            say(f"wrote {path}: {len(shared_cells(gave_up.routed))} cells still shared")
+            raise
+
     if args.resume:
         routed = load_routes(json.loads(args.resume.read_text()), grid)
         order = json.loads(args.resume.read_text())["stats"]["maze"]["order"]
@@ -1485,11 +1513,11 @@ def main() -> None:
             routed = maze_route(grid, power_first, graphs, rounds=args.rounds, seed=args.seed,
                                 start={n: u for n, u in routed.items() if n not in bad}, say=say)
             say(f"  {len(shared_cells(routed))} cells shared after: {sorted(shared_cells(routed).items())}")
-            routed = resolve(grid, graphs, routed, args.workers, args.seed, say)
+            routed = resolved(routed)
         routed = repair(grid, graphs, routed, args.workers, say)
     else:
         routed, order = warm_start(grid, graphs, args.tries, args.seed, say)
-        routed = resolve(grid, graphs, routed, args.workers, args.seed, say)
+        routed = resolved(routed)
     maze = score(routed)
     say(f"{'resumed' if args.resume else 'maze'} routing: {maze[0]} vias, {maze[1]} crossings, {maze[2]} steps, {maze[3]} corners in {maze[4]} diagonals (objective {cost(routed)})")
 

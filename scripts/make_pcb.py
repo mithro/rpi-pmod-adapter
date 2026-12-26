@@ -528,7 +528,7 @@ def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
-        for piece in copper.pieces(track["points"], routes["vias"]):
+        for piece in copper.pieces(track["points"], routes["vias"], boxes, net):
             points = copper.chamfer(piece,
                                     lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
                                     copper.via_ends(piece, routes["vias"]))

@@ -182,11 +182,13 @@ def via_ends(points: list, vias) -> tuple[bool, bool]:
     return tuple((round(p[0], 3), round(p[1], 3)) in at for p in (points[0], points[-1]))
 
 
-def pieces(points: list, vias) -> list[list]:
-    """A track's polyline cut at every via it passes through on the way:
-    a corner standing on a via is where two tracks meet it, not a corner
-    to cut, or the cut would carry the copper round the via's centre."""
+def pieces(points: list, vias, boxes=(), net: str | None = None) -> list[list]:
+    """A track's polyline cut at every via it passes through on the way,
+    and at every pad of its own net (boxes, as pad_box gives them): a
+    corner standing on a via or a pad is where two tracks meet it, not a
+    corner to cut, or the cut would carry the copper round its centre."""
     at = {(round(v["x"], 3), round(v["y"], 3)) for v in vias}
+    at |= {(round((b[0] + b[2]) / 2, 3), round((b[1] + b[3]) / 2, 3)) for b in boxes if net and b[4] == net}
     out, piece = [], [points[0]]
     for p in points[1:-1]:
         piece.append(p)

@@ -80,9 +80,9 @@ class Plug:
 #: the demoboard reads INPUT (ui_in), BIDIR (uio), OUTPUT (uo_out) along
 #: its edge, on v2.1.2 and on v3.4 alike.
 PLUGS = (
-    Plug("J2", "Out Pmod", "uo_out", "UO_OUT", (5, 26, 24, 23, 15, 25, 22, 27), "VCC_OUT", "JP1"),
+    Plug("J2", "Out Pmod", "uo_out", "UO_OUT", (5, 26, 16, 25, 15, 21, 20, 19), "VCC_OUT", "JP1"),
     Plug("J3", "Bidir Pmod", "uio", "UIO", (8, 10, 9, 11, 13, 12, 6, 7), "VCC_BIDIR", "JP2"),
-    Plug("J4", "In Pmod", "ui_in", "UI_IN", (21, 16, 18, 14, 20, 19, 17, 4), "VCC_IN", "JP3"),
+    Plug("J4", "In Pmod", "ui_in", "UI_IN", (24, 23, 18, 14, 22, 27, 17, 4), "VCC_IN", "JP3"),
 )
 
 

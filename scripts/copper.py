@@ -176,9 +176,14 @@ def edge_distance(x: float, y: float, outline) -> float:
     return d
 
 
-def via_ends(points: list, vias) -> tuple[bool, bool]:
-    """Which ends of a track stand on a via (routes.json's vias)."""
+def via_ends(points: list, vias, boxes=(), net: str | None = None) -> tuple[bool, bool]:
+    """Which ends of a track a diagonal may run straight into: those on
+    a via (routes.json's vias) and those on the centre of a through-hole
+    pad of the track's own net (boxes, as pad_box gives them: a pad on
+    both layers)."""
     at = {(round(v["x"], 3), round(v["y"], 3)) for v in vias}
+    at |= {(round((b[0] + b[2]) / 2, 3), round((b[1] + b[3]) / 2, 3)) for b in boxes
+           if net and b[4] == net and len(b[6]) == 2}
     return tuple((round(p[0], 3), round(p[1], 3)) in at for p in (points[0], points[-1]))
 
 
@@ -218,7 +223,7 @@ def chamfer(points: list, clear=None, free: tuple[bool, bool] = (False, False)) 
     dropped.
 
     An end that is free (the track's first point, its last) stands on a
-    via, which a track may enter at 45 degrees.  Cut the usual way, a
+    via or a through-hole pin, which a track may enter at 45 degrees.  Cut the usual way, a
     track whose last step turns onto the via would end in a diagonal and
     then half a step straight into the via, a kink beside the ring.
     There the last corner is cut by the whole step, so the diagonal runs

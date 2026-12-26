@@ -4,3 +4,4 @@ tmp/
 fp-info-cache
 __pycache__/
 .worktrees/
+*.partial.json

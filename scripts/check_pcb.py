@@ -13,7 +13,7 @@ and everything else on top, every pad's net the schematic's (from the
 netlist kicad-cli exported), every footprint carrying its symbol's uuid,
 the eight parts the schematic adds each at its place, the EEPROM and
 its pull-ups on the back below the socket's body, the write-protect
-jumper on the front under the socket's ID pins and each VCC jumper on
+jumper on the front below them and each VCC jumper on
 its plug's VCC side,
 every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
@@ -30,8 +30,9 @@ own pins), every via the copper.py size on the routing grid, all of it
 equal to a fresh one; the project's silk clearance rules still in place
 (min_silk_clearance and rpi-pmod-adapter.kicad_dru: silk clear of the
 pads, the vias, the edge and other silk); and KiCad's DRC report with
-0 parity issues and no finding at all but the connections the Pi makes,
-every other one routed.
+0 parity issues and no finding but the connections the Pi makes, every
+other one routed, and the silk findings the demoboard-style titles are
+drawn with (DRC_ACCEPTED), each kind as many times as the drawing has.
 
 Run: scripts/kicad10.sh pcb-check
      (which writes tmp/drc.txt, tmp/netlist.net and tmp/regen.kicad_pcb first)
@@ -99,7 +100,7 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
 #: socket's body, its pull-ups right of it, and WP's jumper on the
-#: front under the socket's ID_SD and ID_SC pins.
+#: front below them, between two plugs' titles.
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (24.30, 17.465, 0),
@@ -156,7 +157,7 @@ FRONT_TURN = 180
 PLUG_TITLES = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
 PLUG_TITLE_SIZE, PLUG_BANK_SIZE = (2.3, 2.0), (1.4, 1.2)
 PLUG_BANK_BAND, PLUG_TITLE_BAND = (8.0, 9.9), (9.7, 13.0)
-FRAME_OUT = (1.2, 1.3)      # the frame's legs outside pad 1's column and pad 6's
+FRAME_OUT = (0.9, 1.3)      # the frame's legs outside pad 1's column and pad 6's
 GND_BAR = (2.6, 1.55, 6.71)  # the bar behind a plug's GND pads: width, and its y' at each end
 BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (25.2, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
@@ -172,6 +173,11 @@ DRC_ACCEPTED: dict[str, re.Pattern] = {
                                r"|PCB text 'GND' on F\.Silkscreen \| Rectangle on F\.Silkscreen"
                                r"|Rectangle on F\.Silkscreen \| PCB text 'GND' on F\.Silkscreen)$"),
 }
+#: How many of each the drawing has, no more and no fewer: a bar over
+#: each plug's two GND pads; each bar against its two GND labels, and
+#: each title block against its frame's side, its corner's fill and the
+#: arc round it (the longest block, OUTPUT, reaches the far arc too).
+DRC_ACCEPTED_COUNT = {"silk_over_copper": 6, "silk_overlap": 16}
 #: The silk's clearance, mm: from every pad, the edge and other silk
 #: (the project's min_silk_clearance and the rule file's pad rule), and
 #: a via's from the silk's lettering (the rule file's via rule).  DRC enforces them;
@@ -596,7 +602,7 @@ def expected_segments(routes, fps, chain) -> list:
         for piece in copper.pieces(track["points"], routes["vias"], boxes, net, ends.get(net, ())):
             points = copper.chamfer(piece,
                                     lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
-                                    copper.via_ends(piece, routes["vias"]))
+                                    copper.via_ends(piece, routes["vias"], boxes, net))
             for a, b in zip(points, points[1:]):
                 if not copper.segment_clear(net, a, b, width, boxes, edge_of, side):
                     fail(f"{ROUTES.name}'s {net} on {side} from {_k(a)} to {_k(b)} is not clear at {width} mm")
@@ -1091,6 +1097,7 @@ def test_drc(report: Path, unrouted: int, pi_joined: int | None):
         elif findings and (m := re.match(r'^    @\([^)]*\): (.*)$', line)):
             findings[-1][1].append(m.group(1))
     bad: dict[str, int] = {}
+    accepted: dict[str, int] = {}
     got = 0
     for kind, items in findings:
         if kind == "unconnected_items":
@@ -1101,8 +1108,13 @@ def test_drc(report: Path, unrouted: int, pi_joined: int | None):
         accept = DRC_ACCEPTED.get(kind)
         if accept is None or not items or not accept.match(" | ".join(items)):
             bad[kind] = bad.get(kind, 0) + 1
+        else:
+            accepted[kind] = accepted.get(kind, 0) + 1
     if bad:
         fail(f"DRC reports {', '.join(f'{n} {k}' for k, n in bad.items())}; see {report.relative_to(ROOT)}")
+    if accepted != DRC_ACCEPTED_COUNT:
+        fail(f"DRC reports {accepted} of the silk findings the titles are drawn with, not {DRC_ACCEPTED_COUNT}; "
+             f"see {report.relative_to(ROOT)}")
     expected = unrouted if pi_joined is None else pi_joined
     if got != expected:
         fail(f"DRC counts {got} unrouted connections, {'the netlist implies' if pi_joined is None else 'the Pi makes'} {expected}")

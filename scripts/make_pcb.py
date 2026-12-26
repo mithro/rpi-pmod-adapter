@@ -10,7 +10,7 @@ underside onto the Pi, the plugs' bodies sit under the board, and the two
 M2.5 holes land on the Pi's MT4 and MT3.  A VCC jumper stands in the plug
 rows on each plug's VCC side; the ID EEPROM and its pull-ups are on the
 back just below the socket's body, with the write-protect jumper on the
-front where the socket's ID_SD and ID_SC pins would be labelled.
+front below them, between two plugs' titles.
 
 Every footprint carries its schematic symbol's uuid as its path and every
 pad its net, both read from the netlist kicad-cli exported from the
@@ -147,15 +147,15 @@ PLACE = {
     # right of it, two rows apart as 0603 courtyards need: pad 1 (3V3)
     # on column 24, where one 3V3 track joins the three, pad 2 (the
     # signal) facing the chip; R2 level with its pin, R1 a row above
-    # its and R3 a row below.  The write-protect jumper on the front
-    # two rows below the chip, clear of its body on the back where the
-    # jumper is soldered: pin 1 (WP) on column 18, pin 2 (GND) on
-    # column 16, under the chip's GND pins.
+    # its and R3 a row below.  The write-protect jumper on the front,
+    # below the chip and left of it, between the frames of the Out and
+    # Bidir plugs' titles: pin 1 (WP) on column 15, pin 2 (GND) on
+    # column 13, both on row 5.
     "U1": Placement(GX(18), GY(9.5), 0, flip=True),
     "R1": Placement(GX(24) - R_PAD, GY(12), 180, flip=True),
     "R2": Placement(GX(24) - R_PAD, GY(10), 180, flip=True),
     "R3": Placement(GX(24) - R_PAD, GY(8), 180, flip=True),
-    "JP4": Placement(GX(15), GY(5), -90),      # a row below the EEPROM: a track down column 13 clears its pin 1 on one diagonal
+    "JP4": Placement(GX(15), GY(5), -90),
 }
 
 
@@ -318,7 +318,7 @@ def add_plug_frame(board: pcbnew.BOARD, title: pcbnew.PCB_TEXT, leg1_x: float) -
     mm = pcbnew.FromMM
     bb = knockout_block(title)
     stroke, r = mm(labels.FRAME_STROKE), mm(labels.FRAME_RADIUS)
-    far = bb.GetTop()                                     # KiCad's y of the frame's far side
+    far = bb.GetTop() + stroke // 2                       # KiCad's y of the frame's far side: its outer edge the block's
     x1 = at(leg1_x, 0).x
     x6 = at(leg1_x + labels.FRAME_DX[0] + 5 * labels.PITCH + labels.FRAME_DX[1], 0).x
     d = int(r * (1 - 0.70710678))
@@ -532,7 +532,7 @@ def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO
         for piece in copper.pieces(track["points"], routes["vias"], boxes, net, ends.get(net, ())):
             points = copper.chamfer(piece,
                                     lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
-                                    copper.via_ends(piece, routes["vias"]))
+                                    copper.via_ends(piece, routes["vias"], boxes, net))
             for pa, pb in zip(points, points[1:]):
                 if not copper.segment_clear(net, pa, pb, width, boxes, edge_of, side):
                     raise SystemExit(f"{net} on {side} from {pa} to {pb} is not clear at {width} mm: route again")

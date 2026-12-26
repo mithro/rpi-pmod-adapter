@@ -55,7 +55,7 @@ The board as it is. The plugs are in the order of the Tiny Tapeout demoboard's h
 
 ## Any GPIO on any bank
 
-The Bidir bank's PIO roles given up too: GPIO 13 and 7's bits go to GPIO 6 and 25, so the QSPI data is no longer on neighbouring GPIOs. Six crossings fewer than the board has.
+The Bidir bank's PIO roles given up too: GPIO 13 and 7's bits go to GPIO 6 and 25, so the QSPI data is not on neighbouring GPIOs. Six crossings fewer than the board has.
 
 | Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|

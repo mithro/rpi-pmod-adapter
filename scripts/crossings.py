@@ -129,7 +129,7 @@ CASES = (
          pio_bidir=True, all_first=True),
     Case("any-bank", "any GPIO on any bank",
          "The Bidir bank's PIO roles given up too: GPIO 13 and 7's bits go to GPIO 6 and 25, so "
-         "the QSPI data is no longer on neighbouring GPIOs. Six crossings fewer than the board has.",
+         "the QSPI data is not on neighbouring GPIOs. Six crossings fewer than the board has.",
          all_first=True,
          gpio=((5, 26, 19, 13, 15, 21, 20, 16), (8, 10, 9, 11, 6, 12, 7, 25), (24, 23, 18, 14, 22, 27, 17, 4))),
 )

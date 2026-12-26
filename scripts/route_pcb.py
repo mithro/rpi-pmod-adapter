@@ -969,7 +969,7 @@ RESOLVE_STEPS = (("sat", 2, 60), ("sat", 3, 60), ("sat", 4, 120), ("sat", 6, 180
 
 class Unresolved(SystemExit):
     """resolve() gave up: the routing as far as it got, cells still
-    shared, so that an hour's work is not thrown away with the error."""
+    shared, so that the work is not thrown away with the error."""
 
     def __init__(self, message: str, routed: dict[str, set]):
         super().__init__(message)
@@ -1502,13 +1502,15 @@ def main() -> None:
             raise SystemExit(f"{args.resume} does not match the pads")
         # Nets on one cell (two tracks laid by hand closer than the grid
         # allows, though DRC may pass them) are laid again like the rest.
-        bad = sorted({net for net, _, _ in broken(routed, graphs)} | set(contested_nets(routed))
-                     | set(filter(None, args.again.split(","))))
+        again = set(filter(None, args.again.split(",")))
+        if again - set(routed):
+            raise SystemExit(f"--again names no net of the board: {sorted(again - set(routed))}")
+        bad = sorted({net for net, _, _ in broken(routed, graphs)} | set(contested_nets(routed)) | again)
         if bad:
             # Routes made for other rules: the nets that break these are
             # taken up and laid again, the rest moving only where they
             # must make room.
-            say(f"{', '.join(bad)} break the rules: laid again")
+            say(f"{', '.join(bad)} laid again")
             power_first = sorted(order, key=lambda n: (not is_power(n), order.index(n)))
             routed = maze_route(grid, power_first, graphs, rounds=args.rounds, seed=args.seed,
                                 start={n: u for n, u in routed.items() if n not in bad}, say=say)

@@ -54,7 +54,8 @@ PLUG_LABEL_Y = (1.08, 7.18)
 #: * the bank's name ("ui_in") 1.2 high and 1.4 wide, bold, 0.28 thick,
 #:   between the block and the pins, its end at the frame's leg;
 #: * a frame 0.15 thick round the lot, open towards the board's edge:
-#:   a leg 1.2 outside pad 1's column and one 1.3 outside pad 6's, the
+#:   a leg 0.9 outside pad 1's column (0.54 from the board's edge at
+#:   the first plug) and one 1.3 outside pad 6's, the
 #:   corners R1, the block in the corner at pad 1's end with the corner
 #:   filled in round it;
 #: * a solid bar 2.6 wide behind the two GND pads, from one GND label's
@@ -67,10 +68,10 @@ PLUG_LABEL_Y = (1.08, 7.18)
 #: make_pcb.py sets the block and the name by their ink: the x' here is
 #: the leg at pad 1's end, the y' the pad-side edge of each.
 PLUG_BANK_Y, PLUG_TITLE_Y = 8.1, 9.85
-FRAME_DX = (1.2, 1.3)                # outside pad 1's column, outside pad 6's
+FRAME_DX = (0.9, 1.3)                # outside pad 1's column, outside pad 6's
 FRAME_RADIUS, FRAME_STROKE = 1.0, 0.15
 FRAME_LEG_Y = (8.1, 6.6)             # where the leg at pad 1's end starts, and pad 6's
-FRAME_BLOCK_IN, FRAME_NAME_IN = 0.9, 0.25   # the block's end and the name's, in from the leg
+FRAME_BLOCK_IN, FRAME_NAME_IN = 0.9, 0.4    # the block's end and the name's, in from the leg
 PLUG_TITLE_BOX, PLUG_TITLE_STROKE = (2.3, 2.0), 0.4
 PLUG_BANK_SIZE, PLUG_BANK_STROKE = (1.4, 1.2), 0.28
 GND_BAR_WIDTH = 2.6
@@ -90,11 +91,11 @@ JUMPER_LABEL_Y = (7.53, 0.78)   # turned half a turn, a capital's ink reaches 0.
 JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
 PLUG_REF_DX, PLUG_REF_Y = 2.1, 4.13
 #: The write-protect jumper, on the front below the EEPROM, lying along
-#: routing row 6 (y' 13.02): pin 1 (WP) at x' 24.30, under the socket's
-#: pins 27 and 28, pin 2 (GND) to its left; named "WP" above pin 1,
-#: clear of the jumper's outline (up to y' 14.35) and below the socket's
-#: label bands, the reference to its right.  It takes no socket pin's
-#: label.
+#: routing row 5 (y' 11.75) between the frames of the Out and Bidir
+#: plugs' titles: pin 1 (WP) at x' 20.49, pin 2 (GND) to its left;
+#: named "WP" above pin 1, clear of the jumper's outline (up to y'
+#: 13.08) and below the socket's label bands, the reference beside it
+#: above pin 2.  It takes no socket pin's label.
 JP4_X, JP4_Y = 20.49, 11.75
 JP4_PINS = ()
 JP4_LABEL_Y = 13.98

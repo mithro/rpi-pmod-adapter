@@ -162,7 +162,8 @@ The GPIOs are chosen so the Pi's hardware blocks land where they help:
   window is GPIO 14 to 27, with GPIO 4 its SET pin.
 
 [docs/crossings.md](docs/crossings.md) shows why each bank has the
-GPIOs it has: the allocation with the fewest trace crossings.
+GPIOs it has: the allocation with the fewest trace crossings that keeps
+the Bidir bank's PIO roles.
 
 ## Using a board
 

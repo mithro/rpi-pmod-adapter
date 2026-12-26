@@ -104,7 +104,7 @@ The labels are laid out by `scripts/labels.py`.
 - A solid bar behind each plug's two GND pads joins their `GND` labels,
   as the demoboard marks its ports' GND pins.  DRC reports the bar over
   the pads and the title blocks against their frames; `check_pcb.py`
-  accepts exactly those findings.
+  accepts those findings by the kind of the items and by their number.
 - By the socket are two bands of upright text, one per socket row: the
   nearer band names the even pins (2 to 40) and the farther the odd
   (1 to 39), as the legend at the end says.
@@ -157,7 +157,7 @@ board, and `scripts/render_assembly.py` attaches them for the
   [TinyTapeout/tt-demo-pcb](https://github.com/TinyTapeout/tt-demo-pcb),
   Apache-2.0, fetched by `scripts/fetch_tt_demo.py` at a pinned commit
   and not kept here).  It fails unless every plug pad is on its port's
-  pad and carries that pad's signal.
+  pad and each of a plug's eight signal pads carries that pad's signal.
 
 ## The pin-map diagrams
 

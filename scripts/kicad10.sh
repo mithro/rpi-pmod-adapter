@@ -117,10 +117,11 @@ case "${1:-}" in
     uv run --no-project python -I scripts/check_pcb.py
     ;;
   pcb-images)
-    for side in top bottom; do
-      run kicad-cli pcb render --side "$side" -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-          --floor --background opaque -o "images/pcb-$side.png" "$PCB"
-    done
+    # The top with the plug edge up, the way its silk reads.
+    run kicad-cli pcb render --side top --rotate 0,0,180 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
+        --floor --background opaque -o images/pcb-top.png "$PCB"
+    run kicad-cli pcb render --side bottom -w 1600 -h 900 --quality high -D "$DESCRIBE" \
+        --floor --background opaque -o images/pcb-bottom.png "$PCB"
     run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 -D "$DESCRIBE" \
         --quality high --floor --background opaque -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows

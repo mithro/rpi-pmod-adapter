@@ -104,13 +104,13 @@ PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (24.30, 17.465, 0),
     "R1": (31.095, 20.64, 180), "R2": (31.095, 18.10, 180), "R3": (31.095, 15.56, 180),
-    "JP4": (24.30, 13.02, -90),
+    "JP4": (20.49, 13.02, -90),
 }
 BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
-CLUSTER = (17.0, 32.8, 9.7, 23.8)
+CLUSTER = (16.0, 32.8, 9.7, 23.8)     # from the write-protect jumper, left of the middle plug's frame, to the pull-ups
 GAPS = {"JP1": (PLUG_END_X["J2"], 24.30), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
@@ -142,13 +142,36 @@ BANDS = {0: 22.3, 1: 19.7}
 PLUG_LINES = (1.08, 7.18)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
-JUMPER_LABEL_Y = (7.45, 0.75)
-JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 15.25, ()
-FRONT_TEXTS = {"${GIT_DESCRIBE}": (2.0, 15.0)}
+JUMPER_LABEL_Y = (7.53, 0.78)
+JP4_X, JP4_LABEL_Y, JP4_PINS = 20.49, 15.25, ()
+FRONT_TEXTS = {"${GIT_DESCRIBE}": (57.0, 15.0)}
+#: The front's silk reads with the plug edge up, as a Tiny Tapeout
+#: demoboard's does with the plugs in its hosts: every front label is
+#: turned this much from the angle its place would give it.
+FRONT_TURN = 180
+#: A plug's title as the demoboard draws a host's (labels.py): the
+#: bank's word knocked out, the bank's name, their sizes (width, height),
+#: and the band of y' each stands in, between the pad labels and the
+#: frame's far side.
+PLUG_TITLES = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
+PLUG_TITLE_SIZE, PLUG_BANK_SIZE = (2.3, 2.0), (1.4, 1.2)
+PLUG_BANK_BAND, PLUG_TITLE_BAND = (8.0, 9.9), (9.7, 13.0)
+FRAME_OUT = (1.2, 1.3)      # the frame's legs outside pad 1's column and pad 6's
+GND_BAR = (2.6, 1.55, 6.71)  # the bar behind a plug's GND pads: width, and its y' at each end
 BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (24.3, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
-#: the finding matches: none, but the connections the Pi makes.
-DRC_ACCEPTED: dict[str, re.Pattern] = {}
+#: the items of the finding, joined by " | ", match.
+#: The silk drawn as the demoboard's is: the bar behind each plug's GND
+#: pads lies over them and joins their two GND labels, and a plug's
+#: title block touches the frame and the filled corner it stands in.
+_TITLE = r"PCB text '(INPUT|BIDIR|OUTPUT)' on F\.Silkscreen"
+_FRAME = r"(Arc|Segment|Polygon) on F\.Silkscreen"
+DRC_ACCEPTED: dict[str, re.Pattern] = {
+    "silk_over_copper": re.compile(r"^(Rectangle on F\.Silkscreen \| PTH pad (5|11) \[GND\] of J[234])$"),
+    "silk_overlap": re.compile(rf"^({_TITLE} \| {_FRAME}|{_FRAME} \| {_TITLE}"
+                               r"|PCB text 'GND' on F\.Silkscreen \| Rectangle on F\.Silkscreen"
+                               r"|Rectangle on F\.Silkscreen \| PCB text 'GND' on F\.Silkscreen)$"),
+}
 #: The silk's clearance, mm: from every pad, the edge and other silk
 #: (the project's min_silk_clearance and the rule file's pad rule), and
 #: a via's from the silk's lettering (the rule file's via rule).  DRC enforces them;
@@ -488,8 +511,9 @@ def test_parts(fps, parts, nets):
 
 
 #: The angle of each reference the layout places: the jumpers' upright
-#: beside their vertical bodies, the rest along the board.
-REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 0, "U1": 0, "J2": 90, "J3": 90, "J4": 90}
+#: beside their vertical bodies, the rest along the board; those on the
+#: front turned half a turn with the rest of the front's silk.
+REF_ANGLES = {"JP1": 270, "JP2": 270, "JP3": 270, "JP4": 180, "U1": 0, "J2": 90, "J3": 90, "J4": 90}
 
 
 def test_references(board, fps):
@@ -807,8 +831,16 @@ def test_labels(board):
     at its place for the kind it must be), every label the signals'
     height; the title and the version on the silk too."""
     texts = {}
-    boxes = [(tab(*nums(child(r, "start"))), tab(*nums(child(r, "end")))) for r in children(board, "gr_rect")
+    filled = lambda r: child(r, "fill") is not None and text(child(r, "fill")[1]) not in ("none", "no")  # noqa: E731
+    rects = [(tab(*nums(child(r, "start"))), tab(*nums(child(r, "end"))), filled(r)) for r in children(board, "gr_rect")
              if layer(r) == "F.SilkS"]
+    boxes = [(a, b) for a, b, f in rects if not f]
+    bars = sorted((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])) for a, b, f in rects if f)
+    want_bars = sorted((x1 + 4 * PITCH - GND_BAR[0] / 2, GND_BAR[1], x1 + 4 * PITCH + GND_BAR[0] / 2, GND_BAR[2])
+                       for x1 in PLUG_PIN1_X.values())
+    if len(bars) != len(want_bars) or any(max(abs(g - w) for g, w in zip(got, want)) > TOL
+                                          for got, want in zip(bars, want_bars)):
+        fail(f"the bars behind the plugs' GND pads are {bars}, not {want_bars}")
     for r in children(board, "gr_rect"):
         if layer(r) != "F.SilkS":
             fail(f"a rectangle on {layer(r)}")
@@ -823,9 +855,12 @@ def test_labels(board):
         height, width = nums(child(child(child(t, "effects"), "font"), "size"))   # KiCad writes (size height width)
         size = (width, height)
         kind = silk.rail_kind(text(t[1])) if size == silk.RAIL_SIZE else None
-        if knockout != (kind == "gnd"):
+        plug_title = text(t[1]) in PLUG_TITLES.values() and size == PLUG_TITLE_SIZE
+        plug_bank = text(t[1]) in PLUG_TITLES and size == PLUG_BANK_SIZE
+        if knockout != (kind == "gnd" or plug_title):
             fail(f"text {text(t[1])!r} {'is' if knockout else 'is not'} knocked out")
-        if size[1] != (silk.TITLE_SIZE if text(t[1]) == SILK else silk.SMALL):
+        if size[1] != (silk.TITLE_SIZE if text(t[1]) == SILK else PLUG_TITLE_SIZE[1] if plug_title
+                       else PLUG_BANK_SIZE[1] if plug_bank else silk.SMALL):
             fail(f"text {text(t[1])!r} is {size[1]} high")
         p = tab(*at_[:2])
         around = [b for b in boxes if min(b[0][0], b[1][0]) < p[0] < max(b[0][0], b[1][0])
@@ -841,6 +876,8 @@ def test_labels(board):
         """One label there, the kind it must be: a rail label (rail "gnd"
         or "vcc") the condensed RAIL_SIZE, knocked out or in one box; any
         other the plain size, neither."""
+        if side == "F":
+            angle = (angle + FRONT_TURN) % 360
         hits = [p for p in texts.get(label, []) if close(p[:2], (x, y)) and p[2] % 360 == angle and p[3] == side]
         if len(hits) != 1:
             fail(f"label {label!r} at {(x, y)} angle {angle} side {side}: {texts.get(label, [])}")
@@ -864,6 +901,19 @@ def test_labels(board):
             label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
                      else f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}")
             expect(label, x, PLUG_LINES[0 if pin <= 6 else 1], rail=silk.rail_kind(label))
+        # The title and the bank's name, set by their ink: each once,
+        # its size and kind, turned with the front, between the frame's
+        # legs and in its band.
+        for label, size, band, knocked in ((PLUG_TITLES[plug.bank], PLUG_TITLE_SIZE, PLUG_TITLE_BAND, True),
+                                           (plug.bank, PLUG_BANK_SIZE, PLUG_BANK_BAND, False)):
+            hits = [p for p in texts.get(label, []) if p[4] == size]
+            if len(hits) != 1:
+                fail(f"{plug.ref}'s {label!r}: {texts.get(label, [])}")
+            px, py, angle, side, _, knockout, around = hits[0]
+            if (side, angle % 360, knockout, around) != ("F", FRONT_TURN, knocked, 0):
+                fail(f"{plug.ref}'s {label!r} is on {side} at {angle} deg, knocked out {knockout}, {around} boxes")
+            if not (x1 - FRAME_OUT[0] < px < x1 + 5 * PITCH + FRAME_OUT[1] and band[0] < py < band[1]):
+                fail(f"{plug.ref}'s {label!r} is at {_k((px, py))}, outside its frame")
         jx = JUMPERS[plug.jumper]
         expect("VCC", jx, JUMPER_LABEL_Y[0])      # a jumper's labels stay plain
         expect("3V3", jx, JUMPER_LABEL_Y[1])
@@ -1048,7 +1098,7 @@ def test_drc(report: Path, unrouted: int, pi_joined: int | None):
             got += 1
             continue
         accept = DRC_ACCEPTED.get(kind)
-        if accept is None or not items or not all(accept.match(item) for item in items):
+        if accept is None or not items or not accept.match(" | ".join(items)):
             bad[kind] = bad.get(kind, 0) + 1
     if bad:
         fail(f"DRC reports {', '.join(f'{n} {k}' for k, n in bad.items())}; see {report.relative_to(ROOT)}")

@@ -46,7 +46,35 @@ PLUG_ROWS = (2.86, 5.40)
 #: the blocks' tops by more than the clearance.
 SILK_CLEARANCE = 0.15
 PLUG_LABEL_Y = (1.08, 7.18)
-PLUG_TITLE_Y = 8.9
+#: A plug's title, drawn as the Tiny Tapeout demoboard draws the title
+#: of the host the plug goes into (its board file, v3.4, round J14):
+#: * the bank's word ("INPUT") 2.0 high and 2.3 wide, bold, 0.4 thick,
+#:   knocked out of a solid block;
+#: * the bank's name ("ui_in") 1.2 high and 1.4 wide, bold, 0.28 thick,
+#:   between the block and the pins, its end at the frame's leg;
+#: * a frame 0.15 thick round the lot, open towards the board's edge:
+#:   a leg 1.2 outside pad 1's column and one 1.3 outside pad 6's, the
+#:   corners R1, the block in the corner at pad 1's end with the corner
+#:   filled in round it;
+#: * a solid bar 2.6 wide behind the two GND pads, from one GND label's
+#:   block to the other's.
+#: Here the plugs hang at the board's edge, so the stack runs inwards
+#: from the pads: the pad labels, the name, the block, the frame's far
+#: side.  The leg at pad 6's end starts FRAME_LEG_Y from the edge, 1.2
+#: past the pads' row as on the demoboard; the one at pad 1's end only
+#: beside the name, clear of the three-character pad label there.
+#: make_pcb.py sets the block and the name by their ink: the x' here is
+#: the leg at pad 1's end, the y' the pad-side edge of each.
+PLUG_BANK_Y, PLUG_TITLE_Y = 8.1, 9.85
+FRAME_DX = (1.2, 1.3)                # outside pad 1's column, outside pad 6's
+FRAME_RADIUS, FRAME_STROKE = 1.0, 0.15
+FRAME_LEG_Y = (8.1, 6.6)             # where the leg at pad 1's end starts, and pad 6's
+FRAME_BLOCK_IN, FRAME_NAME_IN = 0.9, 0.25   # the block's end and the name's, in from the leg
+PLUG_TITLE_BOX, PLUG_TITLE_STROKE = (2.3, 2.0), 0.4
+PLUG_BANK_SIZE, PLUG_BANK_STROKE = (1.4, 1.2), 0.28
+GND_BAR_WIDTH = 2.6
+GND_BAR_Y = (1.55, 6.71)             # into each GND label's block (they reach 1.63 and 6.63) so the three are one
+TT_TITLE = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
 #: The VCC jumpers stand in the plug rows at x' here, right of each plug:
 #: pin 1 (the plug's VCC) in the inner row, pin 2 (3V3) in the outer,
 #: nearest the plug edge; so they are labelled as the plug pads are,
@@ -57,7 +85,7 @@ PLUG_TITLE_Y = 8.9
 #: plug's own reference is on the back, upright in the same gap,
 #: half-way between the plug's outline and the jumper's pads.
 JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
-JUMPER_LABEL_Y = (7.45, 0.75)
+JUMPER_LABEL_Y = (7.53, 0.78)   # turned half a turn, a capital's ink reaches 0.496 below its line and 0.424 above
 JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
 PLUG_REF_DX, PLUG_REF_Y = 2.1, 4.13
 #: The write-protect jumper, on the front below the EEPROM, lying along
@@ -66,10 +94,10 @@ PLUG_REF_DX, PLUG_REF_Y = 2.1, 4.13
 #: clear of the jumper's outline (up to y' 14.35) and below the socket's
 #: label bands, the reference to its right.  It takes no socket pin's
 #: label.
-JP4_X, JP4_Y = 24.3, 13.02
+JP4_X, JP4_Y = 20.49, 13.02
 JP4_PINS = ()
 JP4_LABEL_Y = 15.25
-JP4_REF_AT = (27.3, 13.02)
+JP4_REF_AT = (17.95, 15.25)    # above pin 2, beside "WP" above pin 1
 #: Reference texts moved from where their libraries put them, and sized
 #: as the labels: (x', y', angle, size).  U1's on its body.
 SMALL, SMALL_STROKE = 0.8, 0.12
@@ -91,16 +119,16 @@ RAILS = {"GND": "gnd", "VCC": "vcc", "3V3": "vcc", "5V": "vcc"}
 #: GIT_DESCRIBE, which every kicad-cli export kicad10.sh runs resolves
 #: from git describe (scripts/describe.py, -D GIT_DESCRIBE=...), so the
 #: board file itself does not change with the commit it is committed in.
-DESCRIBE = ("${GIT_DESCRIBE}", 2.0, 15.0, 0, "left", SMALL, "F")
+DESCRIBE = ("${GIT_DESCRIBE}", 57.0, 15.0, 0, "left", SMALL, "F")   # turned with the front: it runs from x' 57 down to 40
 #: The room the version is given on the silk, mm from its left end: the
 #: board file holds the variable's name, not the text an export puts
 #: there ("v0.0-123-g0123abc-dirty", 0.69 a character), and the router
 #: keeps vias out from under the whole of it.
 DESCRIBE_ROOM = 17.0
-REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
-          "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
-          "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
-          "JP4": (JP4_REF_AT[0], JP4_REF_AT[1], 0, SMALL),
+REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 270, SMALL),
+          "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 270, SMALL),
+          "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX, JUMPER_REF_Y, 270, SMALL),
+          "JP4": (JP4_REF_AT[0], JP4_REF_AT[1], 180, SMALL),
           "J2": (PLUG_X[0] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
           "J3": (PLUG_X[1] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
           "J4": (PLUG_X[2] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
@@ -184,8 +212,9 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
         for pin in range(1, 13):
             x, _ = plug_pin_at(i, pin)
             out.append(label(plug_pin_text(plug, pin), x, PLUG_LABEL_Y[0 if pin <= 6 else 1], 0, "center"))
-        centre = PLUG_X[i] - PITCH * 2.5
-        out.append((f"{plug.name} {plug.bank} ({SHORT[plug.bank]})", centre, PLUG_TITLE_Y, 0, "center", PLUG_TITLE_SIZE, "F"))
+        end = PLUG_X[i] - PITCH * 5 - FRAME_DX[0]
+        out.append((plug.bank, end, PLUG_BANK_Y, 0, "left", PLUG_BANK_SIZE, "F"))
+        out.append((TT_TITLE[plug.bank], end, PLUG_TITLE_Y, 0, "left", PLUG_TITLE_BOX, "F"))
         x = JUMPER_X[plug.jumper]
         out.append(("VCC", x, JUMPER_LABEL_Y[0], 0, "center", SMALL, "F"))   # pin 1, the plug's VCC
         out.append(("3V3", x, JUMPER_LABEL_Y[1], 0, "center", SMALL, "F"))   # pin 2
@@ -193,7 +222,9 @@ def labels() -> list[tuple[str, float, float, float, str, float, str]]:
     out.append((EEPROM_LABEL[0], EEPROM_LABEL[1], EEPROM_LABEL[2], EEPROM_LABEL[3], "center", SMALL, EEPROM_LABEL[4]))
     out.append((TITLE[0], TITLE[1], TITLE[2], TITLE[3], "center", TITLE_SIZE, TITLE[4]))
     out.append(DESCRIBE)
-    return out
+    # The front reads the way the demoboard's silk does when the plugs are
+    # in its hosts: plug edge up, so every front label is turned half a turn.
+    return [(t, x, y, (a + 180) % 360 if side == "F" else a, j, size, side) for t, x, y, a, j, size, side in out]
 
 
 if __name__ == "__main__":

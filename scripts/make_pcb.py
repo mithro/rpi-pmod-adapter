@@ -155,7 +155,7 @@ PLACE = {
     "R1": Placement(GX(24) - R_PAD, GY(12), 180, flip=True),
     "R2": Placement(GX(24) - R_PAD, GY(10), 180, flip=True),
     "R3": Placement(GX(24) - R_PAD, GY(8), 180, flip=True),
-    "JP4": Placement(GX(18), GY(6), -90),
+    "JP4": Placement(GX(15), GY(6), -90),
 }
 
 
@@ -283,6 +283,7 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
         ref.SetPosition(at(x, y))
         ref.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
         ref.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size <= labels.SMALL else labels.TITLE_STROKE))
+        ref.SetKeepUpright(False)             # or KiCad turns a text set half a turn back
         ref.SetTextAngleDegrees(angle)        # absolute, not the footprint's
     if part.ref in labels.HIDDEN_REFS:
         # The holes' references would sit over the edge and say nothing
@@ -300,6 +301,69 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
     return fp
 
 
+def knockout_block(item: pcbnew.PCB_TEXT) -> pcbnew.BOX2I:
+    """The solid block KiCad draws round a knocked-out text: its ink and
+    a margin of half its stroke or a ninth of its height, whichever is
+    more.  GetBoundingBox() is the text's line box, taller than that."""
+    bb = item.GetEffectiveTextShape().BBox()
+    bb.Inflate(max(item.GetTextThickness() // 2, item.GetTextSize().y // 9))
+    return bb
+
+
+def add_plug_frame(board: pcbnew.BOARD, title: pcbnew.PCB_TEXT, leg1_x: float) -> None:
+    """Round a plug's title block (labels.py, PLUG_TITLE_Y): the frame
+    from the leg at pad 1's end, along the block's far edge, to the leg
+    at pad 6's end, the corner the block stands in filled in, and the
+    bar behind the GND pads."""
+    mm = pcbnew.FromMM
+    bb = knockout_block(title)
+    stroke, r = mm(labels.FRAME_STROKE), mm(labels.FRAME_RADIUS)
+    far = bb.GetTop()                                     # KiCad's y of the frame's far side
+    x1 = at(leg1_x, 0).x
+    x6 = at(leg1_x + labels.FRAME_DX[0] + 5 * labels.PITCH + labels.FRAME_DX[1], 0).x
+    d = int(r * (1 - 0.70710678))
+    V = pcbnew.VECTOR2I
+    shapes = []
+
+    def segment(a, b):
+        seg = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_SEGMENT)
+        seg.SetStart(V(*a))
+        seg.SetEnd(V(*b))
+        shapes.append(seg)
+
+    def arc(a, mid, b):
+        s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_ARC)
+        s.SetArcGeometry(V(*a), V(*mid), V(*b))
+        shapes.append(s)
+
+    segment((x1, at(0, labels.FRAME_LEG_Y[0]).y), (x1, far + r))
+    arc((x1, far + r), (x1 + d, far + d), (x1 + r, far))
+    segment((x1 + r, far), (x6 - r, far))
+    arc((x6 - r, far), (x6 - d, far + d), (x6, far + r))
+    segment((x6, far + r), (x6, at(0, labels.FRAME_LEG_Y[1]).y))
+    # The corner between the block and the frame, filled as the
+    # demoboard fills it: the quarter circle, then down the leg to the
+    # block's pad-side edge and back along the block's end.
+    import math
+    quarter = [(x1 + r - int(r * math.cos(math.radians(t))), far + r - int(r * math.sin(math.radians(t))))
+               for t in range(90, -1, -10)]
+    fill = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_POLY)
+    fill.SetPolyPoints([V(*p) for p in quarter + [(x1, bb.GetBottom()), (bb.GetLeft(), bb.GetBottom()),
+                                                  (bb.GetLeft(), far)]])
+    fill.SetFilled(True)
+    shapes.append(fill)
+    gnd_x = leg1_x + labels.FRAME_DX[0] + 4 * labels.PITCH
+    bar = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT)
+    bar.SetStart(at(gnd_x - labels.GND_BAR_WIDTH / 2, labels.GND_BAR_Y[1]))
+    bar.SetEnd(at(gnd_x + labels.GND_BAR_WIDTH / 2, labels.GND_BAR_Y[0]))
+    bar.SetFilled(True)
+    shapes.append(bar)
+    for s in shapes:
+        s.SetLayer(title.GetLayer())
+        s.SetWidth(stroke if s is not bar else 0)
+        board.Add(s)
+
+
 def add_labels(board: pcbnew.BOARD) -> None:
     """The silk, from labels.py: every hole and pad named, the rails
     marked out (GND knocked out, VCC/3V3/5V boxed) and the version."""
@@ -311,15 +375,32 @@ def add_labels(board: pcbnew.BOARD) -> None:
             item.SetMirrored(True)
         w, h = size if isinstance(size, tuple) else (size, size)
         item.SetTextSize(pcbnew.VECTOR2I_MM(w, h))
-        item.SetTextThickness(pcbnew.FromMM(labels.TITLE_STROKE if h == labels.TITLE_SIZE
+        plug_title = size == labels.PLUG_TITLE_BOX and text in labels.TT_TITLE.values()
+        plug_bank = size == labels.PLUG_BANK_SIZE and text in labels.TT_TITLE
+        item.SetTextThickness(pcbnew.FromMM(labels.PLUG_TITLE_STROKE if plug_title
+                                            else labels.PLUG_BANK_STROKE if plug_bank
+                                            else labels.TITLE_STROKE if h == labels.TITLE_SIZE
                                             else labels.SMALL_STROKE))
+        if plug_title or plug_bank:
+            item.SetBold(True)
+            justify = "center"       # set by its ink, below
         item.SetTextAngle(pcbnew.EDA_ANGLE(angle, pcbnew.DEGREES_T))
         item.SetHorizJustify(JUSTIFY[justify])
         item.SetPosition(at(x, y))
         kind = labels.rail_kind(text) if size == labels.RAIL_SIZE else None
-        if kind == "gnd":
+        if kind == "gnd" or plug_title:
             item.SetIsKnockout(True)
         board.Add(item)
+        if plug_title or plug_bank:
+            # By its ink: its end at pad 1's end in from the frame's leg
+            # at x', its pad-side edge at y'.  KiCad's x grows with x',
+            # its y against y', so "left" is pad 1's end and "bottom"
+            # the pad side.
+            bb = knockout_block(item) if plug_title else item.GetEffectiveTextShape().BBox()
+            inset = labels.FRAME_BLOCK_IN if plug_title else labels.FRAME_NAME_IN
+            item.Move(pcbnew.VECTOR2I(at(x + inset, y).x - bb.GetLeft(), at(x, y).y - bb.GetBottom()))
+        if plug_title:
+            add_plug_frame(board, item, x)
         if kind == "vcc":
             # Round the letters' ink, not the text's bounding box, which
             # is half as tall again: the gap of bare board, then the
@@ -354,7 +435,7 @@ def silk_of(board: pcbnew.BOARD) -> list[dict]:
         x0, y1 = tab(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
         x1, y0 = tab(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
         if room is not None:
-            x1 = round(x0 + room, 3)
+            x0 = round(x1 - room, 3)      # the version is turned half a turn: it runs leftwards from its start
         out.append({"side": side, "kind": "rect", "x0": x0, "y0": y0, "x1": x1, "y1": y1})
 
     def line(side, a, b, width):
@@ -377,7 +458,7 @@ def silk_of(board: pcbnew.BOARD) -> list[dict]:
         elif isinstance(item, pcbnew.PCB_SHAPE):
             if item.GetShape() == pcbnew.SHAPE_T_SEGMENT:
                 line(side, item.GetStart(), item.GetEnd(), item.GetWidth())
-            elif item.GetShape() == pcbnew.SHAPE_T_RECT:
+            elif item.GetShape() == pcbnew.SHAPE_T_RECT and not item.IsSolidFill():
                 corners = list(item.GetRectCorners())
                 for a, b in zip(corners, corners[1:] + corners[:1]):
                     line(side, a, b, item.GetWidth())

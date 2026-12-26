@@ -31,11 +31,16 @@ three hosts in a row take all three plugs at once.
 
 ### The three plugs
 
-| Plug | Silk title             | Tiny Tapeout bank | Data flow             | Pmod pins 1-4 (bits 0-3) | Pmod pins 7-10 (bits 4-7) | VCC jumper |
-|------|------------------------|-------------------|-----------------------|--------------------------|---------------------------|------------|
-| J2   | `In Pmod ui_in (ui)`   | `ui_in[7:0]`      | Pi drives, chip reads | GPIO 21, 16, 18, 14      | GPIO 20, 19, 17, 4        | JP1        |
-| J3   | `Out Pmod uo_out (uo)` | `uo_out[7:0]`     | chip drives, Pi reads | GPIO 5, 26, 24, 23       | GPIO 15, 25, 22, 27       | JP2        |
-| J4   | `Bidir Pmod uio (io)`  | `uio[7:0]`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 13, 12, 6, 7         | JP3        |
+| Plug | Silk title        | Tiny Tapeout bank | Demoboard host | Data flow             | Pmod pins 1-4 (bits 0-3) | Pmod pins 7-10 (bits 4-7) | VCC jumper |
+|------|-------------------|-------------------|----------------|-----------------------|--------------------------|---------------------------|------------|
+| J2   | `OUTPUT` `uo_out` | `uo_out[7:0]`     | `OUTPUT`       | chip drives, Pi reads | GPIO 5, 26, 24, 23       | GPIO 15, 25, 22, 27       | JP1        |
+| J3   | `BIDIR` `uio`     | `uio[7:0]`        | `BIDIR`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 13, 12, 6, 7         | JP2        |
+| J4   | `INPUT` `ui_in`   | `ui_in[7:0]`      | `INPUT`        | Pi drives, chip reads | GPIO 21, 16, 18, 14      | GPIO 20, 19, 17, 4        | JP3        |
+
+- The plugs are in the order of a Tiny Tapeout demoboard's hosts.  The
+  boards meet edge to edge, half a turn apart, so J4 goes into the
+  demoboard's leftmost host (`INPUT`) and J2 into its rightmost
+  (`OUTPUT`); the demoboard v2.1.2 and v3.4 have the same order.
 
 - The GPIOs are chosen so the Pi's hardware blocks land where they help:
   the SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) on the QSPI flash and
@@ -55,10 +60,10 @@ one rail, keep it open.
 
 | Jumper | Where                                  | Fitted                                                | Open (no shunt)                                               |
 |--------|----------------------------------------|-------------------------------------------------------|---------------------------------------------------------------|
-| JP1    | Beside the In Pmod, on its VCC side    | J2's VCC pins (6 and 12) are fed from the Pi's 3V3    | J2's VCC pins connect to nothing on this board                |
-| JP2    | Beside the Out Pmod, on its VCC side   | J3's VCC pins are fed from the Pi's 3V3               | J3's VCC pins connect to nothing on this board                |
-| JP3    | Beside the Bidir Pmod, on its VCC side | J4's VCC pins are fed from the Pi's 3V3               | J4's VCC pins connect to nothing on this board                |
-| JP4    | On the front, below the socket's labels for pins 27 and 28  | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
+| JP1    | Beside the Out plug, on its VCC side   | J2's VCC pins (6 and 12) are fed from the Pi's 3V3    | J2's VCC pins connect to nothing on this board                |
+| JP2    | Beside the Bidir plug, on its VCC side | J3's VCC pins are fed from the Pi's 3V3               | J3's VCC pins connect to nothing on this board                |
+| JP3    | Beside the In plug, on its VCC side    | J4's VCC pins are fed from the Pi's 3V3               | J4's VCC pins connect to nothing on this board                |
+| JP4    | On the front, between the Out and Bidir plugs' titles       | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
 
 - Each plug's VCC pins reach the Pi's 3V3 only through its own jumper, so
   a host's 3V3 and the Pi's never meet unless you fit the shunt.
@@ -68,11 +73,20 @@ one rail, keep it open.
 
 ### The silk screen
 
-- `G16` at a plug pad means Pi GPIO 16; the labels sit below the pin 1-6
-  row and above the pin 7-12 row, with the plug's title above both.
+- The front reads with the plug edge up, the way a Tiny Tapeout
+  demoboard's silk reads when the plugs are in its hosts.
+- Each plug is titled as the demoboard titles the host it goes into: the
+  bank's name (`ui_in`), then `INPUT`, `BIDIR` or `OUTPUT` knocked out of
+  a solid block at the demoboard's size, in the corner of a thin frame
+  round the plug's labels.
+- `G16` at a plug pad means Pi GPIO 16; the labels sit beside each row of
+  pads, between the pads and the board's edge for pins 1 to 6 and
+  between the pads and the title for pins 7 to 12.
+- A solid bar behind each plug's two GND pads joins their `GND` labels,
+  as the demoboard marks its hosts' GND pins.
 - Under the socket are two bands of upright text, one per socket row:
   the nearer band names the even pins (2 to 40) and the farther the odd
-  (1 to 39), as the legend at the right end says.
+  (1 to 39), as the legend at the end says.
 - A socket label is the Tiny Tapeout signal the Pi's pin carries, `ui0`,
   `uo0` or `io0` for bit 0 of `ui_in`, `uo_out` or `uio`, or its rail;
   `nc` is a pin the board leaves open.
@@ -157,9 +171,10 @@ On the Tiny Tapeout demoboard (v3 rev 3.4, the ETR board, from
 - Every plug pad meets a host pad: the hosts are 22.86 mm apart too, and
   their tops touch the adapter's underside, the demoboard's top face
   6.68 mm below the adapter's.
-- The boards meet edge to edge, half a turn apart, so along the edge the
-  adapter's In, Out and Bidir plugs are in the demoboard's `OUTPUT`,
-  `BIDIR` and `INPUT` hosts, as `scripts/render_assembly_tt.py` prints.
+- The boards meet edge to edge, half a turn apart: J2, J3 and J4 are in
+  the demoboard's `OUTPUT`, `BIDIR` and `INPUT` hosts, each plug in the
+  host of its own bank, which `scripts/render_assembly_tt.py` checks pad
+  by pad.
 
 ![The board on a Pi 4B, its plugs in the Tiny Tapeout demoboard](images/assembly-tt-iso.png)
 

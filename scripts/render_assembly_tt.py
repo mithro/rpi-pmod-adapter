@@ -123,7 +123,7 @@ def assemble(args) -> int:
                 raise SystemExit(f"{p} pad {number} is not on the row of {h} pad {number}")
             # Each signal pad on the host's pad of the same bank and bit:
             # /UI_IN3 on ui_in3.
-            if number not in ("5", "6", "11", "12") and _net.lstrip("/").lower() != hosts[h][1][number][2].lower():
+            if number not in ("5", "6", "11", "12") and _net.lstrip("/").lower() != hosts[h][1][number][2].lstrip("/").lower():
                 raise SystemExit(f"{p} pad {number} carries {_net}, {h} pad {number} {hosts[h][1][number][2]}")
         print(f"{p} {plugs[p][0]}, pad 1 {plugs[p][1]['1'][2]}  ->  demoboard {h}, pad 1 {hosts[h][1]['1'][2]}")
     if worst > TOLERANCE:

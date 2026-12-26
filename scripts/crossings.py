@@ -323,7 +323,8 @@ def optimise(case: Case, seconds: float = 600.0) -> tuple[Map, int, int]:
     for a, b in itertools.combinations(gpios, 2):
         top_lt, bottom_lt, same, cross, inside, counted = (m.NewBoolVar("") for _ in range(6))
         m.Add(top[a] < top[b]).OnlyEnforceIf(top_lt)
-        m.Add(top[a] > top[b]).OnlyEnforceIf(top_lt.Not())
+        # An open GPIO has no line: it may stand where another does.
+        m.Add(top[a] > top[b]).OnlyEnforceIf(top_lt.Not(), used[a], used[b])
         m.Add(bottom[a] < bottom[b]).OnlyEnforceIf(bottom_lt)
         m.Add(bottom[a] > bottom[b]).OnlyEnforceIf(bottom_lt.Not())
         m.Add(plug[a] == plug[b]).OnlyEnforceIf(same)

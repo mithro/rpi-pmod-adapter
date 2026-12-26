@@ -457,11 +457,11 @@ table.pinmat td.piorole.on{font-weight:600}
   var DEVICES = [
     {name:"UART0", sigs:[["TXD (chip RX)","ui_in",3,1],["RXD (chip TX)","uo_out",4,1]], how:"<b>UART0</b> on both Pis: TX on GPIO14, RX on GPIO15."},
     {name:"UART1", sigs:[["TXD (chip RX)","ui_in",7,1],["RXD (chip TX)","uo_out",0,1]], how:"<b>UART</b> on both Pis: TX GPIO4, RX GPIO5 (Pi 4 UART3, Pi 5 UART2)."},
-    {name:"SPI Alt", sigs:[["CS","uo_out",4],["MOSI","uo_out",3],["MISO","ui_in",2],["SCK","uo_out",5]], how:"<b class=\"p\">PIO</b> slave: jmp pin 15, wait pin 25, in pin 24, out pin 18."},
+    {name:"SPI Alt", sigs:[["CS","uo_out",4],["MOSI","uo_out",3],["MISO","ui_in",2],["SCK","uo_out",5]], how:"<b class=\"p\">PIO</b> slave: jmp pin 15, wait pin 25, in pin 23, out pin 18."},
     {name:"Game Pad", sigs:[["LATCH","ui_in",4],["CLOCK","ui_in",5],["DATA","ui_in",6]], how:"<b class=\"p\">PIO</b> byte-out window 14&ndash;21, or plain GPIO."},
     {name:"VGA", sigs:[["R1","uo_out",0],["G1","uo_out",1],["B1","uo_out",2],["vsync","uo_out",3],["R0","uo_out",4],["G0","uo_out",5],["B0","uo_out",6],["hsync","uo_out",7]], how:"<b class=\"p\">PIO</b> in window; a 25 MHz pixel stream is beyond what the RP1 PIO FIFO path can carry, so sync-level checks only."},
     {name:"UART2", sigs:[["(CTS)","uio",0,0,"l"],["TXD","uio",1,0,"r"],["RXD","uio",2,0,"l"],["(RTS)","uio",3,0,"r"]], how:"<b class=\"p\">PIO</b> UART (rp1-pio-uart). The Pi UART on 8&ndash;11 has TX on 8 and RX on 9, the wrong pins."},
-    {name:"UART3", sigs:[["(CTS)","uio",4,0,"l"],["TXD","uio",5,0,"r"],["RXD","uio",6,0,"l"],["(RTS)","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> UART. Pi RX could be GPIO13 (Pi 4 UART5, Pi 5 UART4) but no Pi TX lands on GPIO6."},
+    {name:"UART3", sigs:[["(CTS)","uio",4,0,"l"],["TXD","uio",5,0,"r"],["RXD","uio",6,0,"l"],["(RTS)","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> UART: no Pi hardware UART has its RX on GPIO12 or its TX on GPIO6."},
     {name:"SPI Top Row", sigs:[["CS","uio",0,1,"r"],["MOSI","uio",1,1,"r"],["MISO","uio",2,1,"l"],["SCK","uio",3,1,"r"]], how:"<b>SPI slave</b> on both Pis (Pi 4 BSC/SPI slave, Pi 5 SPI4)."},
     {name:"SPI Bot Row", sigs:[["CS","uio",4,0,"r"],["MOSI","uio",5,0,"r"],["MISO","uio",6,0,"l"],["SCK","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> slave inside the uio window 6&ndash;13."},
     {name:"Digilent pmodsf3", sigs:[["CS","uio",0,1,"r"],["MOSI","uio",1,1,"r"],["MISO","uio",2,1,"l"],["SCK","uio",3,1,"r"],["NC","uio",4,0,""],["RST","uio",5,0,"r"],["WP","uio",6,0,"r"],["HLD","uio",7,0,"r"]], how:"<b>SPI slave</b> on both Pis; RST, WP and HLD read as GPIO."},

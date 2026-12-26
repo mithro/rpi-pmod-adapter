@@ -1470,9 +1470,12 @@ def main() -> None:
     if args.resume:
         routed = load_routes(json.loads(args.resume.read_text()), grid)
         order = json.loads(args.resume.read_text())["stats"]["maze"]["order"]
-        if shared_cells(routed) or set(routed) != set(grid.terminals):
+        if set(routed) != set(grid.terminals):
             raise SystemExit(f"{args.resume} does not match the pads")
-        bad = sorted({net for net, _, _ in broken(routed, graphs)} | set(filter(None, args.again.split(","))))
+        # Nets on one cell (two tracks laid by hand closer than the grid
+        # allows, though DRC may pass them) are laid again like the rest.
+        bad = sorted({net for net, _, _ in broken(routed, graphs)} | set(contested_nets(routed))
+                     | set(filter(None, args.again.split(","))))
         if bad:
             # Routes made for other rules: the nets that break these are
             # taken up and laid again, the rest moving only where they

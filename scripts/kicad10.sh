@@ -153,7 +153,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,28p "$0"
+    sed -n '2,/^set -eu/{/^#/p}' "$0"
     exit 2
     ;;
 esac

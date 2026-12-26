@@ -16,10 +16,10 @@ Every footprint carries its schematic symbol's uuid as its path and every
 pad its net, both read from the netlist kicad-cli exported from the
 schematic (tmp/netlist.net), so KiCad's schematic parity check holds.
 The tracks and vias come from routes.json, which scripts/route_pcb.py
-solves from the pads this script dumps to tmp/pads.json; without it the
-board is placed but unrouted.  The routes are drawn with 45-degree
-corners, the power nets wide where the pads beside them allow, and the
-via of scripts/copper.py.
+solves from the pads and the silk this script dumps to tmp/pads.json;
+without it the board is placed but unrouted.  The routes are drawn with
+45-degree corners, each net one width from end to end (the power nets
+wider than the signals), and the via of scripts/copper.py.
 
 KIID's generator is seeded so a rerun writes the same uuids;
 scripts/check_pcb.py proves what is on the board.
@@ -115,6 +115,9 @@ class Placement(NamedTuple):
 PLUG_X = (GX(10), GX(28), GX(46))
 PLUG_ROW12_Y = GY(0)
 
+#: An 0603's pads are this far either side of its middle.
+R_PAD = 0.825
+
 PLACE = {
     # Flipped left-right and turned 90 puts pad 2 towards the plugs and
     # pad 39 towards x' 0, as on the Pi.
@@ -134,21 +137,25 @@ PLACE = {
     "JP1": Placement(GX(13), GY(0), 0),
     "JP2": Placement(GX(31), GY(0), 0),
     "JP3": Placement(GX(49), GY(0), 0),
-    # The ID EEPROM on the back just below the socket's body, its pins
-    # along the rows: 5-8 (SDA, SCL, WP, VCC) in the row nearest the
-    # socket at columns 20 to 23, two columns right of the ID_SD and
-    # ID_SC pins (27 and 28, column 18) whose place on the front the
-    # write-protect jumper takes, 1-4 (GND) in the lower row.  Below
-    # the chip its pull-ups, pad 2 (the signal) up and pad 1 (3V3)
-    # down, two columns apart as 0603 courtyards need.  The
-    # write-protect jumper on the front in the socket's
-    # label bands under pins 27 and 28: pin 1 (WP) below, pin 2 (GND)
-    # above, nearest the socket.
-    "U1": Placement(GX(21.5), GY(10.05), 90, flip=True),
-    "R1": Placement(GX(20), GY(5.8), 90, flip=True),
-    "R2": Placement(GX(22), GY(5.8), 90, flip=True),
-    "R3": Placement(GX(24), GY(5.8), 90, flip=True),
-    "JP4": Placement(GX(18), GY(11), 180),
+    # The ID EEPROM on the back below the socket's body, under the ID
+    # pins (27 and 28, column 18), its pins along the columns and on
+    # routing rows 8 to 11: 1-4 (GND) at column 16, under the socket's
+    # GND pin 30, and 8 to 5 (VCC, WP, SCL, SDA) at column 20, its
+    # middle on column 18, the one line a track runs on under its
+    # body.  ID_SC comes straight down that line from pin 28 and WP
+    # runs on down it to the write-protect jumper.  The pull-ups lie
+    # right of it, two rows apart as 0603 courtyards need: pad 1 (3V3)
+    # on column 24, where one 3V3 track joins the three, pad 2 (the
+    # signal) facing the chip; R2 level with its pin, R1 a row above
+    # its and R3 a row below.  The write-protect jumper on the front
+    # two rows below the chip, clear of its body on the back where the
+    # jumper is soldered: pin 1 (WP) on column 18, pin 2 (GND) on
+    # column 16, under the chip's GND pins.
+    "U1": Placement(GX(18), GY(9.5), 0, flip=True),
+    "R1": Placement(GX(24) - R_PAD, GY(12), 180, flip=True),
+    "R2": Placement(GX(24) - R_PAD, GY(10), 180, flip=True),
+    "R3": Placement(GX(24) - R_PAD, GY(8), 180, flip=True),
+    "JP4": Placement(GX(18), GY(6), -90),
 }
 
 
@@ -314,8 +321,11 @@ def add_labels(board: pcbnew.BOARD) -> None:
             item.SetIsKnockout(True)
         board.Add(item)
         if kind == "vcc":
-            bb = item.GetBoundingBox()
-            m = pcbnew.FromMM(labels.RAIL_BOX_MARGIN)
+            # Round the letters' ink, not the text's bounding box, which
+            # is half as tall again: the gap of bare board, then the
+            # stroke's own half-width, out from the ink on every side.
+            bb = item.GetEffectiveTextShape().BBox()
+            m = pcbnew.FromMM(labels.RAIL_BOX_GAP + labels.SMALL_STROKE / 2)
             box = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT)
             box.SetStart(pcbnew.VECTOR2I(bb.GetLeft() - m, bb.GetTop() - m))
             box.SetEnd(pcbnew.VECTOR2I(bb.GetRight() + m, bb.GetBottom() + m))
@@ -329,10 +339,67 @@ def tab(pos: pcbnew.VECTOR2I) -> tuple[float, float]:
     return (round(pcbnew.ToMM(pos.x) - FX, 3), round(FY - pcbnew.ToMM(pos.y), 3))
 
 
+def silk_of(board: pcbnew.BOARD) -> list[dict]:
+    """The silk's lettering, tab frame, for the router, which keeps vias
+    out from under it (copper.silk_clear): a label or a visible
+    reference as the box of its ink (a knockout's whole block; the
+    version's as long as labels.DESCRIBE_ROOM) and a rail's box as its
+    four strokes.  The footprints' outlines are left out: a tented via
+    under a thin line does it no harm, and the socket's outline alone
+    would close a whole row of the grid to vias."""
+    silk_layers = {pcbnew.F_SilkS: "F", pcbnew.B_SilkS: "B"}
+    out = []
+
+    def rect(side, bb, room=None):
+        x0, y1 = tab(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
+        x1, y0 = tab(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
+        if room is not None:
+            x1 = round(x0 + room, 3)
+        out.append({"side": side, "kind": "rect", "x0": x0, "y0": y0, "x1": x1, "y1": y1})
+
+    def line(side, a, b, width):
+        (x0, y0), (x1, y1) = tab(a), tab(b)
+        out.append({"side": side, "kind": "line", "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+                    "width": round(pcbnew.ToMM(width), 3)})
+
+    def add(item):
+        side = silk_layers.get(item.GetLayer())
+        if side is None:
+            return
+        if isinstance(item, (pcbnew.PCB_TEXT, pcbnew.PCB_FIELD)):
+            if not item.IsVisible():
+                return
+            if item.IsKnockout():
+                rect(side, item.GetBoundingBox())
+            else:
+                rect(side, item.GetEffectiveTextShape().BBox(),
+                     labels.DESCRIBE_ROOM if item.GetText() == labels.DESCRIBE[0] else None)
+        elif isinstance(item, pcbnew.PCB_SHAPE):
+            if item.GetShape() == pcbnew.SHAPE_T_SEGMENT:
+                line(side, item.GetStart(), item.GetEnd(), item.GetWidth())
+            elif item.GetShape() == pcbnew.SHAPE_T_RECT:
+                corners = list(item.GetRectCorners())
+                for a, b in zip(corners, corners[1:] + corners[:1]):
+                    line(side, a, b, item.GetWidth())
+            else:
+                rect(side, item.GetBoundingBox())
+        else:
+            raise SystemExit(f"silk item {item.GetClass()} is not accounted for")
+
+    for item in board.GetDrawings():
+        add(item)
+    for fp in sorted(board.Footprints(), key=lambda f: f.GetReference()):
+        add(fp.Reference())
+        for item in fp.GraphicalItems():
+            if isinstance(item, pcbnew.PCB_TEXT):
+                add(item)
+    return out
+
+
 def dump_pads(board: pcbnew.BOARD, path: Path) -> list[dict]:
-    """Every pad and every SMD part's courtyard, tab frame, for the router:
-    where copper already is and which net each piece of it belongs to.
-    Returns the pads."""
+    """Every pad, every SMD part's courtyard and every piece of silk, tab
+    frame, for the router: where copper already is and which net each
+    piece of it belongs to, and where no via may stand.  Returns the pads."""
     pads = []
     for fp in board.Footprints():
         for pad in fp.Pads():
@@ -345,6 +412,12 @@ def dump_pads(board: pcbnew.BOARD, path: Path) -> list[dict]:
                          "rot": pad.GetOrientation().AsDegrees() % 180, "layers": layers,
                          "drill": round(pcbnew.ToMM(pad.GetDrillSize().x), 3),
                          "shape": "circle" if round_ else "rect"})
+            if pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+                # A mounting hole: its courtyard is the standoff's land,
+                # which copper stays out of (copper.pad_box).
+                (circle,) = [g for g in fp.GraphicalItems() if g.GetLayer() == pcbnew.F_CrtYd
+                             and g.GetShape() == pcbnew.SHAPE_T_CIRCLE]
+                pads[-1]["land"] = round(2 * pcbnew.ToMM(circle.GetRadius()), 3)
     courtyards = []
     for fp in board.Footprints():
         if fp.GetAttributes() & pcbnew.FP_SMD:
@@ -355,34 +428,43 @@ def dump_pads(board: pcbnew.BOARD, path: Path) -> list[dict]:
             courtyards.append({"ref": fp.GetReference(), "side": "B" if fp.IsFlipped() else "F",
                                "x0": x0, "y0": y0, "x1": x1, "y1": y1})
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"outline": OUTLINE, "pads": pads, "courtyards": courtyards}, indent=1) + "\n")
+    path.write_text(json.dumps({"outline": OUTLINE, "pads": pads, "courtyards": courtyards,
+                                "silk": silk_of(board)}, indent=1) + "\n")
     return pads
 
 
-def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO_ITEM], pads: list[dict]) -> tuple[int, int]:
+def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO_ITEM], pads: list[dict],
+               silk: list[dict]) -> tuple[int, int]:
     """The tracks and vias routes.json holds, each on its net: every
-    corner of a track cut to two 45-degree bends (copper.chamfer), each
-    segment as wide as copper.segment_width allows it beside the pads on
-    its own layer."""
+    corner of a track cut to two 45-degree bends (copper.chamfer), every
+    segment its net's one width (copper.width_of).  A segment that is
+    not clear of the pads and the edge at that width, or a via under the
+    silk, is the router's mistake and stops the build."""
     layer = {"F": pcbnew.F_Cu, "B": pcbnew.B_Cu}
     boxes = [copper.pad_box(p) for p in pads]
     edge_of = lambda p: copper.edge_distance(p[0], p[1], OUTLINE)  # noqa: E731
     segments = 0
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
+        width = copper.width_of(net)
         points = copper.chamfer(track["points"],
-                                lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of, side))
+                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
+                                copper.via_ends(track["points"], routes["vias"]))
         for pa, pb in zip(points, points[1:]):
+            if not copper.segment_clear(net, pa, pb, width, boxes, edge_of, side):
+                raise SystemExit(f"{net} on {side} from {pa} to {pb} is not clear at {width} mm: route again")
             a, b = at(*pa), at(*pb)
             seg = pcbnew.PCB_TRACK(board)
             seg.SetStart(a)
             seg.SetEnd(b)
-            seg.SetWidth(pcbnew.FromMM(copper.segment_width(net, pa, pb, boxes, edge_of, side)))
+            seg.SetWidth(pcbnew.FromMM(width))
             seg.SetLayer(layer[track["layer"]])
             seg.SetNet(nets[track["net"]])
             board.Add(seg)
             segments += 1
     for via in routes["vias"]:
+        if not copper.silk_clear((via["x"], via["y"]), silk):
+            raise SystemExit(f"the via of {via['net']} at ({via['x']}, {via['y']}) is under the silk: route again")
         v = pcbnew.PCB_VIA(board)
         v.SetPosition(at(via["x"], via["y"]))
         v.SetViaType(pcbnew.VIATYPE_THROUGH)
@@ -394,7 +476,7 @@ def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO
     return segments, len(routes["vias"])
 
 
-def build(netlist: Path, pcb: Path, pads: Path, routes: Path) -> None:
+def build(netlist: Path, pcb: Path, pads: Path, routes: Path, pads_only: bool = False) -> None:
     parts = read_netlist(netlist)
     missing = sorted(set(p.ref for p in parts) - set(PLACE))
     extra = sorted(set(PLACE) - set(p.ref for p in parts))
@@ -420,9 +502,13 @@ def build(netlist: Path, pcb: Path, pads: Path, routes: Path) -> None:
         add_part(board, part, nets)
     add_labels(board)
     pad_list = dump_pads(board, pads)
+    if pads_only:
+        print(f"wrote {pads}: {len(pad_list)} pads")
+        return
     routed = ""
     if routes.exists():
-        segments, vias = add_routes(board, json.loads(routes.read_text()), nets, pad_list)
+        segments, vias = add_routes(board, json.loads(routes.read_text()), nets, pad_list,
+                                    json.loads(pads.read_text())["silk"])
         routed = f", {segments} track segments, {vias} vias"
 
     pcbnew.SaveBoard(str(pcb), board)
@@ -438,8 +524,17 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=ROOT / f"{NAME}.kicad_pcb")
     ap.add_argument("--pads", type=Path, default=ROOT / "tmp/pads.json", help="written, for the router")
     ap.add_argument("--routes", type=Path, default=ROOT / "routes.json", help="read if it exists")
+    ap.add_argument("--pads-only", action="store_true",
+                    help="place the parts and the silk, write --pads for the router and stop: no board")
     args = ap.parse_args()
-    build(args.netlist, args.out, args.pads, args.routes)
+    if args.pads_only:
+        # NewBoard writes an empty board at the path it is given, at
+        # once: not over the real one.
+        args.out = ROOT / "tmp/pads-only.kicad_pcb"
+    build(args.netlist, args.out, args.pads, args.routes, args.pads_only)
+    if args.pads_only:
+        for stale in (args.out, args.out.with_suffix(".kicad_pro"), args.out.with_suffix(".kicad_prl")):
+            stale.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

@@ -19,15 +19,19 @@ every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
 courtyards on one side overlapping, the title block and every hole's
 and pad's label, the rails' labels marked out, the version text, the
-copper: exactly the segments routes.json's tracks draw as with their
-corners cut to 45 degrees and the power nets as wide as the pads beside
-them allow (scripts/copper.py), each on a copper layer with its net, no
+copper: none in the 6.2 mm land round either hole, where the standoff
+sits; exactly the segments routes.json's tracks draw as with their
+corners cut to 45 degrees, every net one width from end to end (the
+power nets' wider than the signals', scripts/copper.py) and clear of
+the pads and the edge at it, each on a copper layer with its net, no
 copper between two of the socket's pads of one net (the Pi joins its
 own pins), every via the copper.py size on the routing grid, all of it
 0.5 mm in from the edge, and as many vias as routes.json holds; the committed board byte for byte
-equal to a fresh one; and KiCad's DRC report with 0 parity issues and
-nothing but the plug footprint's own back-side silk warnings, every
-connection routed.
+equal to a fresh one; the project's silk clearance rules still in place
+(min_silk_clearance and rpi-pmod-adapter.kicad_dru: silk clear of the
+pads, the vias, the edge and other silk); and KiCad's DRC report with
+0 parity issues and no finding at all but the connections the Pi makes,
+every other one routed.
 
 Run: scripts/kicad10.sh pcb-check
      (which writes tmp/drc.txt, tmp/netlist.net and tmp/regen.kicad_pcb first)
@@ -35,6 +39,7 @@ Run: scripts/kicad10.sh pcb-check
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import math
 import re
@@ -93,24 +98,27 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
 #: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
-#: socket's body, its pull-ups below it, and WP's jumper on the
+#: socket's body, its pull-ups right of it, and WP's jumper on the
 #: front under the socket's ID_SD and ID_SC pins.
 PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
-    "U1": (28.745, 18.1635, 90),
-    "R1": (26.84, 12.766, 90), "R2": (29.38, 12.766, 90), "R3": (31.92, 12.766, 90),
-    "JP4": (24.30, 19.37, 180),
+    "U1": (24.30, 17.465, 0),
+    "R1": (31.095, 20.64, 180), "R2": (31.095, 18.10, 180), "R3": (31.095, 15.56, 180),
+    "JP4": (24.30, 13.02, -90),
 }
 BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
-CLUSTER = (22.4, 32.8, 11.0, 23.8)
+CLUSTER = (17.0, 32.8, 9.7, 23.8)
 GAPS = {"JP1": (PLUG_END_X["J2"], 24.30), "JP2": (PLUG_END_X["J3"], 47.16), "JP3": (PLUG_END_X["J4"], 65.65)}  # the pad field edges and the board's end
 GAP_TOP = 7.24      # the plugs' courtyards reach up to here; the jumpers stay below
 ROUTES = ROOT / "routes.json"
 HOLE = f"{NAME}:MountingHole_2.75mm_M2.5_Land6.2"
 HOLE_DRILL = 2.75
+#: The standoff's land round each hole, the HAT specification's 6.2 mm:
+#: no track or via in it, on either layer.
+HOLE_LAND = 6.2
 #: Copper this far in from the edge.  The plugs hang over the plug edge
 #: (y' 0) by design, so there their pads and courtyards are exempt; at
 #: the board's other edges their pads are held to the clearance like
@@ -131,21 +139,23 @@ SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
 #: The label bands below the socket (even pins nearer), the plug label
 #: lines (pins 1-6 below their row, 7-12 above theirs), tab frame.
 BANDS = {0: 22.3, 1: 19.7}
-PLUG_LINES = (1.15, 7.15)
+PLUG_LINES = (1.08, 7.18)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
-JUMPER_LABEL_Y = (7.35, 0.9)
-JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 17.4, (27, 28)
+JUMPER_LABEL_Y = (7.45, 0.75)
+JP4_X, JP4_LABEL_Y, JP4_PINS = 24.3, 15.25, ()
 FRONT_TEXTS = {"${GIT_DESCRIBE}": (2.0, 15.0)}
-BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (29.4, 9.9)}
+BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (24.3, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
-#: the finding matches: the plug footprint's own back-side silk over its
-#: own GND pads and its unmirrored reference (the library's), and the
-#: connections not yet routed.
-DRC_ACCEPTED = {
-    "silk_over_copper": re.compile(r'^(Segment of J[234] on B\.Silkscreen|PTH pad (5|11) \[GND\] of J[234])$'),
-    "nonmirrored_text_on_back_layer": re.compile(r'^Reference field of J[234]$'),
-}
+#: the finding matches: none, but the connections the Pi makes.
+DRC_ACCEPTED: dict[str, re.Pattern] = {}
+#: The silk's clearance, mm: from every pad, the edge and other silk
+#: (the project's min_silk_clearance and the rule file's pad rule), and
+#: a via's from the silk's lettering (the rule file's via rule).  DRC enforces them;
+#: test_silk_rules holds the rules themselves in place.
+SILK_CLEARANCE, SILK_VIA = 0.15, 0.1
+PROJECT = ROOT / f"{NAME}.kicad_pro"
+RULES = ROOT / f"{NAME}.kicad_dru"
 COPPER = re.compile(r'^[FB]\.Cu$|^In\d+\.Cu$|^\*\.Cu$')
 
 
@@ -479,7 +489,7 @@ def test_parts(fps, parts, nets):
 
 #: The angle of each reference the layout places: the jumpers' upright
 #: beside their vertical bodies, the rest along the board.
-REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 0, "U1": 0}
+REF_ANGLES = {"JP1": 90, "JP2": 90, "JP3": 90, "JP4": 0, "U1": 0, "J2": 90, "J3": 90, "J4": 90}
 
 
 def test_references(board, fps):
@@ -525,9 +535,15 @@ def on_grid(p) -> bool:
 
 def pad_boxes(fps) -> list:
     """Every pad's bounding box, net, shape and copper layers, tab frame,
-    as copper.segment_width wants them."""
+    as copper.segment_clear wants them; a mounting hole as its land, a
+    round obstacle of no net on both layers."""
     boxes = []
-    for fp in fps.values():
+    for ref, fp in fps.items():
+        if ref in HOLES:
+            x, y = HOLES[ref]
+            half = HOLE_LAND / 2
+            boxes.append((x - half, y - half, x + half, y + half, "", "land", ("F", "B")))
+            continue
         for pad in fp.pads():
             corners = pad_outline(fp, pad)
             net = child(pad, "net")
@@ -543,24 +559,116 @@ def pad_boxes(fps) -> list:
 
 def expected_segments(routes, fps, chain) -> list:
     """The segments routes.json draws as: each track's corners cut
-    (copper.chamfer) and each piece's width from the pads beside it on
-    its layer (copper.segment_width): (layer, net, width, start, end)."""
+    (copper.chamfer), every piece its net's one width (copper.width_of)
+    and clear at it of the other nets' pads on its layer and of the
+    edge: (layer, net, width, start, end)."""
     boxes = pad_boxes(fps)
     out = []
     edge_of = lambda p: edge_distance(chain, p)  # noqa: E731
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
+        width = copper.width_of(net)
         points = copper.chamfer(track["points"],
-                                lambda a, b: copper.segment_clear(net, a, b, copper.TRACK, boxes, edge_of, side))
+                                lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
+                                copper.via_ends(track["points"], routes["vias"]))
         for a, b in zip(points, points[1:]):
-            out.append((side + ".Cu", net, copper.segment_width(net, a, b, boxes, edge_of, side), a, b))
+            if not copper.segment_clear(net, a, b, width, boxes, edge_of, side):
+                fail(f"{ROUTES.name}'s {net} on {side} from {_k(a)} to {_k(b)} is not clear at {width} mm")
+            out.append((side + ".Cu", net, width, a, b))
     return out
+
+
+def segments_apart(a, b, c, d) -> float:
+    """How far apart two segments are: 0 where they cross."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+        return 0.0
+    return min(point_segment(a, c, d), point_segment(b, c, d), point_segment(c, a, b), point_segment(d, a, b))
+
+
+def test_jogs(routes, fps, chain) -> int:
+    """No track shifts sideways twice where once would do.  A track
+    drawn diagonal, straight, diagonal again the same way has a jog: the
+    two diagonals could be one, with the straight piece before it or
+    after.  Either redrawing must be in something's way, a pad, a hole's
+    land, the edge, a via or another net's track nearer than the
+    clearance, or the jog is one the router should not have left.
+    Returns how many jogs stand because something is in the way."""
+    boxes = pad_boxes(fps)
+    edge_of = lambda p: edge_distance(chain, p)  # noqa: E731
+    drawn = expected_segments(routes, fps, chain)
+    forced = 0
+
+    def unit(a, b):
+        length = math.dist(a, b)
+        return ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+
+    def clear(net, side, w, a, b, own):
+        if not copper.segment_clear(net, a, b, w, boxes, edge_of, side[0]):
+            return False
+        for via in routes["vias"]:
+            if via["net"] != net and point_segment((via["x"], via["y"]), a, b) < copper.VIA / 2 + copper.CLEARANCE + w / 2 - TOL:
+                return False
+        return all(other[1] == net or other[0] != side
+                   or segments_apart(a, b, other[3], other[4]) >= copper.CLEARANCE + w / 2 + other[2] / 2 - TOL
+                   for other in drawn)
+
+    lines: dict[tuple, list] = {}
+    for seg in drawn:
+        lines.setdefault((seg[0], seg[1]), []).append(seg)
+    for (side, net), segs in sorted(lines.items()):
+        ends: dict[tuple, list] = {}
+        for seg in segs:
+            for p in (seg[3], seg[4]):
+                ends.setdefault((round(p[0], 3), round(p[1], 3)), []).append(seg)
+        key = lambda p: (round(p[0], 3), round(p[1], 3))  # noqa: E731
+        for mid in segs:
+            # mid as the straight piece: one neighbour at each end, both
+            # diagonal and pointing the same way along the track.
+            for p1, p2 in ((mid[3], mid[4]), (mid[4], mid[3])):
+                if key(p1) > key(p2):
+                    continue
+                before = [s for s in ends[key(p1)] if s is not mid]
+                after = [s for s in ends[key(p2)] if s is not mid]
+                if len(before) != 1 or len(after) != 1:
+                    continue
+                p0 = before[0][4] if close(before[0][3], p1) else before[0][3]
+                p3 = after[0][3] if close(after[0][4], p2) else after[0][4]
+                if min(math.dist(p0, p1), math.dist(p1, p2), math.dist(p2, p3)) < 1e-6:
+                    continue
+                u, v, m = unit(p0, p1), unit(p2, p3), unit(p1, p2)
+                if math.dist(u, v) > 1e-3 or math.dist(u, m) < 1e-3:
+                    continue
+                if min(abs(u[0]), abs(u[1])) < 0.1 or min(abs(m[0]), abs(m[1])) > 0.1:
+                    continue      # only diagonal, straight, diagonal
+                w = mid[2]
+                first = (p1[0] + p3[0] - p2[0], p1[1] + p3[1] - p2[1])      # the diagonals, then the straight
+                last = (p0[0] + p2[0] - p1[0], p0[1] + p2[1] - p1[1])       # the straight, then the diagonals
+                # Where the straight piece lands it must run on into the
+                # track's next piece (or the track end there), or the
+                # redrawing has a corner the jog did not.
+                def runs_on(seg_end, far, direction):
+                    more = [s for s in ends[key(seg_end)] if s is not before[0] and s is not after[0]]
+                    if not more:
+                        return len(ends[key(seg_end)]) == 1
+                    if len(more) != 1:
+                        return False
+                    other = more[0][4] if close(more[0][3], seg_end) else more[0][3]
+                    return math.dist(unit(seg_end, other), direction) < 1e-3
+                ok = {first: runs_on(p3, None, m), last: runs_on(p0, None, (-m[0], -m[1]))}
+                for q in (first, last):
+                    if ok[q] and clear(net, side, w, p0, q, None) and clear(net, side, w, q, p3, None):
+                        fail(f"{net} on {side} jogs between {_k(p1)} and {_k(p2)}: one diagonal from {_k(p0)} by {_k(q)} to {_k(p3)} is clear")
+                forced += 1
+    return forced
 
 
 def test_copper(board, fps, routes):
     """The tracks and vias: exactly the segments routes.json draws as
-    (expected_segments), each with its net, the power nets' wide where
-    the pads allow, every via the copper.py size on the routing grid,
+    (expected_segments), each with its net, every net one width from end
+    to end (a power net's copper.POWER_TRACK, a signal's copper.TRACK),
+    every via the copper.py size on the routing grid,
     all of it clear of the edge."""
     chain = outline_chain(board)
     for head in ("arc", "zone"):
@@ -601,9 +709,14 @@ def test_copper(board, fps, routes):
                 fail(f"a segment end at {_k(p)} is too near the edge")
     for w in left[:5]:
         fail(f"{ROUTES.name} draws as a segment of {w[1]} on {w[0]} width {w[2]} from {_k(w[3])} to {_k(w[4])} that the board lacks")
-    widths = sorted({nums(child(seg, "width"))[0] for seg in segments})
-    if not set(widths) <= set(copper.POWER_WIDTHS):
-        fail(f"the segments' widths are {widths}")
+    by_net: dict[str, set] = {}
+    for seg in segments:
+        net_ref = text(child(seg, "net")[-1])
+        by_net.setdefault(net_names.get(net_ref, net_ref), set()).add(nums(child(seg, "width"))[0])
+    for net, widths in sorted(by_net.items()):
+        want_w = copper.POWER_TRACK if net.lstrip("/") in copper.POWER_NETS else copper.TRACK
+        if widths != {want_w}:
+            fail(f"{net}'s segments are {sorted(widths)} mm wide, not {want_w} from end to end")
     for via in vias:
         if nums(child(via, "size")) != [copper.VIA] or nums(child(via, "drill")) != [copper.VIA_DRILL]:
             fail(f"a via of size {nums(child(via, 'size'))} drill {nums(child(via, 'drill'))}")
@@ -614,6 +727,9 @@ def test_copper(board, fps, routes):
             fail(f"a via at {_k(p)} is off the grid")
         if edge_distance(chain, p) < EDGE_CLEARANCE + copper.VIA / 2 - TOL:
             fail(f"a via at {_k(p)} is too near the edge")
+        for ref, hole in HOLES.items():
+            if math.dist(p, hole) < HOLE_LAND / 2 + copper.VIA / 2:
+                fail(f"a via at {_k(p)} is in {ref}'s land")
     return len(segments), len(vias)
 
 
@@ -850,6 +966,44 @@ def test_header(board):
         fail(f"board thickness is {thickness}, not {THICKNESS}")
 
 
+def test_silk_rules():
+    """The rules DRC checks the silk by are the ones this board was laid
+    out to: the project's silk clearance, and the rule file's two rules
+    with their clearances.  Without them KiCad checks the silk against
+    nothing and the report's silence means nothing.  And the project's
+    net classes are the widths the copper is drawn at."""
+    rules = json.loads(PROJECT.read_text())["board"]["design_settings"]
+    if rules["rules"]["min_silk_clearance"] != SILK_CLEARANCE:
+        fail(f"{PROJECT.name}'s min_silk_clearance is {rules['rules']['min_silk_clearance']}, not {SILK_CLEARANCE}")
+    for kind in ("silk_overlap", "silk_over_copper", "silk_edge_clearance", "nonmirrored_text_on_back_layer",
+                 "mirrored_text_on_front_layer"):
+        if rules["rule_severities"].get(kind) not in ("warning", "error"):
+            fail(f"{PROJECT.name} does not report {kind}")
+    # The net classes KiCad's own router would draw with are the board's.
+    classes = {c["name"]: c for c in json.loads(PROJECT.read_text())["net_settings"]["classes"]}
+    for name, width in (("Default", copper.TRACK), ("Power", copper.POWER_TRACK)):
+        got_c = classes.get(name, {})
+        if (got_c.get("track_width"), got_c.get("via_diameter"), got_c.get("via_drill"), got_c.get("clearance")) \
+                != (width, copper.VIA, copper.VIA_DRILL, copper.CLEARANCE):
+            fail(f"{PROJECT.name}'s net class {name} is not {width} mm tracks, {copper.VIA}/{copper.VIA_DRILL} vias")
+    patterns = {p["pattern"] for p in json.loads(PROJECT.read_text())["net_settings"]["netclass_patterns"]
+                if p["netclass"] == "Power"}
+    for net in copper.POWER_NETS:
+        full = net if net in ("GND", "+3V3") else "/" + net
+        if not any(fnmatch.fnmatchcase(full, pat) for pat in patterns):
+            fail(f"{PROJECT.name} does not put {full} in the Power net class")
+    if not RULES.exists():
+        fail(f"{RULES.name} is missing")
+    found = {str(find(r, "condition")[1]): str(find(find(r, "constraint"), "min")[1])
+             for r in find_all(sexp.parse("(rules " + "\n".join(
+                 line for line in RULES.read_text().splitlines() if not line.startswith("#")) + ")"), "rule")
+             if str(find(r, "constraint")[1]) == "silk_clearance"}
+    want = {"A.Type == 'Pad' || B.Type == 'Pad'": f"{SILK_CLEARANCE}mm",
+            "(A.Type == 'Via' && B.Type == '*Text') || (B.Type == 'Via' && A.Type == '*Text')": f"{SILK_VIA}mm"}
+    if found != want:
+        fail(f"{RULES.name}'s silk rules are {found}, not {want}")
+
+
 def test_regenerated():
     if not REGEN.exists():
         fail(f"{REGEN.relative_to(ROOT)} is missing: run scripts/kicad10.sh pcb-check")
@@ -918,18 +1072,21 @@ def main() -> int:
     test_references(board, fps)
     routes = json.loads(ROUTES.read_text()) if ROUTES.exists() else None
     segments, vias = test_copper(board, fps, routes)
+    jogs = test_jogs(routes, fps, outline_chain(board)) if routes is not None else 0
     pi_joined = test_pi_joined(board, fps)
     test_labels(board)
     test_edge_clearance(board, fps)
     test_courtyards(board, fps)
     test_header(board)
+    test_silk_rules()
     test_regenerated()
     got = test_drc(DRC_REPORT, unrouted, pi_joined if routes else None)
-    copper = (f"{segments} track segments and {vias} vias (routes.json counts {routes['stats']['crossings']} crossings), "
+    copper = (f"{segments} track segments and {vias} vias, no jog a single diagonal could replace "
+              f"({jogs} stand, something in the way), "
               f"every connection routed but the {got} the Pi makes between its own pins"
               if routes else f"{got} connections still to route")
     print(f"{PCB.name}: outline, {len(fps)} footprints placed, {len(nets)} pad nets, courtyards, "
-          f"edge clearance, labels, title block, regeneration and DRC checked: OK; {copper}")
+          f"edge clearance, labels, silk rules, title block, regeneration and DRC checked: OK; {copper}")
     return 0
 
 

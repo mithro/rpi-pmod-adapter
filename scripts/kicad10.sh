@@ -5,15 +5,17 @@
 #   scripts/kicad10.sh schematic      write rpi-pmod-adapter.kicad_sch from
 #                                     scripts/pinmap.py (scripts/make_schematic.py)
 #   scripts/kicad10.sh check          ERC, the netlist checked against the
-#                                     pin map, and the pin map against the
-#                                     docs; reports into tmp/; fails if any
-#                                     of them does
+#                                     pin map, the pin map against the
+#                                     docs, and the crossings page against
+#                                     the pin map; reports into tmp/; fails
+#                                     if any of them does
 #   scripts/kicad10.sh images         the schematic as SVG, into images/
 #   scripts/kicad10.sh pcb            write rpi-pmod-adapter.kicad_pcb from
 #                                     the schematic's netlist and routes.json
 #                                     (scripts/make_pcb.py); tmp/pads.json too
-#   scripts/kicad10.sh route [args]   solve routes.json from tmp/pads.json with
-#                                     CP-SAT (scripts/route_pcb.py, on the host;
+#   scripts/kicad10.sh route [args]   write tmp/pads.json afresh, solve
+#                                     routes.json from it with CP-SAT
+#                                     (scripts/route_pcb.py, on the host;
 #                                     --seconds N for the improvement search),
 #                                     then run pcb again
 #   scripts/kicad10.sh pcb-check      DRC with schematic parity, then
@@ -24,6 +26,10 @@
 #                                     Pi 4B and Arty A7, into images/
 #   scripts/kicad10.sh gerbers        Gerbers and Excellon drill files for a
 #                                     board house, into tmp/gerbers/
+#   scripts/kicad10.sh crossings [args]  docs/crossings.md and its diagrams
+#                                     (scripts/crossings.py, on the host;
+#                                     --check to compare, --solve to
+#                                     minimise every case afresh)
 #   scripts/kicad10.sh py <script>    a script under KiCad's Python
 #   scripts/kicad10.sh -- <args...>   any kicad-cli invocation
 #
@@ -61,6 +67,7 @@ case "${1:-}" in
     run python3 scripts/check_schematic.py tmp/netlist.net || status=$?
     # The docs check needs no KiCad: the host's Python, since uv is not in the image.
     uv run --no-project python -I scripts/check_pinmap_docs.py || status=$?
+    uv run --no-project --with 'ortools==9.15.6755' python -I scripts/crossings.py --check || status=$?
     exit $status
     ;;
   images)
@@ -74,12 +81,16 @@ case "${1:-}" in
     ;;
   route)
     shift
-    if [ ! -f tmp/pads.json ]; then
-      run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
-      run python3 scripts/make_pcb.py
-    fi
+    # The pads and the silk as the placement has them now, whatever
+    # routes.json holds: the routes are about to be replaced.
+    run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
+    run python3 scripts/make_pcb.py --pads-only
     uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
+    ;;
+  crossings)
+    shift
+    uv run --no-project --with 'ortools==9.15.6755' python -I scripts/crossings.py "$@"
     ;;
   gerbers)
     # The nine layers a two-layer board is made from, then the drills,

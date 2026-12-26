@@ -3,16 +3,21 @@ the board generator (make_pcb.py) and the checker (check_pcb.py): a
 track's width by its net, the via, and the 45-degree corners every right
 angle of a routed path is drawn with.
 
-The power nets (GND, the Pi's 3V3 and each plug's VCC) run wide, so
-they are told apart at a glance: 0.6 mm in the open, necked to 0.38 mm
-where a segment would otherwise come within the clearance of another
-net's pad or the board's edge (on the 1.27 mm routing grid a cell beside
-a 1.7 mm header pad leaves 0.42 mm, so 0.38 mm is the most that passes
-there with the 0.2 mm clearance and the margin), and to the signals'
-0.25 mm in the last resort.  Each segment's width is decided by segment_width() from
-the pads around it, by the board generator and the checker alike.  The
-via is 0.8 mm on a 0.4 mm drill, the common size; two in neighbouring
-cells clear each other by 0.47 mm.
+A net is one width from end to end: the signals 0.25 mm, the power nets
+(GND, the Pi's 3V3 and each plug's VCC) 0.6 mm, with no neck anywhere.
+A 0.6 mm track needs 1.35 mm from a 1.7 mm pad's centre (0.85 of pad,
+the 0.2 mm clearance, 0.3 of track), more than the 1.27 mm routing
+grid's pitch: a power track does not pass between two pins 2.54 mm
+apart, nor run in the row or column beside a row of pins, and it
+reaches a pin end on.  The router keeps a power net out of every cell
+where its width does not fit and gives it two lines of its own
+(route_pcb.py: a lane along the plug edge, and a column past the
+socket's pin-1 end), and the board generator and the checker both
+refuse a segment that is not clear at its net's width (segment_clear).  The via is 0.8 mm on a
+0.4 mm drill, the common size; two in neighbouring cells clear each
+other by 0.47 mm.  No copper enters a mounting hole's land, where the
+standoff sits (pad_box).  No via stands under the silk's lettering:
+silk_clear() keeps one SILK_VIA from every label, rail box and reference.
 """
 
 from __future__ import annotations
@@ -20,14 +25,16 @@ from __future__ import annotations
 import math
 
 TRACK = 0.25
-POWER_TRACK, NECK_TRACK = 0.6, 0.38
-POWER_WIDTHS = (POWER_TRACK, NECK_TRACK, TRACK)   # the first that fits
+POWER_TRACK = 0.6
 VIA, VIA_DRILL = 0.8, 0.4
 POWER_NETS = ("GND", "+3V3", "VCC_IN", "VCC_OUT", "VCC_BIDIR")
 #: The rules, mm: the copper clearance, the clearance to the board's
 #: edge, and a margin on top of every clearance so that a rounded
 #: coordinate still passes DRC.
-CLEARANCE, EDGE_CLEARANCE, MARGIN = 0.2, 0.5, 0.025
+CLEARANCE, EDGE_CLEARANCE, MARGIN = 0.2, 0.5, 0.015
+#: A via's copper stays this far from the silk's ink on either side: a
+#: tented via still leaves a dimple that breaks a letter printed over it.
+SILK_VIA = 0.1
 #: A corner is cut this far along each leg: half a grid step, so a
 #: staircase of single steps becomes one straight diagonal.  Where two
 #: corners turn the same way one step apart (a hairpin) the cuts are
@@ -35,11 +42,17 @@ CLEARANCE, EDGE_CLEARANCE, MARGIN = 0.2, 0.5, 0.025
 #: than a right angle between two diagonals.  Where the diagonal would
 #: come within the clearance of another net's pad (the corner of a
 #: square pad diagonally across from the corner's cell) the cut is
-#: shortened to the first of CUTS that clears it, or left out.  A corner
+#: shortened to the first of CUTS that clears it at the net's width, or
+#: left out.  A corner
 #: that turns by less than TURN_MIN degrees (a track's last step onto a
 #: pad a little off the grid) is left as it is.
 CHAMFER, HAIRPIN_CHAMFER, TURN_MIN = 0.635, 0.4, 20.0
 CUTS = (CHAMFER, 0.45, 0.3)
+#: A staircase's step this much longer than two cuts still runs into one diagonal.
+STUB_MAX = 0.25
+#: A track's last step onto a via is cut whole when it is no longer than
+#: this: the diagonal runs into the via itself (see chamfer's free ends).
+END_STEP_MAX = 2 * CHAMFER + STUB_MAX
 
 
 def is_power(net: str) -> bool:
@@ -56,7 +69,13 @@ def pad_box(pad: dict) -> tuple[float, float, float, float, str, str, tuple[str,
     shape, "circle" for a round pad (an oval one as wide as high) and
     "rect" for any other, and the copper layers it is on ("F", "B"),
     tab frame, from a pads.json entry: x, y, sx, sy, rot, net, shape,
-    layers."""
+    layers.  A mounting hole's entry has "land", the diameter of the
+    standoff's land round it: the land is the obstacle, a round one of
+    no net on both layers and shape "land", so copper stays out of where
+    the standoff and the screw's head sit."""
+    if pad.get("land"):
+        half = pad["land"] / 2
+        return (pad["x"] - half, pad["y"] - half, pad["x"] + half, pad["y"] + half, "", "land", ("F", "B"))
     hx, hy = (pad["sy"] / 2, pad["sx"] / 2) if abs(pad["rot"] % 180 - 90) < 1e-6 else (pad["sx"] / 2, pad["sy"] / 2)
     return (pad["x"] - hx, pad["y"] - hy, pad["x"] + hx, pad["y"] + hy, pad["net"], pad.get("shape", "rect"),
             tuple(pad.get("layers", ("F", "B"))))
@@ -100,7 +119,7 @@ def segment_box_distance(a, b, box) -> float:
     less its radius (negative inside it); for a box, both being convex,
     the nearest points are at a corner of one of them, and a segment
     that enters or crosses the box is at distance 0."""
-    if box[5] == "circle":
+    if box[5] in ("circle", "land"):
         centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
         return point_segment_distance(centre, a, b) - (box[2] - box[0]) / 2
     corners = ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3]))
@@ -114,23 +133,30 @@ def segment_clear(net: str, a, b, w: float, boxes, edge, layer: str | None = Non
     """Whether a segment of a net drawn w wide on a copper layer ("F" or
     "B"; None for either) clears every other net's pad on that layer by
     CLEARANCE and the edge by EDGE_CLEARANCE (edge is a function of a
-    point giving its distance inside the outline), MARGIN on top of both."""
+    point giving its distance inside the outline), MARGIN on top of both.
+    A mounting hole's land (shape "land") is no copper, only a place
+    copper stays out of: the segment's own edge must be outside it."""
     if min(edge(a), edge(b)) < EDGE_CLEARANCE + w / 2 + MARGIN - 1e-9:
         return False
     return all(box[4] == net or not on_layer(box, layer)
-               or segment_box_distance(a, b, box) >= CLEARANCE + w / 2 + MARGIN - 1e-9 for box in boxes)
+               or segment_box_distance(a, b, box) >= (0 if box[5] == "land" else CLEARANCE) + w / 2 + MARGIN - 1e-9
+               for box in boxes)
 
 
-def segment_width(net: str, a, b, boxes, edge, layer: str | None = None) -> float:
-    """The width a segment of a net on a layer is drawn at: a signal's
-    TRACK; for a power net the first of POWER_WIDTHS that is clear
-    (segment_clear)."""
-    if not is_power(net):
-        return TRACK
-    for w in POWER_WIDTHS:
-        if segment_clear(net, a, b, w, boxes, edge, layer):
-            return w
-    return TRACK
+def silk_distance(p, item) -> float:
+    """How far a point is from a piece of silk, a pads.json "silk" entry:
+    {"side", "kind": "rect", "x0", "y0", "x1", "y1"} for a filled box (a
+    label's ink, a knockout block) or {"side", "kind": "line", "x0",
+    "y0", "x1", "y1", "width"} for a stroke; 0 inside it."""
+    if item["kind"] == "rect":
+        return point_box_distance(p, (item["x0"], item["y0"], item["x1"], item["y1"]))
+    return max(0.0, point_segment_distance(p, (item["x0"], item["y0"]), (item["x1"], item["y1"])) - item["width"] / 2)
+
+
+def silk_clear(p, silk) -> bool:
+    """Whether a via at p clears every piece of silk, on either side of
+    the board, by SILK_VIA and the margin."""
+    return all(silk_distance(p, item) >= VIA / 2 + SILK_VIA + MARGIN - 1e-9 for item in silk)
 
 
 def edge_distance(x: float, y: float, outline) -> float:
@@ -150,15 +176,78 @@ def edge_distance(x: float, y: float, outline) -> float:
     return d
 
 
-def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
+def via_ends(points: list, vias) -> tuple[bool, bool]:
+    """Which ends of a track stand on a via (routes.json's vias)."""
+    at = {(round(v["x"], 3), round(v["y"], 3)) for v in vias}
+    return tuple((round(p[0], 3), round(p[1], 3)) in at for p in (points[0], points[-1]))
+
+
+def chamfer(points: list, clear=None, free: tuple[bool, bool] = (False, False)) -> list[tuple[float, float]]:
     """A polyline with every corner cut off: the path leaves each leg a
     little before the corner and joins the next a little after it, by
     the longest of CUTS whose diagonal clear(a, b) accepts (every one,
     without clear).  Collinear pieces are merged and zero-length ones
-    dropped."""
+    dropped.
+
+    An end that is free (the track's first point, its last) stands on a
+    via, which a track may enter at 45 degrees.  Cut the usual way, a
+    track whose last step turns onto the via would end in a diagonal and
+    then half a step straight into the via, a kink beside the ring.
+    There the last corner is cut by the whole step, so the diagonal runs
+    into the via's centre; along a staircase every second corner is cut
+    whole and the ones between not at all, which is the same diagonal
+    half a step along.  Where that diagonal is not clear the end is cut
+    the usual way."""
     pts = [tuple(p) for p in points]
     if len(pts) < 3:
         return pts
+    for ends in ((True, True), (False, True), (True, False)):
+        if all(f or not e for e, f in zip(ends, free)) and any(ends):
+            out = _chamfer(pts, clear, ends)
+            if out is not None:
+                return out
+    return _chamfer(pts, clear, (False, False))
+
+
+def _whole_cuts(lengths: list, turns: list, from_end: bool) -> dict[int, float] | None:
+    """Corner -> cut, for the corners that running a diagonal into the
+    track's end changes: the whole step, none, the whole step, ... back
+    along the staircase from that end.  None where the end's last step
+    does not turn onto it or the legs do not fit."""
+    n = len(turns)
+    leg = (lambda k: n - k) if from_end else (lambda k: k)             # the k-th leg from the end
+    corner = (lambda k: n - 1 - k) if from_end else (lambda k: k)      # the corner after it
+    cuts: dict[int, float] = {}
+    k = 0
+    while True:
+        if k >= n or not turns[corner(k)]:
+            return cuts or None
+        d = lengths[leg(k)]
+        if d > END_STEP_MAX or lengths[leg(k + 1)] < d - 1e-6:
+            return cuts or None
+        cuts[corner(k)] = d
+        left = lengths[leg(k + 1)] - d
+        if left > 1e-6:
+            # The next leg runs on: its far corner is cut the usual way
+            # from what is left of it, or the leg is too short for that.
+            if k + 1 < n and turns[corner(k + 1)]:
+                if left < CHAMFER - 1e-6:
+                    return None
+                cuts[corner(k + 1)] = -min(CHAMFER, left / 2)          # negative: at most, not exactly
+            return cuts
+        if k + 1 >= n:
+            return cuts
+        if turns[corner(k + 1)] != -turns[corner(k)]:
+            return None                    # not a staircase: the leg is all cut away at a hairpin
+        cuts[corner(k + 1)] = 0.0
+        k += 2
+        if k >= n or turns[corner(k)] != -turns[corner(k - 1)] or lengths[leg(k)] > END_STEP_MAX:
+            return cuts                    # the staircase ends: the usual cut from here
+
+
+def _chamfer(pts: list, clear, ends: tuple[bool, bool]) -> list[tuple[float, float]] | None:
+    """chamfer() with a diagonal run into each of the ends asked for;
+    None where one of them cannot be."""
     legs = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
     lengths = [math.hypot(*v) for v in legs]
     turns = []     # at each interior point: +1/-1 for a turn, 0 for straight on
@@ -175,14 +264,49 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
         after = turns[i] if i < len(turns) else 0
         hairpin = before and after and before == after and length < 2 * CHAMFER + 1e-6
         room.append(min(HAIRPIN_CHAMFER if hairpin else CHAMFER, length / 2))
+    most_at = [min(room[i], room[i + 1]) for i in range(len(turns))]
+    # A staircase's step a little longer than the grid's (a power net
+    # stepping off its own line): two full cuts would leave a stub of
+    # the step between two parallel diagonals, so one of them, the one
+    # whose other leg has the room, is cut by the stub more and the
+    # two run into one.
+    for j in range(1, len(lengths) - 1):
+        stub = lengths[j] - 2 * CHAMFER
+        if not (1e-6 < stub < STUB_MAX and turns[j - 1] and turns[j] == -turns[j - 1]):
+            continue
+        for corner, other, far in ((j - 1, j - 1, j - 2), (j, j + 1, j + 1)):
+            taken = CHAMFER if 0 <= far < len(turns) and turns[far] else 0.0
+            if lengths[other] - taken >= CHAMFER + stub - 1e-6:
+                most_at[corner] = CHAMFER + stub
+                break
+    whole: dict[int, float] = {}
+    for from_end, wanted in ((False, ends[0]), (True, ends[1])):
+        if not wanted:
+            continue
+        cuts = _whole_cuts(lengths, turns, from_end)
+        if cuts is None or any(i in whole for i in cuts):
+            return None
+        whole.update(cuts)
+    for i, d in whole.items():
+        if d < 0:
+            most_at[i] = min(most_at[i], -d)
+    whole = {i: d for i, d in whole.items() if d >= 0}
     out = [pts[0]]
     for i, turn in enumerate(turns):
         corner = pts[i + 1]
-        if not turn:
+        if not turn or whole.get(i) == 0.0:
             out.append(corner)
             continue
         u, v = legs[i], legs[i + 1]
-        most = min(room[i], room[i + 1])
+        if i in whole:
+            d = whole[i]
+            a = (corner[0] - u[0] / lengths[i] * d, corner[1] - u[1] / lengths[i] * d)
+            b = (corner[0] + v[0] / lengths[i + 1] * d, corner[1] + v[1] / lengths[i + 1] * d)
+            if clear is not None and not clear(a, b):
+                return None
+            out.extend((a, b))
+            continue
+        most = most_at[i]
         for d in (most, *(c for c in CUTS if c < most)):
             a = (corner[0] - u[0] / lengths[i] * d, corner[1] - u[1] / lengths[i] * d)
             b = (corner[0] + v[0] / lengths[i + 1] * d, corner[1] + v[1] / lengths[i + 1] * d)
@@ -209,18 +333,21 @@ def chamfer(points: list, clear=None) -> list[tuple[float, float]]:
 
 
 if __name__ == "__main__":
-    # A 1.7 mm pad at the origin on another net: a segment through the
-    # neighbouring cell necks to 0.4, one two cells away runs at 0.6.
+    # A 1.7 mm pad at the origin on another net: a power segment through
+    # the neighbouring cell is clear, at the edge it is not.
     pad = (-0.85, -0.85, 0.85, 0.85, "/UI_IN0", "rect", ("F", "B"))
     back = pad[:6] + (("B",),)
     far = lambda p: 10.0  # noqa: E731
-    print("beside a pad", segment_width("GND", (1.27, -5), (1.27, 5), [pad], far),
-          "two cells off", segment_width("GND", (2.54, -5), (2.54, 5), [pad], far),
-          "own pad", segment_width("GND", (1.27, -5), (1.27, 5), [pad[:4] + ("GND", "rect")], far),
-          "at the edge", segment_width("GND", (0, 0), (5, 0), [], lambda p: 0.7),
-          "a signal", segment_width("/UI_IN0", (1.27, -5), (1.27, 5), [pad], far),
-          "on F beside a back pad", segment_width("GND", (1.27, -5), (1.27, 5), [back], far, "F"),
-          "on B beside it", segment_width("GND", (1.27, -5), (1.27, 5), [back], far, "B"))
+    print("beside a pad", segment_clear("GND", (1.27, -5), (1.27, 5), POWER_TRACK, [pad], far),
+          "half a cell off", segment_clear("GND", (0.635, -5), (0.635, 5), POWER_TRACK, [pad], far),
+          "own pad", segment_clear("GND", (0, -5), (0, 5), POWER_TRACK, [pad[:4] + ("GND", "rect")], far),
+          "at the edge", segment_clear("GND", (0, 0), (5, 0), POWER_TRACK, [], lambda p: 0.7),
+          "on F over a back pad", segment_clear("GND", (0, -5), (0, 5), POWER_TRACK, [back], far, "F"),
+          "on B over it", segment_clear("GND", (0, -5), (0, 5), POWER_TRACK, [back], far, "B"))
+    label = {"side": "F", "kind": "rect", "x0": 0, "y0": 0, "x1": 2, "y1": 1}
+    line = {"side": "B", "kind": "line", "x0": 0, "y0": 0, "x1": 5, "y1": 0, "width": 0.12}
+    print("via under a label", silk_clear((1, 0.5), [label]), "beside it", silk_clear((2.6, 0.5), [label]),
+          "on a silk line", silk_clear((2, 0.3), [line]), "off it", silk_clear((2, 0.6), [line]))
     print("through a pad", segment_box_distance((-5, 0), (5, 0), pad),
           "into a pad", segment_box_distance((-5, 0), (0, 0), pad),
           "past a pad", round(segment_box_distance((-5, 1), (5, 1), pad), 3))
@@ -238,3 +365,11 @@ if __name__ == "__main__":
                        ("hairpin", [(0, 0), (2.54, 0), (2.54, 1.27), (0, 1.27)]),
                        ("onto a pad", [(0, 0), (0, 2.54), (0.1, 3.81)])):
         print(name, [(round(x, 3), round(y, 3)) for x, y in chamfer(path)])
+    # Onto a via: the last corner cut whole, the staircase half a step along.
+    for name, path in (("corner onto a via", [(0, 0), (2.54, 0), (2.54, 1.27)]),
+                       ("staircase onto a via", [(0, 0), (1.27, 0), (1.27, 1.27), (2.54, 1.27), (2.54, 2.54), (3.81, 2.54)]),
+                       ("between two vias", [(0, 0), (1.27, 0), (1.27, 1.27), (2.54, 1.27)]),
+                       ("straight onto a via", [(0, 0), (1.27, 0), (1.27, 3.81)]),
+                       ("hairpin onto a via", [(0, 0), (2.54, 0), (2.54, 1.27), (1.27, 1.27)])):
+        both = name.startswith("between")
+        print(name, [(round(x, 3), round(y, 3)) for x, y in chamfer(path, None, (both, True))])

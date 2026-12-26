@@ -34,27 +34,42 @@ BAND_EVEN_Y, BAND_ODD_Y = 22.3, 19.7
 #: 1.27 c), the rows, and the label lines beside each row.
 PLUG_X = tuple(round(1.44 + 1.27 * c, 2) for c in (10, 28, 46))
 PLUG_ROWS = (2.86, 5.40)
-#: The 7-12 row's label line and the title above it: the rails' blocks
-#: and boxes, 1.54 high plus the box's stroke, sit between the pads'
-#: top edge (6.25) and the title's letters.
-PLUG_LABEL_Y = (1.15, 7.15)
-PLUG_TITLE_Y = 8.8
+#: The label lines and the title above the 7-12 row's: every piece of
+#: silk SILK_CLEARANCE or more from every pad, from the board's edge and
+#: from every other piece of silk, which KiCad's DRC checks (the
+#: project's min_silk_clearance and rpi-pmod-adapter.kicad_dru).  The
+#: tallest thing on a line is a GND block, 0.767 above and below the
+#: line, and a rail's box, 0.776 above (see RAIL_BOX_GAP): the 1-6 row's
+#: line is that far and the clearance below the pads' lower edge (2.01),
+#: which leaves the blocks 0.31 in from the plug edge; the 7-12 row's
+#: line as far above the pads' upper edge (6.25), and the title above
+#: the blocks' tops by more than the clearance.
+SILK_CLEARANCE = 0.15
+PLUG_LABEL_Y = (1.08, 7.18)
+PLUG_TITLE_Y = 8.9
 #: The VCC jumpers stand in the plug rows at x' here, right of each plug:
 #: pin 1 (the plug's VCC) in the inner row, pin 2 (3V3) in the outer,
 #: nearest the plug edge; so they are labelled as the plug pads are,
-#: "VCC" above and "3V3" below (a little further out, clear of the jumper's own silk), and
-#: the reference stands upright between the jumper and the plug.
+#: "VCC" above and "3V3" below, each the clearance and a little more
+#: from the jumper's own outline (y' 1.48 to 6.78, drawn 0.12 wide; a
+#: capital's ink reaches 0.496 above its line and 0.424 below), and
+#: the reference stands upright between the jumper and the plug.  The
+#: plug's own reference is on the back, upright in the same gap,
+#: half-way between the plug's outline and the jumper's pads.
 JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
-JUMPER_LABEL_Y = (7.35, 0.9)
+JUMPER_LABEL_Y = (7.45, 0.75)
 JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
-#: The write-protect jumper, on the front in the socket's label bands
-#: where pins 27 and 28 (ID_SD, ID_SC) would be named: pin 1 (WP)
-#: below, pin 2 (GND) above; named "WP" under it, the reference under
-#: that, between the neighbouring columns' labels.
-JP4_X, JP4_Y = 24.3, (19.37, 21.91)
-JP4_PINS = (27, 28)
-JP4_LABEL_Y = 17.4
-JP4_REF_AT = (24.3, 16.4)
+PLUG_REF_DX, PLUG_REF_Y = 2.1, 4.13
+#: The write-protect jumper, on the front below the EEPROM, lying along
+#: routing row 6 (y' 13.02): pin 1 (WP) at x' 24.30, under the socket's
+#: pins 27 and 28, pin 2 (GND) to its left; named "WP" above pin 1,
+#: clear of the jumper's outline (up to y' 14.35) and below the socket's
+#: label bands, the reference to its right.  It takes no socket pin's
+#: label.
+JP4_X, JP4_Y = 24.3, 13.02
+JP4_PINS = ()
+JP4_LABEL_Y = 15.25
+JP4_REF_AT = (27.3, 13.02)
 #: Reference texts moved from where their libraries put them, and sized
 #: as the labels: (x', y', angle, size).  U1's on its body.
 SMALL, SMALL_STROKE = 0.8, 0.12
@@ -62,11 +77,14 @@ SMALL, SMALL_STROKE = 0.8, 0.12
 #: solid block with the letters cut from it) and a "VCC", "3V3" or "5V"
 #: label boxed, both as high as the signals' labels but condensed
 #: (width, height) so that a plug's GND and VCC labels, 2.54 apart, do
-#: not touch.  KiCad's knockout block reaches RAIL_BOX_MARGIN past the
-#: text's bounding box; the drawn box does the same.  A jumper's labels
+#: not touch.  KiCad's knockout block reaches 0.09 past the text's
+#: bounding box, which is far taller than the letters; the drawn box is
+#: fitted to the letters' ink instead, RAIL_BOX_GAP of bare board
+#: between the ink and the box's stroke on every side, a hair more than
+#: the clearance so that DRC's rounding passes it.  A jumper's labels
 #: name its two sides, not a connector's pins, and stay plain: there is
 #: no room for a box between the jumper's outline and the plug edge.
-RAIL_SIZE, RAIL_BOX_MARGIN = (0.6, 0.8), 0.09
+RAIL_SIZE, RAIL_BOX_GAP = (0.6, 0.8), 0.16
 RAILS = {"GND": "gnd", "VCC": "vcc", "3V3": "vcc", "5V": "vcc"}
 #: The version on the front, left-justified in the clear strip between
 #: the plugs' titles and the socket's label bands: KiCad's text variable
@@ -74,11 +92,19 @@ RAILS = {"GND": "gnd", "VCC": "vcc", "3V3": "vcc", "5V": "vcc"}
 #: from git describe (scripts/describe.py, -D GIT_DESCRIBE=...), so the
 #: board file itself does not change with the commit it is committed in.
 DESCRIBE = ("${GIT_DESCRIBE}", 2.0, 15.0, 0, "left", SMALL, "F")
+#: The room the version is given on the silk, mm from its left end: the
+#: board file holds the variable's name, not the text an export puts
+#: there ("v0.0-123-g0123abc-dirty", 0.69 a character), and the router
+#: keeps vias out from under the whole of it.
+DESCRIBE_ROOM = 17.0
 REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
           "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
           "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX, JUMPER_REF_Y, 90, SMALL),
           "JP4": (JP4_REF_AT[0], JP4_REF_AT[1], 0, SMALL),
-          "U1": (28.745, 18.16, 0, SMALL)}
+          "J2": (PLUG_X[0] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
+          "J3": (PLUG_X[1] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
+          "J4": (PLUG_X[2] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
+          "U1": (24.3, 17.465, 0, SMALL)}
 #: The holes' references would sit over the edge and say nothing; the
 #: cluster's passives have no room for theirs at a legible size (the
 #: assembly drawing names them).
@@ -86,9 +112,9 @@ HIDDEN_REFS = ("H1", "H2", "R1", "R2", "R3")
 LEGEND_X = 61.5
 LEGEND_Y = (19.3, 20.6, 21.9)   # "pins 1-39", "G = GPIO", "pins 2-40"
 #: The title on the back right of the EEPROM cluster, and the EEPROM
-#: named on the back under its pull-ups.
+#: named on the back under it, below the write-protect jumper's pads.
 TITLE = ("RPi Pmod adapter v0", 44.0, 15.0, 0, "B")
-EEPROM_LABEL = ("ID EEPROM", 29.4, 9.9, 0, "B")
+EEPROM_LABEL = ("ID EEPROM", 24.3, 11.0, 0, "B")
 
 TITLE_SIZE, TITLE_STROKE = 1.0, 0.15
 PLUG_TITLE_SIZE = 0.8   # at 0.9 the Out Pmod's title reaches the EEPROM's pads

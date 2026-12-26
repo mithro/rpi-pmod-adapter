@@ -33,9 +33,9 @@ three hosts in a row take all three plugs at once.
 
 | Plug | Silk title             | Tiny Tapeout bank | Data flow             | Pmod pins 1-4 (bits 0-3) | Pmod pins 7-10 (bits 4-7) | VCC jumper |
 |------|------------------------|-------------------|-----------------------|--------------------------|---------------------------|------------|
-| J2   | `In Pmod ui_in (ui)`   | `ui_in[7:0]`      | Pi drives, chip reads | GPIO 16, 17, 18, 14      | GPIO 19, 20, 21, 4        | JP1        |
-| J3   | `Out Pmod uo_out (uo)` | `uo_out[7:0]`     | chip drives, Pi reads | GPIO 5, 22, 23, 24       | GPIO 15, 25, 26, 27       | JP2        |
-| J4   | `Bidir Pmod uio (io)`  | `uio[7:0]`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 12, 13, 6, 7         | JP3        |
+| J2   | `In Pmod ui_in (ui)`   | `ui_in[7:0]`      | Pi drives, chip reads | GPIO 21, 16, 18, 14      | GPIO 20, 19, 17, 4        | JP1        |
+| J3   | `Out Pmod uo_out (uo)` | `uo_out[7:0]`     | chip drives, Pi reads | GPIO 5, 26, 24, 23       | GPIO 15, 25, 22, 27       | JP2        |
+| J4   | `Bidir Pmod uio (io)`  | `uio[7:0]`        | both ways             | GPIO 8, 10, 9, 11        | GPIO 13, 12, 6, 7         | JP3        |
 
 - The GPIOs are chosen so the Pi's hardware blocks land where they help:
   the SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) on the QSPI flash and
@@ -58,7 +58,7 @@ one rail, keep it open.
 | JP1    | Beside the In Pmod, on its VCC side    | J2's VCC pins (6 and 12) are fed from the Pi's 3V3    | J2's VCC pins connect to nothing on this board                |
 | JP2    | Beside the Out Pmod, on its VCC side   | J3's VCC pins are fed from the Pi's 3V3               | J3's VCC pins connect to nothing on this board                |
 | JP3    | Beside the Bidir Pmod, on its VCC side | J4's VCC pins are fed from the Pi's 3V3               | J4's VCC pins connect to nothing on this board                |
-| JP4    | On the front, in the socket's label bands at pins 27 and 28 | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
+| JP4    | On the front, below the socket's labels for pins 27 and 28  | WP is grounded, so the Pi can write the HAT ID EEPROM | WP is pulled up through R3, so the EEPROM is write-protected  |
 
 - Each plug's VCC pins reach the Pi's 3V3 only through its own jumper, so
   a host's 3V3 and the Pi's never meet unless you fit the shunt.
@@ -82,7 +82,8 @@ one rail, keep it open.
   the board was exported from; `-dirty` on the end means a tracked file
   other than a render was modified at export (`scripts/describe.py`).
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
-  board's title to its right.
+  board's title to its right; each plug's outline has its two GND pins
+  (5 and 11) between two heavy bars.
 
 ### Pmod orientation
 
@@ -104,7 +105,7 @@ one rail, keep it open.
 - R1 and R2 (3.9k) pull ID_SD and ID_SC up to 3V3 and R3 (1k) pulls WP
   up, so the EEPROM is write-protected unless JP4 is fitted.
 - The chip and its resistors are on the back, just below the socket's
-  body; JP4 is on the front where pins 27 and 28 would be labelled.
+  body; JP4 is on the front below them, marked WP.
 - What to write into the EEPROM is not part of this repository.
 
 ### The 40-pin header
@@ -175,8 +176,9 @@ Pi pins play each Pmod device:
 | Outline        | 65.65 x 29.5 mm, rounded corners: 0.65 mm over the HAT's 65 mm width, with no tab             |
 | Layers         | 2, 1.6 mm thick                                                                               |
 | Signal tracks  | 0.25 mm                                                                                       |
-| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), necked to 0.38 mm beside the 1.7 mm header pads, 0.25 mm in the last resort |
-| Vias           | 0.8 mm on a 0.4 mm drill                                                                      |
+| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), with no necks; every net is one width from end to end |
+| Vias           | 0.8 mm on a 0.4 mm drill, none under lettering                                                |
+| Silk           | 0.8 mm text in 0.12 mm strokes; 0.15 mm or more from every pad, the edge and other silk, lettering 0.1 mm from vias, checked by DRC (`rpi-pmod-adapter.kicad_dru`) |
 | Clearance      | 0.2 mm copper to copper, 0.5 mm copper to edge                                                |
 | Mounting holes | 2.75 mm, unplated, on the Pi's two holes beside the header, with the HAT's 6.2 mm keep-out round each for a standoff |
 
@@ -223,13 +225,14 @@ script's docstring says what it does in full.
 | Command                         | What it does                                                                                                              |
 |---------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | `scripts/kicad10.sh schematic`  | Writes `rpi-pmod-adapter.kicad_sch` and `.kicad_sym` from the pin map (`make_schematic.py`)                               |
-| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`) and the pin map against the docs (`check_pinmap_docs.py`) |
+| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`), the pin map against the docs (`check_pinmap_docs.py`) and the crossings page against the pin map (`crossings.py --check`) |
 | `scripts/kicad10.sh images`     | `images/schematic.svg`                                                                                                    |
 | `scripts/kicad10.sh pcb`        | Writes `rpi-pmod-adapter.kicad_pcb` from the netlist and `routes.json` (`make_pcb.py`)                                    |
 | `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
+| `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams, the trace crossings of the pin map and of three alternatives (`crossings.py`); `--solve` minimises each afresh |
 | `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
 | `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
 | `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |

@@ -387,9 +387,9 @@ table.pinmat td.piorole.on{font-weight:600}
     PIO_ROLES.forEach(function(b){ html+='<span><i class="sw" style="background:var(--pr-'+b[0]+'-bg);border-color:var(--pr-'+b[0]+')"></i>'+b[1]+'</span>'; });
     document.getElementById("legend").innerHTML=html;
   }
-  var PLUGS=[{name:"In Pmod",bank:"ui_in",flow:'TT <span class="d-l">\u2190</span> RPi'},
-             {name:"Out Pmod",bank:"uo_out",flow:'TT <span class="d-r">\u2192</span> RPi'},
-             {name:"Bidir Pmod",bank:"uio",flow:'TT <span class="d-b">\u2194</span> RPi'}];
+  var PLUGS=[{name:"Out Pmod",bank:"uo_out",flow:'TT <span class="d-r">\u2192</span> RPi'},
+             {name:"Bidir Pmod",bank:"uio",flow:'TT <span class="d-b">\u2194</span> RPi'},
+             {name:"In Pmod",bank:"ui_in",flow:'TT <span class="d-l">\u2190</span> RPi'}];
   var SHORT=["GPIO","Pin","TT","","Pi 4<small>block</small>","Pi 5<small>block</small>","Pi 5<small>PIO</small>"];
   var PINS=[1,2,3,4,7,8,9,10];
   var GPIO_OF={ui_in:{},uio:{},uo_out:{}};

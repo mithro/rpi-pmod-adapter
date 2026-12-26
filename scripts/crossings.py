@@ -120,15 +120,15 @@ CASES = (
          "The same GPIOs in each plug, in the order the board first had. Against it, 11 bits moved: "
          "five of the In plug, four of the Out plug, and GPIO 12 and 13, which traded their QSPI data bits.",
          pio=True, optimised=False,
-         gpio=((16, 17, 18, 14, 19, 20, 21, 4), (5, 22, 23, 24, 15, 25, 26, 27), (8, 10, 9, 11, 12, 13, 6, 7))),
+         gpio=((5, 22, 23, 24, 15, 25, 26, 27), (8, 10, 9, 11, 12, 13, 6, 7), (16, 17, 18, 14, 19, 20, 21, 4))),
     Case("swap-gpio-2-3-open", "GPIOs may change plug, GPIO 2 and 3 open",
          "The PIO windows are given up: five GPIOs change plug.",
-         gpio=((26, 16, 13, 14, 21, 20, 19, 4), (5, 7, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 12, 6, 17, 18))),
+         gpio=((5, 7, 24, 23, 15, 25, 22, 27), (8, 10, 9, 11, 12, 6, 17, 18), (26, 16, 13, 14, 21, 20, 19, 4))),
     Case("swap-gpio-2-3-used", "GPIOs may change plug, GPIO 2 and 3 used",
          "As above, with GPIO 2 and 3 also carrying signals and two other GPIOs left open. Both "
          "land on chip outputs, which would then drive the Pi's fixed 1.8 kΩ pull-ups on those pins.",
          pulled_up=True,
-         gpio=((21, 19, 6, 14, 26, 20, 16, 4), (5, 7, 23, 2, 15, 25, 22, 3), (8, 10, 9, 11, 12, 27, 18, 17))),
+         gpio=((5, 7, 23, 2, 15, 25, 22, 3), (8, 10, 9, 11, 12, 27, 18, 17), (21, 19, 6, 14, 26, 20, 16, 4))),
 )
 
 # ---------------------------------------------------------------- the pins

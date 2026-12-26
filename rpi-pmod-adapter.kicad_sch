@@ -3562,7 +3562,7 @@
 				)
 			)
 		)
-		(property "Value" "In Pmod (ui_in)"
+		(property "Value" "Out Pmod (uo_out)"
 			(at 220.98 35.56 0)
 			(effects
 				(font
@@ -3653,7 +3653,7 @@
 		)
 		(uuid "4dcc2d12-4724-5efe-903f-6b89f23375ed")
 	)
-	(label "UI_IN0"
+	(label "UO_OUT0"
 		(at 205.74 20.32 180)
 		(effects
 			(font
@@ -3674,7 +3674,7 @@
 		)
 		(uuid "919d746b-4751-531c-a304-358b10b587fe")
 	)
-	(label "UI_IN1"
+	(label "UO_OUT1"
 		(at 205.74 22.86 180)
 		(effects
 			(font
@@ -3695,7 +3695,7 @@
 		)
 		(uuid "f08d630c-c3f6-53ef-9432-1f8382df12d8")
 	)
-	(label "UI_IN2"
+	(label "UO_OUT2"
 		(at 205.74 25.4 180)
 		(effects
 			(font
@@ -3716,7 +3716,7 @@
 		)
 		(uuid "52ae8b8c-f207-53b5-bb84-35a8a01abcc9")
 	)
-	(label "UI_IN3"
+	(label "UO_OUT3"
 		(at 205.74 27.94 180)
 		(effects
 			(font
@@ -3737,7 +3737,7 @@
 		)
 		(uuid "7b2012aa-d2e5-5e9e-812f-7347c6d67bc0")
 	)
-	(label "UI_IN4"
+	(label "UO_OUT4"
 		(at 231.14 20.32 0)
 		(effects
 			(font
@@ -3758,7 +3758,7 @@
 		)
 		(uuid "5633a58d-bd93-59b6-bf34-7bc3b13e4c39")
 	)
-	(label "UI_IN5"
+	(label "UO_OUT5"
 		(at 231.14 22.86 0)
 		(effects
 			(font
@@ -3779,7 +3779,7 @@
 		)
 		(uuid "3998387c-fb3d-5047-b2fb-dd8b2bf0d60c")
 	)
-	(label "UI_IN6"
+	(label "UO_OUT6"
 		(at 231.14 25.4 0)
 		(effects
 			(font
@@ -3800,7 +3800,7 @@
 		)
 		(uuid "f9d12f00-971c-5f24-a40f-10ad79064114")
 	)
-	(label "UI_IN7"
+	(label "UO_OUT7"
 		(at 231.14 27.94 0)
 		(effects
 			(font
@@ -3977,7 +3977,7 @@
 		)
 		(uuid "78cdc9bc-65e0-5b1b-904a-c36bb2910105")
 	)
-	(label "VCC_IN"
+	(label "VCC_OUT"
 		(at 205.74 33.02 180)
 		(effects
 			(font
@@ -4028,7 +4028,7 @@
 				)
 			)
 		)
-		(property "Value" "VCC_IN to 3V3"
+		(property "Value" "VCC_OUT to 3V3"
 			(at 271.78 45.466 0)
 			(effects
 				(font
@@ -4106,7 +4106,7 @@
 		(color 0 0 0 0)
 		(uuid "9f2bbcbc-00f3-5e15-b60a-52b02b59fa31")
 	)
-	(label "VCC_IN"
+	(label "VCC_OUT"
 		(at 236.22 43.18 0)
 		(effects
 			(font
@@ -4280,7 +4280,7 @@
 				)
 			)
 		)
-		(property "Value" "Out Pmod (uo_out)"
+		(property "Value" "Bidir Pmod (uio)"
 			(at 220.98 71.12 0)
 			(effects
 				(font
@@ -4371,7 +4371,7 @@
 		)
 		(uuid "0a7e9ad7-993f-519e-b46c-716fd9b68ad6")
 	)
-	(label "UO_OUT0"
+	(label "UIO0"
 		(at 205.74 55.88 180)
 		(effects
 			(font
@@ -4392,7 +4392,7 @@
 		)
 		(uuid "b150c114-8d45-5a6b-b1b4-ef88ad5dad9d")
 	)
-	(label "UO_OUT1"
+	(label "UIO1"
 		(at 205.74 58.42 180)
 		(effects
 			(font
@@ -4413,7 +4413,7 @@
 		)
 		(uuid "4234853f-76ee-539a-942c-c37c83d0a019")
 	)
-	(label "UO_OUT2"
+	(label "UIO2"
 		(at 205.74 60.96 180)
 		(effects
 			(font
@@ -4434,7 +4434,7 @@
 		)
 		(uuid "b6f1365e-9372-597d-82c2-8b05ef49809d")
 	)
-	(label "UO_OUT3"
+	(label "UIO3"
 		(at 205.74 63.5 180)
 		(effects
 			(font
@@ -4455,7 +4455,7 @@
 		)
 		(uuid "dc13bb41-56df-5b17-b576-5dd990c5c95c")
 	)
-	(label "UO_OUT4"
+	(label "UIO4"
 		(at 231.14 55.88 0)
 		(effects
 			(font
@@ -4476,7 +4476,7 @@
 		)
 		(uuid "58ae1252-5428-5087-96a9-502b5fa28214")
 	)
-	(label "UO_OUT5"
+	(label "UIO5"
 		(at 231.14 58.42 0)
 		(effects
 			(font
@@ -4497,7 +4497,7 @@
 		)
 		(uuid "9b87123b-dfd4-5967-8c59-deea7b363446")
 	)
-	(label "UO_OUT6"
+	(label "UIO6"
 		(at 231.14 60.96 0)
 		(effects
 			(font
@@ -4518,7 +4518,7 @@
 		)
 		(uuid "bedc3a1c-93bc-5adc-8b44-ca4dcb87ee26")
 	)
-	(label "UO_OUT7"
+	(label "UIO7"
 		(at 231.14 63.5 0)
 		(effects
 			(font
@@ -4695,7 +4695,7 @@
 		)
 		(uuid "d8285b63-2ad0-504f-aa63-d3a90626b135")
 	)
-	(label "VCC_OUT"
+	(label "VCC_BIDIR"
 		(at 205.74 68.58 180)
 		(effects
 			(font
@@ -4746,7 +4746,7 @@
 				)
 			)
 		)
-		(property "Value" "VCC_OUT to 3V3"
+		(property "Value" "VCC_BIDIR to 3V3"
 			(at 271.78 81.026 0)
 			(effects
 				(font
@@ -4824,7 +4824,7 @@
 		(color 0 0 0 0)
 		(uuid "6300fc12-3e7a-5893-9545-90e617f4a50c")
 	)
-	(label "VCC_OUT"
+	(label "VCC_BIDIR"
 		(at 236.22 78.74 0)
 		(effects
 			(font
@@ -4998,7 +4998,7 @@
 				)
 			)
 		)
-		(property "Value" "Bidir Pmod (uio)"
+		(property "Value" "In Pmod (ui_in)"
 			(at 220.98 106.68 0)
 			(effects
 				(font
@@ -5089,7 +5089,7 @@
 		)
 		(uuid "257301d7-6375-52b3-9772-a76c80d4c489")
 	)
-	(label "UIO0"
+	(label "UI_IN0"
 		(at 205.74 91.44 180)
 		(effects
 			(font
@@ -5110,7 +5110,7 @@
 		)
 		(uuid "3f2fabd2-1542-5ffd-a4f1-126a893eb673")
 	)
-	(label "UIO1"
+	(label "UI_IN1"
 		(at 205.74 93.98 180)
 		(effects
 			(font
@@ -5131,7 +5131,7 @@
 		)
 		(uuid "64e92bbd-35fb-599c-b3c0-e2eade7960aa")
 	)
-	(label "UIO2"
+	(label "UI_IN2"
 		(at 205.74 96.52 180)
 		(effects
 			(font
@@ -5152,7 +5152,7 @@
 		)
 		(uuid "ca5677b7-7204-5432-9bf0-30a36de9955e")
 	)
-	(label "UIO3"
+	(label "UI_IN3"
 		(at 205.74 99.06 180)
 		(effects
 			(font
@@ -5173,7 +5173,7 @@
 		)
 		(uuid "bb6601c3-f2e3-5bc9-b93e-fb2242d74732")
 	)
-	(label "UIO4"
+	(label "UI_IN4"
 		(at 231.14 91.44 0)
 		(effects
 			(font
@@ -5194,7 +5194,7 @@
 		)
 		(uuid "5502fee6-8f3f-55a6-92e7-7c34e0e228ee")
 	)
-	(label "UIO5"
+	(label "UI_IN5"
 		(at 231.14 93.98 0)
 		(effects
 			(font
@@ -5215,7 +5215,7 @@
 		)
 		(uuid "1ce1ef92-9b76-5a1e-9551-574b7490d377")
 	)
-	(label "UIO6"
+	(label "UI_IN6"
 		(at 231.14 96.52 0)
 		(effects
 			(font
@@ -5236,7 +5236,7 @@
 		)
 		(uuid "5a9c2214-f13e-5893-8f2f-5185ab31ad18")
 	)
-	(label "UIO7"
+	(label "UI_IN7"
 		(at 231.14 99.06 0)
 		(effects
 			(font
@@ -5413,7 +5413,7 @@
 		)
 		(uuid "ca68b7b5-07de-58ff-98e4-85e0bb466a3e")
 	)
-	(label "VCC_BIDIR"
+	(label "VCC_IN"
 		(at 205.74 104.14 180)
 		(effects
 			(font
@@ -5464,7 +5464,7 @@
 				)
 			)
 		)
-		(property "Value" "VCC_BIDIR to 3V3"
+		(property "Value" "VCC_IN to 3V3"
 			(at 271.78 116.586 0)
 			(effects
 				(font
@@ -5542,7 +5542,7 @@
 		(color 0 0 0 0)
 		(uuid "354df363-747e-5755-bbf5-68906290b0a5")
 	)
-	(label "VCC_BIDIR"
+	(label "VCC_IN"
 		(at 236.22 114.3 0)
 		(effects
 			(font

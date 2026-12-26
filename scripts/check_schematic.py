@@ -47,12 +47,12 @@ def expected_nets() -> dict[str, set[tuple[str, str]]]:
 
 EXPECTED_PARTS = {
     "J1": ("40-pin header, 2x20 socket", "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"),
-    "J2": ("In Pmod (ui_in)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
-    "J3": ("Out Pmod (uo_out)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
-    "J4": ("Bidir Pmod (uio)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
-    "JP1": ("VCC_IN to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
-    "JP2": ("VCC_OUT to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
-    "JP3": ("VCC_BIDIR to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
+    "J2": ("Out Pmod (uo_out)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "J3": ("Bidir Pmod (uio)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "J4": ("In Pmod (ui_in)", "rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered"),
+    "JP1": ("VCC_OUT to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
+    "JP2": ("VCC_BIDIR to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
+    "JP3": ("VCC_IN to 3V3", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "JP4": ("WP to GND", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"),
     "U1": ("CAT24C32", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"),
     "R1": ("3.9k", "Resistor_SMD:R_0603_1608Metric"),

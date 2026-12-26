@@ -654,6 +654,9 @@ def test_jogs(routes, fps, chain) -> int:
     lines: dict[tuple, list] = {}
     for seg in drawn:
         lines.setdefault((seg[0], seg[1]), []).append(seg)
+    pins: dict[str, set] = {}
+    for box in boxes:
+        pins.setdefault(box[4], set()).add((round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3)))
     for (side, net), segs in sorted(lines.items()):
         ends: dict[tuple, list] = {}
         for seg in segs:
@@ -670,6 +673,8 @@ def test_jogs(routes, fps, chain) -> int:
                 after = [s for s in ends[key(p2)] if s is not mid]
                 if len(before) != 1 or len(after) != 1:
                     continue
+                if {key(p1), key(p2)} & pins.get(net, set()):
+                    continue      # it turns on a pin of its own, where the track is meant to pass
                 p0 = before[0][4] if close(before[0][3], p1) else before[0][3]
                 p3 = after[0][3] if close(after[0][4], p2) else after[0][4]
                 if min(math.dist(p0, p1), math.dist(p1, p2), math.dist(p2, p3)) < 1e-6:
@@ -679,6 +684,8 @@ def test_jogs(routes, fps, chain) -> int:
                     continue
                 if min(abs(u[0]), abs(u[1])) < 0.1 or min(abs(m[0]), abs(m[1])) > 0.1:
                     continue      # only diagonal, straight, diagonal
+                if math.dist(p1, p2) < copper.STUB_MAX + TOL:
+                    fail(f"{net} on {side} has a {math.dist(p1, p2):.3f} mm kink between two diagonals at {_k(p1)}")
                 w = mid[2]
                 first = (p1[0] + p3[0] - p2[0], p1[1] + p3[1] - p2[1])      # the diagonals, then the straight
                 last = (p0[0] + p2[0] - p1[0], p0[1] + p2[1] - p1[1])       # the straight, then the diagonals

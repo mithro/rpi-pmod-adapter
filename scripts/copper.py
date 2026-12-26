@@ -266,7 +266,11 @@ def _whole_cuts(lengths: list, turns: list, from_end: bool) -> dict[int, float] 
             if k + 1 < n and turns[corner(k + 1)]:
                 if left < CHAMFER - 1e-6:
                     return None
-                cuts[corner(k + 1)] = -min(CHAMFER, left / 2)          # negative: at most, not exactly
+                # Negative: at most, not exactly.  The stub's length more
+                # than the usual cut is allowed, so that a step a little
+                # longer than the grid's still runs into one diagonal
+                # (_chamfer's stub rule) next to an end cut whole.
+                cuts[corner(k + 1)] = -min(CHAMFER + STUB_MAX, left / 2)
             return cuts
         if k + 1 >= n:
             return cuts

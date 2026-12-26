@@ -24,6 +24,10 @@
 #                                     into images/
 #   scripts/kicad10.sh assembly       3D renders of the board on a simplified
 #                                     Pi 4B and Arty A7, into images/
+#   scripts/kicad10.sh assembly-tt    3D renders of the board on a simplified
+#                                     Pi 4B, its plugs in the real Tiny
+#                                     Tapeout demoboard (fetched into tmp/),
+#                                     into images/
 #   scripts/kicad10.sh gerbers        Gerbers and Excellon drill files for a
 #                                     board house, into tmp/gerbers/
 #   scripts/kicad10.sh crossings [args]  docs/crossings.md and its diagrams
@@ -144,6 +148,36 @@ case "${1:-}" in
     run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
         --quality high --background opaque -D "$DESCRIBE" -o images/assembly-plugs.png "$A"
     ;;
+  assembly-tt)
+    # The board on a simplified Pi 4B with its plugs in the Tiny Tapeout
+    # demoboard: the demoboard's KiCad files fetched at a pinned commit,
+    # exported as VRML (which keeps its silk) and hung on the copy of
+    # the board as a model.
+    uv run --no-project python -I scripts/fetch_tt_demo.py
+    uv run --no-project --with 'cadquery==2.8.0' python -I scripts/make_models.py
+    run python3 scripts/render_assembly_tt.py --prepare
+    # In tenths of an inch, the unit KiCad reads a VRML model in, from
+    # the demoboard file's own origin.
+    run kicad-cli pcb export vrml --units tenths --user-origin 0x0mm --force \
+        -o tmp/assembly-tt/tt-demo.wrl tmp/assembly-tt/demo/tinytapeout-demo.kicad_pcb
+    run python3 scripts/render_assembly_tt.py
+    A=tmp/assembly-tt/rpi-pmod-adapter.kicad_pcb
+    # No floor, as for the Arty.  The pivot is moved off the adapter's
+    # middle so the three boards are in the frame.
+    # From over the Pi, the demoboard's silk the right way up.
+    run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.42 --pivot 0,1.2,0 \
+        -w 2000 -h 1400 --quality high --background opaque -D "$DESCRIBE" \
+        -o images/assembly-tt-iso.png "$A"
+    # From above, turned half a turn so the demoboard's silk reads.
+    run kicad-cli pcb render --rotate 0,0,180 --zoom 0.36 --pivot 0,-2.4,0 \
+        -w 2000 -h 2000 --quality high --background opaque -D "$DESCRIBE" \
+        -o images/assembly-tt-top.png "$A"
+    # From over the demoboard, the adapter's silk the right way up: the
+    # plugs in the demoboard's hosts.
+    run kicad-cli pcb render --rotate -50,0,-25 --perspective --zoom 0.75 --pivot 0,-1.5,0 \
+        -w 2000 -h 1320 --quality high --background opaque -D "$DESCRIBE" \
+        -o images/assembly-tt-plugs.png "$A"
+    ;;
   py)
     shift
     run python3 "$@"
@@ -153,7 +187,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,28p "$0"
+    sed -n 2,32p "$0"
     exit 2
     ;;
 esac

@@ -54,7 +54,7 @@ REV = "v0"
 COMPANY = "mithro/rpi-pmod-adapter"
 
 #: Tab frame: x' along the header, y' up from the plug edge; KiCad x =
-#: x' + FX, KiCad y = FY - y'.  The Pi's header pin 1 is at (57.28, 27.04).
+#: x' + FX, KiCad y = FY - y'.  The Pi's header pin 1 is at (57.32, 26.99), on the routing grid (column 44, row 17): every socket pin is on a grid node, so a track meets it square on.
 FX, FY = 78.6, 73.1
 
 #: Counter-clockwise, (x', y', corner radius): a Pi HAT's rounded
@@ -121,12 +121,12 @@ R_PAD = 0.825
 PLACE = {
     # Flipped left-right and turned 90 puts pad 2 towards the plugs and
     # pad 39 towards x' 0, as on the Pi.
-    "J1": Placement(57.28, 27.04, 90, flip=True),
+    "J1": Placement(GX(44), GY(17), 90, flip=True),
     "J2": Placement(PLUG_X[0], PLUG_ROW12_Y, -90),
     "J3": Placement(PLUG_X[1], PLUG_ROW12_Y, -90),
     "J4": Placement(PLUG_X[2], PLUG_ROW12_Y, -90),
-    "H1": Placement(4.15, 25.81, 0),
-    "H2": Placement(62.15, 25.81, 0),
+    "H1": Placement(4.19, 25.76, 0),      # the Pi's MT4 and MT3, from pin 1: (-53.13, -1.23) and (4.87, -1.23)
+    "H2": Placement(62.19, 25.76, 0),
     # The VCC jumpers stand in the plug rows like one more plug column,
     # on the VCC side of each plug (its pads 6 and 12, at the right seen
     # from above): pin 1 (the plug's VCC) in the inner row, level with
@@ -155,7 +155,7 @@ PLACE = {
     "R1": Placement(GX(24) - R_PAD, GY(12), 180, flip=True),
     "R2": Placement(GX(24) - R_PAD, GY(10), 180, flip=True),
     "R3": Placement(GX(24) - R_PAD, GY(8), 180, flip=True),
-    "JP4": Placement(GX(15), GY(6), -90),
+    "JP4": Placement(GX(15), GY(5), -90),      # a row below the EEPROM: a track down column 13 clears its pin 1 on one diagonal
 }
 
 
@@ -525,10 +525,11 @@ def add_routes(board: pcbnew.BOARD, routes: dict, nets: dict[str, pcbnew.NETINFO
     boxes = [copper.pad_box(p) for p in pads]
     edge_of = lambda p: copper.edge_distance(p[0], p[1], OUTLINE)  # noqa: E731
     segments = 0
+    ends = copper.joints(routes["tracks"])
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
-        for piece in copper.pieces(track["points"], routes["vias"], boxes, net):
+        for piece in copper.pieces(track["points"], routes["vias"], boxes, net, ends.get(net, ())):
             points = copper.chamfer(piece,
                                     lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
                                     copper.via_ends(piece, routes["vias"]))

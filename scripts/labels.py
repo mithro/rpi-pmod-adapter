@@ -20,10 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules, eve
 
 import pinmap
 
-#: The socket's pin 1 and the pitch, tab frame: odd pins along y' 27.04
-#: from x' 57.28 leftwards, even pins below each at y' 24.50.
-SOCKET_PIN1 = (57.28, 27.04)
-SOCKET_ROWS = (27.04, 24.50)
+#: The socket's pin 1 and the pitch, tab frame: odd pins along y' 26.99
+#: from x' 57.32 leftwards, even pins below each at y' 24.45, every one
+#: on a node of the routing grid.
+SOCKET_PIN1 = (57.32, 26.99)
+SOCKET_ROWS = (26.99, 24.45)
 PITCH = 2.54
 #: The two label bands below the socket, y' of each band's centre: three
 #: characters at 0.8 run about 2.4, the even band just clear of the
@@ -94,10 +95,10 @@ PLUG_REF_DX, PLUG_REF_Y = 2.1, 4.13
 #: clear of the jumper's outline (up to y' 14.35) and below the socket's
 #: label bands, the reference to its right.  It takes no socket pin's
 #: label.
-JP4_X, JP4_Y = 20.49, 13.02
+JP4_X, JP4_Y = 20.49, 11.75
 JP4_PINS = ()
-JP4_LABEL_Y = 15.25
-JP4_REF_AT = (17.95, 15.25)    # above pin 2, beside "WP" above pin 1
+JP4_LABEL_Y = 13.98
+JP4_REF_AT = (17.95, 13.98)    # above pin 2, beside "WP" above pin 1
 #: Reference texts moved from where their libraries put them, and sized
 #: as the labels: (x', y', angle, size).  U1's on its body.
 SMALL, SMALL_STROKE = 0.8, 0.12
@@ -142,7 +143,7 @@ LEGEND_Y = (19.3, 20.6, 21.9)   # "pins 1-39", "G = GPIO", "pins 2-40"
 #: The title on the back right of the EEPROM cluster, and the EEPROM
 #: named on the back under it, below the write-protect jumper's pads.
 TITLE = ("RPi Pmod adapter v0", 44.0, 15.0, 0, "B")
-EEPROM_LABEL = ("ID EEPROM", 24.3, 11.0, 0, "B")
+EEPROM_LABEL = ("ID EEPROM", 25.2, 11.0, 0, "B")
 
 TITLE_SIZE, TITLE_STROKE = 1.0, 0.15
 PLUG_TITLE_SIZE = 0.8   # at 0.9 the Out Pmod's title reaches the EEPROM's pads

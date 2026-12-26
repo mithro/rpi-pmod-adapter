@@ -62,7 +62,7 @@ NETLIST = ROOT / "tmp/netlist.net"
 DRC_REPORT = ROOT / "tmp/drc.txt"
 
 #: Tab frame: x' along the header, y' up from the plug edge; KiCad's y
-#: runs down.  Pin 1 of the Pi's header is at (57.28, 27.04).
+#: runs down.  Pin 1 of the Pi's header is at (57.32, 26.99).
 FX, FY = 78.6, 73.1
 TOL = 0.01
 
@@ -71,7 +71,7 @@ OUTLINE = [(0.0, 0, 1.5), (65.65, 0, 1.5), (65.65, 29.5, 1.5), (0.0, 29.5, 1.5)]
 SOCKET = ("Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical", "B.Cu")
 PLUG = ("rpi-pmod-adapter:PinHeader_2x06_P2.54mm_PMODPeriph2B_UNDER_HostNumbered", "F.Cu")
 #: The Pi's pins 1, 2 and 39, where the socket's pads of those numbers sit.
-SOCKET_PADS = {"1": (57.28, 27.04), "2": (57.28, 24.50), "39": (9.02, 27.04)}
+SOCKET_PADS = {"1": (57.32, 26.99), "2": (57.32, 24.45), "39": (9.06, 26.99)}
 #: The plug pad fields, one per plug: six columns 2.54 apart by the rows
 #: 2.86 and 5.40, the fields HOST_PITCH apart as the hosts they go into.
 PLUG_FIELDS = {
@@ -92,7 +92,7 @@ PLUG_PIN1_X = {"J2": 1.44, "J3": 24.30, "J4": 47.16}
 #: 0.9” centers for direct connection to a host".
 HOST_PITCH = 22.86
 PLUG_END_X = {ref: round(x0 + 2.54 * 5, 2) for ref, x0 in PLUG_PIN1_X.items()}
-HOLES = {"H1": (4.15, 25.81), "H2": (62.15, 25.81)}
+HOLES = {"H1": (4.19, 25.76), "H2": (62.19, 25.76)}
 #: The routing grid: column c at x' 1.44 + 1.27 c, row r at y' 5.40 + 1.27 r.
 GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: The parts the schematic adds, each its footprint origin in the tab
@@ -104,7 +104,7 @@ PLACED = {
     "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
     "U1": (24.30, 17.465, 0),
     "R1": (31.095, 20.64, 180), "R2": (31.095, 18.10, 180), "R3": (31.095, 15.56, 180),
-    "JP4": (20.49, 13.02, -90),
+    "JP4": (20.49, 11.75, -90),
 }
 BACK = ("J1", "U1", "R1", "R2", "R3")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
@@ -135,7 +135,7 @@ SILK = "RPi Pmod adapter v0"
 #: What each socket hole's label says, from the pin map on its own: the
 #: Tiny Tapeout signal and the BCM GPIO, or the rail.
 SIGNAL = {"ui_in": "ui", "uo_out": "uo", "uio": "io"}
-SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.28, 27.04), (27.04, 24.50), 2.54
+SOCKET_PIN1, SOCKET_ROWS, PITCH = (57.32, 26.99), (26.99, 24.45), 2.54
 #: The label bands below the socket (even pins nearer), the plug label
 #: lines (pins 1-6 below their row, 7-12 above theirs), tab frame.
 BANDS = {0: 22.3, 1: 19.7}
@@ -143,7 +143,7 @@ PLUG_LINES = (1.08, 7.18)
 #: The VCC jumpers' x'; "VCC" above pin 1 and "3V3" below pin 2.
 JUMPERS = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.53, 0.78)
-JP4_X, JP4_LABEL_Y, JP4_PINS = 20.49, 15.25, ()
+JP4_X, JP4_LABEL_Y, JP4_PINS = 20.49, 13.98, ()
 FRONT_TEXTS = {"${GIT_DESCRIBE}": (57.0, 15.0)}
 #: The front's silk reads with the plug edge up, as a Tiny Tapeout
 #: demoboard's does with the plugs in its hosts: every front label is
@@ -158,7 +158,7 @@ PLUG_TITLE_SIZE, PLUG_BANK_SIZE = (2.3, 2.0), (1.4, 1.2)
 PLUG_BANK_BAND, PLUG_TITLE_BAND = (8.0, 9.9), (9.7, 13.0)
 FRAME_OUT = (1.2, 1.3)      # the frame's legs outside pad 1's column and pad 6's
 GND_BAR = (2.6, 1.55, 6.71)  # the bar behind a plug's GND pads: width, and its y' at each end
-BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (24.3, 11.0)}
+BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (25.2, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the items of the finding, joined by " | ", match.
 #: The silk drawn as the demoboard's is: the bar behind each plug's GND
@@ -589,10 +589,11 @@ def expected_segments(routes, fps, chain) -> list:
     boxes = pad_boxes(fps)
     out = []
     edge_of = lambda p: edge_distance(chain, p)  # noqa: E731
+    ends = copper.joints(routes["tracks"])
     for track in routes["tracks"]:
         net, side = track["net"], track["layer"]
         width = copper.width_of(net)
-        for piece in copper.pieces(track["points"], routes["vias"], boxes, net):
+        for piece in copper.pieces(track["points"], routes["vias"], boxes, net, ends.get(net, ())):
             points = copper.chamfer(piece,
                                     lambda a, b: copper.segment_clear(net, a, b, width, boxes, edge_of, side),
                                     copper.via_ends(piece, routes["vias"]))

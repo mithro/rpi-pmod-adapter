@@ -89,7 +89,7 @@ TT_TITLE = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
 JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.53, 0.78)   # turned half a turn, a capital's ink reaches 0.496 below its line and 0.424 above
 JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
-PLUG_REF_DX, PLUG_REF_Y = 2.1, 4.13
+PLUG_REF_DX, PLUG_REF_Y = -2.0, 8.3    # on the back above the plug's body, clear of the jumper beside it
 #: The write-protect jumper, on the front below the EEPROM, lying along
 #: routing row 5 (y' 11.75) between the frames of the Out and Bidir
 #: plugs' titles: pin 1 (WP) at x' 20.49, pin 2 (GND) to its left;
@@ -127,13 +127,16 @@ DESCRIBE = ("${GIT_DESCRIBE}", 57.0, 15.0, 0, "left", SMALL, "F")   # turned wit
 #: there ("v0.0-123-g0123abc-dirty", 0.69 a character), and the router
 #: keeps vias out from under the whole of it.
 DESCRIBE_ROOM = 17.0
+#: References drawn on the front though the part is on the back: the
+#: jumpers', beside the names of their pins.
+FRONT_REFS = ("JP1", "JP2", "JP3", "JP4")
 REF_AT = {"JP1": (JUMPER_X["JP1"] + JUMPER_REF_DX, JUMPER_REF_Y, 270, SMALL),
           "JP2": (JUMPER_X["JP2"] + JUMPER_REF_DX, JUMPER_REF_Y, 270, SMALL),
           "JP3": (JUMPER_X["JP3"] + JUMPER_REF_DX, JUMPER_REF_Y, 270, SMALL),
           "JP4": (JP4_REF_AT[0], JP4_REF_AT[1], 180, SMALL),
-          "J2": (PLUG_X[0] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
-          "J3": (PLUG_X[1] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
-          "J4": (PLUG_X[2] + PLUG_REF_DX, PLUG_REF_Y, 90, SMALL),
+          "J2": (PLUG_X[0] + PLUG_REF_DX, PLUG_REF_Y, 0, SMALL),
+          "J3": (PLUG_X[1] + PLUG_REF_DX, PLUG_REF_Y, 0, SMALL),
+          "J4": (PLUG_X[2] + PLUG_REF_DX, PLUG_REF_Y, 0, SMALL),
           "U1": (24.3, 17.465, 0, SMALL)}
 #: The holes' references would sit over the edge and say nothing; the
 #: cluster's passives have no room for theirs at a legible size (the
@@ -144,7 +147,7 @@ LEGEND_Y = (19.3, 20.6, 21.9)   # "pins 1-39", "G = GPIO", "pins 2-40"
 #: The title on the back right of the EEPROM cluster, and the EEPROM
 #: named on the back under it, below the write-protect jumper's pads.
 TITLE = ("RPi Pmod adapter v0", 44.0, 15.0, 0, "B")
-EEPROM_LABEL = ("ID EEPROM", 25.2, 11.0, 0, "B")
+EEPROM_LABEL = ("ID EEPROM", 26.0, 11.0, 0, "B")
 
 TITLE_SIZE, TITLE_STROKE = 1.0, 0.15
 PLUG_TITLE_SIZE = 0.8   # at 0.9 the Out Pmod's title reaches the EEPROM's pads

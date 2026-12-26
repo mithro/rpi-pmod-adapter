@@ -134,9 +134,9 @@ PLACE = {
     # edge, on the routing grid (see route_pcb.py: x' 1.44 +
     # 1.27 c, y' 5.40 + 1.27 r), three columns after the field so the
     # courtyards clear, out of the channel between the socket and the plugs.
-    "JP1": Placement(GX(13), GY(0), 0),
-    "JP2": Placement(GX(31), GY(0), 0),
-    "JP3": Placement(GX(49), GY(0), 0),
+    "JP1": Placement(GX(13), GY(0), 180, flip=True),
+    "JP2": Placement(GX(31), GY(0), 180, flip=True),
+    "JP3": Placement(GX(49), GY(0), 180, flip=True),
     # The ID EEPROM on the back below the socket's body, under the ID
     # pins (27 and 28, column 18), its pins along the columns and on
     # routing rows 8 to 11: 1-4 (GND) at column 16, under the socket's
@@ -155,7 +155,7 @@ PLACE = {
     "R1": Placement(GX(24) - R_PAD, GY(12), 180, flip=True),
     "R2": Placement(GX(24) - R_PAD, GY(10), 180, flip=True),
     "R3": Placement(GX(24) - R_PAD, GY(8), 180, flip=True),
-    "JP4": Placement(GX(15), GY(5), -90),
+    "JP4": Placement(GX(15), GY(5), 90, flip=True),    # flipped, a quarter turn the other way puts pin 2 on the same side
 }
 
 
@@ -284,6 +284,11 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
         ref.SetTextSize(pcbnew.VECTOR2I_MM(size, size))
         ref.SetTextThickness(pcbnew.FromMM(labels.SMALL_STROKE if size <= labels.SMALL else labels.TITLE_STROKE))
         ref.SetKeepUpright(False)             # or KiCad turns a text set half a turn back
+        if part.ref in labels.FRONT_REFS:
+            # A jumper is fitted under the board and set from above,
+            # where its pins are named: its reference stays with them.
+            ref.SetLayer(pcbnew.F_SilkS)
+            ref.SetMirrored(False)
         ref.SetTextAngleDegrees(angle)        # absolute, not the footprint's
     if part.ref in labels.HIDDEN_REFS:
         # The holes' references would sit over the edge and say nothing

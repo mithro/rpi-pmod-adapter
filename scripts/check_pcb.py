@@ -102,12 +102,12 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: socket's body, its pull-ups right of it, and WP's jumper on the
 #: front below them, between two plugs' titles.
 PLACED = {
-    "JP1": (17.95, 5.40, 0), "JP2": (40.81, 5.40, 0), "JP3": (63.67, 5.40, 0),
+    "JP1": (17.95, 5.40, 180), "JP2": (40.81, 5.40, 180), "JP3": (63.67, 5.40, 180),
     "U1": (24.30, 17.465, 0),
     "R1": (31.095, 20.64, 180), "R2": (31.095, 18.10, 180), "R3": (31.095, 15.56, 180),
-    "JP4": (20.49, 11.75, -90),
+    "JP4": (20.49, 11.75, 90),
 }
-BACK = ("J1", "U1", "R1", "R2", "R3")
+BACK = ("J1", "U1", "R1", "R2", "R3", "JP1", "JP2", "JP3", "JP4")
 #: Where the EEPROM cluster sits: under the socket's middle, from above
 #: the plugs' courtyards to the socket's body on the back and the pads
 #: on the front.
@@ -159,7 +159,7 @@ PLUG_TITLE_SIZE, PLUG_BANK_SIZE = (2.3, 2.0), (1.4, 1.2)
 PLUG_BANK_BAND, PLUG_TITLE_BAND = (8.0, 9.9), (9.7, 13.0)
 FRAME_OUT = (0.9, 1.3)      # the frame's legs outside pad 1's column and pad 6's
 GND_BAR = (2.6, 1.55, 6.71)  # the bar behind a plug's GND pads: width, and its y' at each end
-BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (25.2, 11.0)}
+BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (26.0, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the items of the finding, joined by " | ", match.
 #: The silk drawn as the demoboard's is: the bar behind each plug's GND
@@ -535,7 +535,7 @@ def test_parts(fps, parts, nets):
 #: The angle of each reference the layout places: the jumpers' upright
 #: beside their vertical bodies, the rest along the board; those on the
 #: front turned half a turn with the rest of the front's silk.
-REF_ANGLES = {"JP1": 270, "JP2": 270, "JP3": 270, "JP4": 180, "U1": 0, "J2": 90, "J3": 90, "J4": 90}
+REF_ANGLES = {"JP1": 270, "JP2": 270, "JP3": 270, "JP4": 180, "U1": 0, "J2": 0, "J3": 0, "J4": 0}
 
 
 def test_references(board, fps):

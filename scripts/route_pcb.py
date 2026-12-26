@@ -159,8 +159,10 @@ def gy(r: int) -> float:
 #: along row -3 itself, where it would be 0.11 mm from another in the
 #: lane.  Column 45, past
 #: the socket's pin-1 end, at x' 58.69 from row POWER_COL_FROM up: the
-#: one line that clears both pin 2 (1.41 mm) and the mounting hole's
-#: land, by which 3V3 leaves pin 1 round the end of the socket.  Where
+#: one line that clears both pin 2 (1.41 mm; the 5V pins have no pad on
+#: the back, make_pcb.NO_BACK_PAD, so it is the pin's bare hole the
+#: track passes) and the mounting hole's land, by which 3V3 leaves
+#: pin 1 round the end of the socket.  Where
 #: the column changes x a power track may not run straight on (it would
 #: be drawn 5 degrees off): it turns above.
 POWER_LANE = -4

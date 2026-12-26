@@ -77,6 +77,7 @@ scripts/kicad10.sh -- pcb export drill --excellon-separate-th --generate-map --m
 | Signal tracks  | 0.25 mm                                                                                       |
 | Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), one width from end to end                        |
 | Vias           | 0.8 mm on a 0.4 mm drill                                                                      |
+| 5V pins        | no pad on the back (pins 2 and 4 join nothing): 3V3 from pin 1 passes pin 2's bare hole        |
 | Clearance      | 0.2 mm copper to copper, 0.5 mm copper to edge                                                |
 | Mounting holes | 2.75 mm, unplated, on the Pi's two holes beside the header, with the HAT's 6.2 mm keep-out round each for a standoff |
 

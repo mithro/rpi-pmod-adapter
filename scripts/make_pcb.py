@@ -293,6 +293,10 @@ def add_part(board: pcbnew.BOARD, part: Part, nets: dict[str, pcbnew.NETINFO_ITE
         net = part.nets.get(pad.GetNumber())
         if net is not None:
             pad.SetNet(nets[net])
+        if (part.ref, pad.GetNumber()) in NO_BACK_PAD:
+            layers = pad.GetLayerSet()
+            layers.RemoveLayer(pcbnew.B_Cu)
+            pad.SetLayerSet(layers)
     # By index: iterating the vector hands out copies, and the edit is lost.
     models = fp.Models()
     for i in range(len(models)):
@@ -363,6 +367,13 @@ def add_plug_frame(board: pcbnew.BOARD, title: pcbnew.PCB_TEXT, leg1_x: float) -
         s.SetWidth(stroke if s is not bar else 0)
         board.Add(s)
 
+
+#: Pads with no copper on the back.  The socket's two 5V pins join
+#: nothing and are soldered on the front, where the socket's pins come
+#: through; without their back pads the 3V3 that leaves pin 1 round the
+#: socket's end has pin 2's bare hole beside it, 0.67 mm away, and no
+#: 5V copper.
+NO_BACK_PAD = {("J1", "2"), ("J1", "4")}
 
 def add_labels(board: pcbnew.BOARD) -> None:
     """The silk, from labels.py: every hole and pad named, the rails

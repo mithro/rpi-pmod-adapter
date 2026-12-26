@@ -434,6 +434,77 @@ def add_labels(board: pcbnew.BOARD) -> None:
             board.Add(box)
 
 
+def merge_plug_silk(board: pcbnew.BOARD) -> None:
+    """Each plug's title, frame and filled corner made one piece of silk,
+    and each GND bar one with the two GND labels it joins, cut back
+    round the GND pads.  Drawn apart, as add_labels and add_plug_frame
+    leave them, KiCad's DRC reports every place two of them touch and
+    every pad a bar lies over.  A knocked-out text becomes its block
+    with the letters cut out of it; the silk inside a letter (an O's
+    middle) is a piece of its own, a stroke's width from the block, so
+    the bars' GND labels are drawn with a stroke of the silk clearance
+    and not the thinner one of the other labels."""
+    err = pcbnew.FromMM(0.002)
+    silk = pcbnew.F_SilkS
+
+    def poly_of(item):
+        out = pcbnew.SHAPE_POLY_SET()
+        if isinstance(item, pcbnew.PCB_TEXT):
+            item.TransformTextToPolySet(out, 0, err, pcbnew.ERROR_INSIDE)
+        else:
+            item.TransformShapeToPolygon(out, silk, 0, err, pcbnew.ERROR_INSIDE)
+        return out
+
+    def add(poly):
+        # One outline a shape: the board file keeps a polygon's first
+        # outline only.  Fractured, an outline carries its holes.
+        poly.Simplify()
+        poly.Fracture()
+        for i in range(poly.OutlineCount()):
+            chain = poly.Outline(i)
+            shape = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_POLY)
+            shape.SetPolyPoints([chain.CPoint(j) for j in range(chain.PointCount())])
+            shape.SetFilled(True)
+            shape.SetWidth(0)
+            shape.SetLayer(silk)
+            board.Add(shape)
+
+    drawings = [d for d in board.GetDrawings() if d.GetLayer() == silk]
+    texts = [d for d in drawings if isinstance(d, pcbnew.PCB_TEXT)]
+    shapes = [d for d in drawings if isinstance(d, pcbnew.PCB_SHAPE)]
+    bars = [d for d in shapes if d.GetShape() == pcbnew.SHAPE_T_RECT and d.IsSolidFill()]
+    frames = [d for d in shapes if d.GetShape() != pcbnew.SHAPE_T_RECT]
+    pads = [pad for fp in board.Footprints() for pad in fp.Pads()]
+    titles = [t for t in texts if t.IsKnockout() and t.GetText() in labels.TT_TITLE.values()]
+    polys = [poly_of(t) for t in titles]
+    for shape in frames:
+        # A frame's piece belongs to the title it is nearest along the board.
+        x = shape.GetBoundingBox().Centre().x
+        i = min(range(len(titles)), key=lambda k: abs(knockout_block(titles[k]).Centre().x - x))
+        polys[i].BooleanAdd(poly_of(shape))
+        board.Remove(shape)
+    for title, poly in zip(titles, polys):
+        board.Remove(title)
+        add(poly)
+    for bar in bars:
+        poly = poly_of(bar)
+        box = bar.GetBoundingBox()
+        for pad in pads:
+            if box.Contains(pad.GetPosition()):
+                hole = pcbnew.SHAPE_POLY_SET()
+                pad.TransformShapeToPolygon(hole, pcbnew.F_Cu, pcbnew.FromMM(labels.GND_BAR_PAD_GAP)
+                                            + pad.GetSolderMaskExpansion(pcbnew.F_Mask), err, pcbnew.ERROR_OUTSIDE)
+                poly.BooleanSubtract(hole)
+        joined = [t for t in texts if t.GetText() == "GND" and t.IsKnockout() and box.Intersects(knockout_block(t))]
+        if len(joined) != 2:
+            raise SystemExit(f"a GND bar joins {len(joined)} GND labels, not 2")
+        for label in joined:
+            label.SetTextThickness(pcbnew.FromMM(labels.GND_BAR_LABEL_STROKE))
+            poly.BooleanAdd(poly_of(label))
+            board.Remove(label)
+        board.Remove(bar)
+        add(poly)
+
 def tab(pos: pcbnew.VECTOR2I) -> tuple[float, float]:
     """KiCad's nanometres back to the tab frame."""
     return (round(pcbnew.ToMM(pos.x) - FX, 3), round(FY - pcbnew.ToMM(pos.y), 3))
@@ -613,6 +684,7 @@ def build(netlist: Path, pcb: Path, pads: Path, routes: Path, pads_only: bool = 
                                     json.loads(pads.read_text())["silk"])
         routed = f", {segments} track segments, {vias} vias"
 
+    merge_plug_silk(board)      # after the router's list of the silk, which is of the labels as texts
     pcbnew.SaveBoard(str(pcb), board)
     # The local settings (open layers, last view) are the user's, not the
     # board's.

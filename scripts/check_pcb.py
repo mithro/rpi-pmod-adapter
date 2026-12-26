@@ -31,8 +31,8 @@ equal to a fresh one; the project's silk clearance rules still in place
 (min_silk_clearance and rpi-pmod-adapter.kicad_dru: silk clear of the
 pads, the vias, the edge and other silk); and KiCad's DRC report with
 0 parity issues and no finding but the connections the Pi makes, every
-other one routed, and the silk findings the demoboard-style titles are
-drawn with (DRC_ACCEPTED), each kind as many times as the drawing has.
+other one routed, and what it says of the 5V pins' missing back pads
+(DRC_ACCEPTED), each kind as many times as the board has it.
 
 Run: scripts/kicad10.sh pcb-check
      (which writes tmp/drc.txt, tmp/netlist.net and tmp/regen.kicad_pcb first)
@@ -158,20 +158,12 @@ PLUG_TITLES = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
 PLUG_TITLE_SIZE, PLUG_BANK_SIZE = (2.3, 2.0), (1.4, 1.2)
 PLUG_BANK_BAND, PLUG_TITLE_BAND = (8.0, 9.9), (9.7, 13.0)
 FRAME_OUT = (0.9, 1.3)      # the frame's legs outside pad 1's column and pad 6's
+FRAME_LEGS = (8.1, 6.6)     # where the legs end: pad 1's, above its row's labels, and pad 6's
 GND_BAR = (2.6, 1.55, 6.71)  # the bar behind a plug's GND pads: width, and its y' at each end
 BACK_TEXTS = {SILK: (44.0, 15.0), "ID EEPROM": (26.0, 11.0)}
 #: DRC findings the board accepts, each kind only when every item line of
 #: the items of the finding, joined by " | ", match.
-#: The silk drawn as the demoboard's is: the bar behind each plug's GND
-#: pads lies over them and joins their two GND labels, and a plug's
-#: title block touches the frame and the filled corner it stands in.
-_TITLE = r"PCB text '(INPUT|BIDIR|OUTPUT)' on F\.Silkscreen"
-_FRAME = r"(Arc|Segment|Polygon) on F\.Silkscreen"
 DRC_ACCEPTED: dict[str, re.Pattern] = {
-    "silk_over_copper": re.compile(r"^(Rectangle on F\.Silkscreen \| PTH pad (5|11) \[GND\] of J[234])$"),
-    "silk_overlap": re.compile(rf"^({_TITLE} \| {_FRAME}|{_FRAME} \| {_TITLE}"
-                               r"|PCB text 'GND' on F\.Silkscreen \| Rectangle on F\.Silkscreen"
-                               r"|Rectangle on F\.Silkscreen \| PCB text 'GND' on F\.Silkscreen)$"),
     # The socket's two 5V pins have no pad on the back (make_pcb.py's
     # NO_BACK_PAD), which KiCad calls questionable, on the back and on
     # the inner layers the board has none of, and a footprint unlike
@@ -179,11 +171,8 @@ DRC_ACCEPTED: dict[str, re.Pattern] = {
     "padstack": re.compile(r"^PTH pad (2|4) \[unconnected-\(J1-5V-Pad\1\)\] of J1$"),
     "lib_footprint_mismatch": re.compile(r"^Footprint J1$"),
 }
-#: How many of each the drawing has, no more and no fewer: a bar over
-#: each plug's two GND pads; each bar against its two GND labels, and
-#: each title block against its frame's side, its corner's fill and the
-#: arc round it (the longest block, OUTPUT, reaches the far arc too).
-DRC_ACCEPTED_COUNT = {"silk_over_copper": 6, "silk_overlap": 16, "padstack": 4, "lib_footprint_mismatch": 1}
+#: How many of each, no more and no fewer.
+DRC_ACCEPTED_COUNT = {"padstack": 4, "lib_footprint_mismatch": 1}
 #: The silk's clearance, mm: from every pad, the edge and other silk
 #: (the project's min_silk_clearance and the rule file's pad rule), and
 #: a via's from the silk's lettering (the rule file's via rule).  DRC enforces them;
@@ -845,6 +834,39 @@ def socket_label(pin: int) -> str:
     return f"{SIGNAL[plug.bank]}{plug.gpio.index(gpio)}"
 
 
+def test_plug_silk(board):
+    """The plugs' titles and GND bars, which make_pcb.py draws as filled
+    polygons, each one piece with what it touches: per plug one polygon
+    from the frame's one leg to the other and from the legs' ends to
+    the title block's far edge, and one as wide as the bar from below
+    the near row's GND label to above the far row's, its centre on the
+    GND pads' column; every other filled polygon the silk inside a
+    letter of one of those, and nothing else filled on the front."""
+    polys = []
+    for g in children(board, "gr_poly"):
+        if layer(g) != "F.SilkS":
+            fail(f"a polygon on {layer(g)}")
+        pts = [tab(*nums(xy)) for xy in children(child(g, "pts"), "xy")]
+        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+        polys.append((min(xs), min(ys), max(xs), max(ys)))
+    big = []
+    for x1 in PLUG_PIN1_X.values():
+        left, right = x1 - FRAME_OUT[0], x1 + 5 * PITCH + FRAME_OUT[1]
+        frames = [q for q in polys if abs(q[0] - left) < 0.1 and abs(q[2] - right) < 0.1]
+        if len(frames) != 1 or not (PLUG_TITLE_BAND[0] < frames[0][3] < PLUG_TITLE_BAND[1]
+                                    and abs(frames[0][1] - FRAME_LEGS[1]) < 0.1):
+            fail(f"the plug at x' {x1}: its title and frame are {frames}, not one piece from x' {left} to {right}")
+        gnd_x = x1 + 4 * PITCH
+        bars = [q for q in polys if abs((q[0] + q[2]) / 2 - gnd_x) < 0.05 and q[1] < GND_BAR[1] and q[3] > GND_BAR[2]]
+        if len(bars) != 1 or not (GND_BAR[0] - 0.01 < bars[0][2] - bars[0][0] < GND_BAR[0] + 0.3
+                                  and bars[0][1] > 0.15 and bars[0][3] < PLUG_BANK_BAND[0]):
+            fail(f"the plug at x' {x1}: the bar behind its GND pads is {bars}")
+        big += frames + bars
+    for q in polys:
+        if q not in big and not any(b[0] < q[0] and b[1] < q[1] and q[2] < b[2] and q[3] < b[3] for b in big):
+            fail(f"a filled polygon on the front silk at {_k(q[:2])}..{_k(q[2:])} is part of no plug's title or bar")
+
+
 def test_labels(board):
     """Every socket hole and plug pad named on the front silk, at its own
     column, the socket's in the band for its row and the plug's on the
@@ -858,12 +880,9 @@ def test_labels(board):
     rects = [(tab(*nums(child(r, "start"))), tab(*nums(child(r, "end"))), filled(r)) for r in children(board, "gr_rect")
              if layer(r) == "F.SilkS"]
     boxes = [(a, b) for a, b, f in rects if not f]
-    bars = sorted((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])) for a, b, f in rects if f)
-    want_bars = sorted((x1 + 4 * PITCH - GND_BAR[0] / 2, GND_BAR[1], x1 + 4 * PITCH + GND_BAR[0] / 2, GND_BAR[2])
-                       for x1 in PLUG_PIN1_X.values())
-    if len(bars) != len(want_bars) or any(max(abs(g - w) for g, w in zip(got, want)) > TOL
-                                          for got, want in zip(bars, want_bars)):
-        fail(f"the bars behind the plugs' GND pads are {bars}, not {want_bars}")
+    if any(f for _, _, f in rects):
+        fail("a filled rectangle on the front silk: the GND bars are polygons, one piece with their labels")
+    test_plug_silk(board)
     for r in children(board, "gr_rect"):
         if layer(r) != "F.SilkS":
             fail(f"a rectangle on {layer(r)}")
@@ -921,22 +940,23 @@ def test_labels(board):
     for plug, x1 in zip(pinmap.PLUGS, (PLUG_PIN1_X[p.ref] for p in pinmap.PLUGS)):
         for pin in range(1, 13):
             x = x1 + PITCH * ((pin - 1) % 6)
-            label = ("GND" if pin in pinmap.PMOD_GND else "VCC" if pin in pinmap.PMOD_VCC
-                     else f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}")
+            if pin in pinmap.PMOD_GND:
+                continue        # one piece with the bar behind the pads: test_plug_silk
+            label = "VCC" if pin in pinmap.PMOD_VCC else f"G{plug.gpio[pinmap.PMOD_PIN.index(pin)]}"
             expect(label, x, PLUG_LINES[0 if pin <= 6 else 1], rail=silk.rail_kind(label))
-        # The title and the bank's name, set by their ink: each once,
-        # its size and kind, turned with the front, between the frame's
-        # legs and in its band.
-        for label, size, band, knocked in ((PLUG_TITLES[plug.bank], PLUG_TITLE_SIZE, PLUG_TITLE_BAND, True),
-                                           (plug.bank, PLUG_BANK_SIZE, PLUG_BANK_BAND, False)):
-            hits = [p for p in texts.get(label, []) if p[4] == size]
-            if len(hits) != 1:
-                fail(f"{plug.ref}'s {label!r}: {texts.get(label, [])}")
-            px, py, angle, side, _, knockout, around = hits[0]
-            if (side, angle % 360, knockout, around) != ("F", FRONT_TURN, knocked, 0):
-                fail(f"{plug.ref}'s {label!r} is on {side} at {angle} deg, knocked out {knockout}, {around} boxes")
-            if not (x1 - FRAME_OUT[0] < px < x1 + 5 * PITCH + FRAME_OUT[1] and band[0] < py < band[1]):
-                fail(f"{plug.ref}'s {label!r} is at {_k((px, py))}, outside its frame")
+        # The bank's name, set by its ink: once, its size, turned with
+        # the front, between the frame's legs and in its band.  The
+        # title is one piece with its frame: test_plug_silk.
+        if PLUG_TITLES[plug.bank] in texts:
+            fail(f"{plug.ref}'s title {PLUG_TITLES[plug.bank]!r} is a text, not one piece with its frame")
+        hits = [p for p in texts.get(plug.bank, []) if p[4] == PLUG_BANK_SIZE]
+        if len(hits) != 1:
+            fail(f"{plug.ref}'s {plug.bank!r}: {texts.get(plug.bank, [])}")
+        px, py, angle, side, _, knockout, around = hits[0]
+        if (side, angle % 360, knockout, around) != ("F", FRONT_TURN, False, 0):
+            fail(f"{plug.ref}'s {plug.bank!r} is on {side} at {angle} deg, knocked out {knockout}, {around} boxes")
+        if not (x1 - FRAME_OUT[0] < px < x1 + 5 * PITCH + FRAME_OUT[1] and PLUG_BANK_BAND[0] < py < PLUG_BANK_BAND[1]):
+            fail(f"{plug.ref}'s {plug.bank!r} is at {_k((px, py))}, outside its frame")
         jx = JUMPERS[plug.jumper]
         expect("VCC", jx, JUMPER_LABEL_Y[0])      # a jumper's labels stay plain
         expect("3V3", jx, JUMPER_LABEL_Y[1])

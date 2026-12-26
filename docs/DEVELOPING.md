@@ -103,9 +103,10 @@ The labels are laid out by `scripts/labels.py`.
 - `G16` at a plug pad means Pi GPIO 16; the labels sit beside each row of
   pads.
 - A solid bar behind each plug's two GND pads joins their `GND` labels,
-  as the demoboard marks its ports' GND pins.  DRC reports the bar over
-  the pads and the title blocks against their frames; `check_pcb.py`
-  accepts those findings by the kind of the items and by their number.
+  as the demoboard marks its ports' GND pins.  The bar and its two
+  labels are one polygon, cut back round the pads, and a title, its
+  frame and the filled corner are another, so DRC has no silk finding:
+  drawn apart, it reports every place two of them touch.
 - By the socket are two bands of upright text, one per socket row: the
   nearer band names the even pins (2 to 40) and the farther the odd
   (1 to 39), as the legend at the end says.

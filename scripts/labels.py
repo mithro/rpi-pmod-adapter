@@ -75,6 +75,11 @@ FRAME_BLOCK_IN, FRAME_NAME_IN = 0.9, 0.4    # the block's end and the name's, in
 PLUG_TITLE_BOX, PLUG_TITLE_STROKE = (2.3, 2.0), 0.4
 PLUG_BANK_SIZE, PLUG_BANK_STROKE = (1.4, 1.2), 0.28
 GND_BAR_WIDTH = 2.6
+#: The bar stays this far from the opening in the mask round each GND
+#: pad (the project's rule asks 0.15), and the two GND labels it joins
+#: are drawn with this stroke: the silk clearance, which the silk
+#: inside the D then keeps from the block round it.
+GND_BAR_PAD_GAP, GND_BAR_LABEL_STROKE = 0.16, 0.16
 GND_BAR_Y = (1.55, 6.71)             # into each GND label's block (they reach 1.63 and 6.63) so the three are one
 TT_TITLE = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
 #: The VCC jumpers stand in the plug rows at x' here, right of each plug:

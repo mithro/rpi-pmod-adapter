@@ -1,13 +1,14 @@
 (footprint "MountingHole_2.75mm_M2.5_Land6.2"
-(version 20260206)
-(generator "pcbnew")
-(generator_version "10.0")
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
 	(layer "F.Cu")
 	(descr "Mounting hole 2.75 mm for M2.5, unplated, no annular ring, on a Raspberry Pi's MT3 or MT4; the courtyard is the HAT specification's 6.2 mm land, for the standoff")
 	(tags "mountinghole M2.5 Raspberry Pi HAT")
 	(property "Reference" "REF**"
 		(at 0 -3.9 0)
 		(layer "F.Fab")
+		(uuid "7f65c74d-1b6a-4776-a8fb-4fd8574a5a1f")
 		(effects
 			(font
 				(size 1 1)
@@ -19,6 +20,7 @@
 		(at 0 3.9 0)
 		(layer "F.Fab")
 		(hide yes)
+		(uuid "b60943f1-764a-48ae-b06b-65781a91a1b3")
 		(effects
 			(font
 				(size 1 1)
@@ -30,6 +32,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
+		(uuid "cdab7b82-6a01-43ae-b7fb-07df67b7dc88")
 		(effects
 			(font
 				(size 1 1)
@@ -41,6 +44,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
+		(uuid "c7eb673d-1608-4d55-ae38-31767d12880d")
 		(effects
 			(font
 				(size 1 1)
@@ -59,12 +63,59 @@
 		)
 		(fill no)
 		(layer "F.CrtYd")
+		(uuid "30ee4013-732c-4d6f-9898-4383c15a799d")
 	)
 	(pad "" np_thru_hole circle
 		(at 0 0)
 		(size 2.75 2.75)
 		(drill 2.75)
 		(layers "*.Cu" "*.Mask")
+		(uuid "6685c347-2732-4663-a62a-e60bcc3c4383")
+	)
+	(zone
+		(layers "F.Cu" "B.Cu")
+		(uuid "d5541f46-7994-4829-97dc-bd83a7c9772b")
+		(name "standoff land")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(keepout
+			(tracks not_allowed)
+			(vias not_allowed)
+			(pads allowed)
+			(copperpour not_allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+			(island_removal_mode 0)
+		)
+		(polygon
+			(pts
+				(xy 3.1 0) (xy 3.088204 0.270183) (xy 3.052904 0.538309) (xy 2.99437 0.802339) (xy 2.913047 1.060262)
+				(xy 2.809554 1.310117) (xy 2.684679 1.55) (xy 2.539371 1.778087) (xy 2.374738 1.992642) (xy 2.192031 2.192031)
+				(xy 1.992642 2.374738) (xy 1.778087 2.539371) (xy 1.55 2.684679) (xy 1.310117 2.809554) (xy 1.060262 2.913047)
+				(xy 0.802339 2.99437) (xy 0.538309 3.052904) (xy 0.270183 3.088204) (xy 0 3.1) (xy -0.270183 3.088204)
+				(xy -0.538309 3.052904) (xy -0.802339 2.99437) (xy -1.060262 2.913047) (xy -1.310117 2.809554) (xy -1.55 2.684679)
+				(xy -1.778087 2.539371) (xy -1.992642 2.374738) (xy -2.192031 2.192031) (xy -2.374738 1.992642)
+				(xy -2.539371 1.778087) (xy -2.684679 1.55) (xy -2.809554 1.310117) (xy -2.913047 1.060262) (xy -2.99437 0.802339)
+				(xy -3.052904 0.538309) (xy -3.088204 0.270183) (xy -3.1 0) (xy -3.088204 -0.270183) (xy -3.052904 -0.538309)
+				(xy -2.99437 -0.802339) (xy -2.913047 -1.060262) (xy -2.809554 -1.310117) (xy -2.684679 -1.55) (xy -2.539371 -1.778087)
+				(xy -2.374738 -1.992642) (xy -2.192031 -2.192031) (xy -1.992642 -2.374738) (xy -1.778087 -2.539371)
+				(xy -1.55 -2.684679) (xy -1.310117 -2.809554) (xy -1.060262 -2.913047) (xy -0.802339 -2.99437) (xy -0.538309 -3.052904)
+				(xy -0.270183 -3.088204) (xy 0 -3.1) (xy 0.270183 -3.088204) (xy 0.538309 -3.052904) (xy 0.802339 -2.99437)
+				(xy 1.060262 -2.913047) (xy 1.310117 -2.809554) (xy 1.55 -2.684679) (xy 1.778087 -2.539371) (xy 1.992642 -2.374738)
+				(xy 2.192031 -2.192031) (xy 2.374738 -1.992642) (xy 2.539371 -1.778087) (xy 2.684679 -1.55) (xy 2.809554 -1.310117)
+				(xy 2.913047 -1.060262) (xy 2.99437 -0.802339) (xy 3.052904 -0.538309) (xy 3.088204 -0.270183)
+			)
+		)
 	)
 	(embedded_fonts no)
 )

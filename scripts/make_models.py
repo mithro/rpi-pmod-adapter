@@ -48,9 +48,9 @@ RUBBER = cq.Color(0.15, 0.15, 0.15)
 ADAPTER_UNDER = 11.04
 ADAPTER_THICK = 1.6
 PI_TOP_Z = -(ADAPTER_UNDER + ADAPTER_THICK)
-#: The Pi's frame to the adapter's: x' = 65.65 - x, y' = 78.31 - y (pin 1
-#: at (8.37, 51.27) lands on the socket's pin 1 at (57.28, 27.04)).
-PI_ROT_ORIGIN = (65.65, 78.31)
+#: The Pi's frame to the adapter's: x' = 65.69 - x, y' = 78.26 - y (pin 1
+#: at (8.37, 51.27) lands on the socket's pin 1 at (57.32, 26.99)).
+PI_ROT_ORIGIN = (65.69, 78.26)
 PI_THICK = 1.41
 #: The Arty's top face above the Pi's, from the host rows (4.53, 7.07)
 #: meeting the plug rows (7.23, 9.77).

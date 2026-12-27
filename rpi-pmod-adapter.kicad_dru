@@ -1,0 +1,13 @@
+(version 1)
+
+# The silk, at least 0.15 mm from every pad's opening in the mask (the
+# project's own silk clearance covers silk to silk and silk to the edge).
+(rule "silk clear of pads"
+  (constraint silk_clearance (min 0.15mm))
+  (condition "A.Type == 'Pad' || B.Type == 'Pad'"))
+
+# No lettering over a via: tented, it still leaves a dimple that breaks
+# a letter.  Outlines may cross one.
+(rule "lettering clear of vias"
+  (constraint silk_clearance (min 0.1mm))
+  (condition "(A.Type == 'Via' && B.Type == '*Text') || (B.Type == 'Via' && A.Type == '*Text')"))

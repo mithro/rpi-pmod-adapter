@@ -179,7 +179,7 @@ table.pinmat td.piorole.on{font-weight:600}
     pwr3:"3V3", pwr5:"5V (not connected)", gnd:"GND", rsv:"HAT ID EEPROM (not connected)"
   };
   var BLOCKS = [["uart0","UART0"],["uartb","UART3 on Pi 4 / UART2 on Pi 5"],["spis","SPI slave (BSC on Pi 4 / SPI4 on Pi 5)"]];
-  var PIO_ROLES = [["out","PIO OUT window (Pi drives a byte)"],["set","PIO SET pin"],["in","PIO IN window (Pi reads)"],["qspi","PIO QSPI data window"],["jmp","PIO JMP PIN (chip select)"],["wait","PIO WAIT PIN (clock)"]];
+  var PIO_ROLES = [["out","PIO OUT window, GPIO 14 to 27 (Pi drives the In bank)"],["set","PIO SET pin"],["in","PIO IN window (Pi reads)"],["qspi","PIO QSPI data window"],["jmp","PIO JMP PIN (chip select)"],["wait","PIO WAIT PIN (clock)"]];
   var HDR = {1:"3V3",2:"5V",3:2,4:"5V",5:3,6:"GND",7:4,8:14,9:"GND",10:15,11:17,12:18,13:27,14:"GND",15:22,16:23,17:"3V3",18:24,19:10,20:"GND",21:9,22:25,23:11,24:8,25:"GND",26:7,27:0,28:1,29:5,30:"GND",31:6,32:12,33:13,34:"GND",35:19,36:16,37:26,38:20,39:"GND",40:21};
   var PIN_OF={}; Object.keys(HDR).forEach(function(p){ if(typeof HDR[p]==="number") PIN_OF[HDR[p]]=+p; });
   // The map. pi4/pi5: [label, detail, servesTT]. pio: [role, isWindowRole].
@@ -196,22 +196,22 @@ table.pinmat td.piorole.on{font-weight:600}
     9:{type:"bd", bank:"uio", bit:2, pi4:["BSC_MISO","ALT3 slave",1], pi5:["SPI4_MISO","slave",1], pio:["QSPI window bit 0",1]},
     10:{type:"bd", bank:"uio", bit:1, pi4:["BSC_MOSI","ALT3 slave",1], pi5:["SPI4_MOSI","slave",1], pio:["QSPI window bit 1",1]},
     11:{type:"bc", bank:"uio", bit:3, pi4:["BSC_SCLK","ALT3 slave",1], pi5:["SPI4_SCLK","slave",1], pio:["WAIT PIN SCK",1]},
-    12:{type:"bd", bank:"uio", bit:4, pi4:["PWM0"], pi5:["PWM0[0]"], pio:["QSPI window bit 3",1]},
-    13:{type:"bd", bank:"uio", bit:5, pi4:["PWM1"], pi5:["PWM0[1]"], pio:["QSPI window bit 4",1]},
+    12:{type:"bd", bank:"uio", bit:5, pi4:["PWM0"], pi5:["PWM0[0]"], pio:["QSPI window bit 3",1]},
+    13:{type:"bd", bank:"uio", bit:4, pi4:["PWM1"], pi5:["PWM0[1]"], pio:["QSPI window bit 4",1]},
     14:{type:"in", bank:"ui_in", bit:3, pi4:["UART0_TX","ALT0",1], pi5:["UART0_TX","",1], pio:["OUT window bit 0",1]},
     15:{type:"out", bank:"uo_out", bit:4, pi4:["UART0_RX","ALT0",1], pi5:["UART0_RX","",1], pio:["IN window"]},
-    16:{type:"in", bank:"ui_in", bit:0, pi4:["CTS0"], pi5:["UART0_CTS"], pio:["OUT window bit 2",1]},
-    17:{type:"in", bank:"ui_in", bit:1, pi4:["RTS0"], pi5:["UART0_RTS"], pio:["OUT window bit 3",1]},
+    16:{type:"out", bank:"uo_out", bit:2, pi4:["CTS0"], pi5:["UART0_CTS"], pio:["IN window"]},
+    17:{type:"in", bank:"ui_in", bit:6, pi4:["RTS0"], pi5:["UART0_RTS"], pio:["OUT window bit 3",1]},
     18:{type:"in", bank:"ui_in", bit:2, pi4:["PCM_CLK"], pi5:["SPI1_CS0"], pio:["OUT window bit 4",1]},
-    19:{type:"in", bank:"ui_in", bit:4, pi4:["PCM_FS"], pi5:["SPI1_MISO"], pio:["OUT window bit 5",1]},
-    20:{type:"in", bank:"ui_in", bit:5, pi4:["PCM_DIN"], pi5:["SPI1_MOSI"], pio:["OUT window bit 6",1]},
-    21:{type:"in", bank:"ui_in", bit:6, pi4:["PCM_DOUT"], pi5:["SPI1_SCLK"], pio:["OUT window bit 7",1]},
-    22:{type:"out", bank:"uo_out", bit:1, pi4:["SD0_CLK"], pi5:["SDIO0_CLK"], pio:["IN window"]},
-    23:{type:"out", bank:"uo_out", bit:2, pi4:["SD0_CMD"], pi5:["SDIO0_CMD"], pio:["IN window"]},
-    24:{type:"out", bank:"uo_out", bit:3, pi4:["SD0_DAT0"], pi5:["SDIO0_DAT0"], pio:["IN window"]},
-    25:{type:"out", bank:"uo_out", bit:5, pi4:["SD0_DAT1"], pi5:["SDIO0_DAT1"], pio:["IN window"]},
-    26:{type:"out", bank:"uo_out", bit:6, pi4:["SD0_DAT2"], pi5:["SDIO0_DAT2"], pio:["IN window"]},
-    27:{type:"out", bank:"uo_out", bit:7, pi4:["SD0_DAT3"], pi5:["SDIO0_DAT3"], pio:["IN window"]}
+    19:{type:"out", bank:"uo_out", bit:7, pi4:["PCM_FS"], pi5:["SPI1_MISO"], pio:["IN window"]},
+    20:{type:"out", bank:"uo_out", bit:6, pi4:["PCM_DIN"], pi5:["SPI1_MOSI"], pio:["IN window"]},
+    21:{type:"out", bank:"uo_out", bit:5, pi4:["PCM_DOUT"], pi5:["SPI1_SCLK"], pio:["IN window"]},
+    22:{type:"in", bank:"ui_in", bit:4, pi4:["SD0_CLK"], pi5:["SDIO0_CLK"], pio:["OUT window bit 8",1]},
+    23:{type:"in", bank:"ui_in", bit:1, pi4:["SD0_CMD"], pi5:["SDIO0_CMD"], pio:["OUT window bit 9",1]},
+    24:{type:"in", bank:"ui_in", bit:0, pi4:["SD0_DAT0"], pi5:["SDIO0_DAT0"], pio:["OUT window bit 10",1]},
+    25:{type:"out", bank:"uo_out", bit:3, pi4:["SD0_DAT1"], pi5:["SDIO0_DAT1"], pio:["IN window"]},
+    26:{type:"out", bank:"uo_out", bit:1, pi4:["SD0_DAT2"], pi5:["SDIO0_DAT2"], pio:["IN window"]},
+    27:{type:"in", bank:"ui_in", bit:5, pi4:["SD0_DAT3"], pi5:["SDIO0_DAT3"], pio:["OUT window bit 13",1]}
   };
   var PLUG = {ui_in:"IN", uio:"BIDIR", uo_out:"OUT"};
   var PLUG_SHORT = {ui_in:"In", uio:"Bi", uo_out:"Out"};
@@ -387,9 +387,9 @@ table.pinmat td.piorole.on{font-weight:600}
     PIO_ROLES.forEach(function(b){ html+='<span><i class="sw" style="background:var(--pr-'+b[0]+'-bg);border-color:var(--pr-'+b[0]+')"></i>'+b[1]+'</span>'; });
     document.getElementById("legend").innerHTML=html;
   }
-  var PLUGS=[{name:"In Pmod",bank:"ui_in",flow:'TT <span class="d-l">\u2190</span> RPi'},
-             {name:"Out Pmod",bank:"uo_out",flow:'TT <span class="d-r">\u2192</span> RPi'},
-             {name:"Bidir Pmod",bank:"uio",flow:'TT <span class="d-b">\u2194</span> RPi'}];
+  var PLUGS=[{name:"Out Pmod",bank:"uo_out",flow:'TT <span class="d-r">\u2192</span> RPi'},
+             {name:"Bidir Pmod",bank:"uio",flow:'TT <span class="d-b">\u2194</span> RPi'},
+             {name:"In Pmod",bank:"ui_in",flow:'TT <span class="d-l">\u2190</span> RPi'}];
   var SHORT=["GPIO","Pin","TT","","Pi 4<small>block</small>","Pi 5<small>block</small>","Pi 5<small>PIO</small>"];
   var PINS=[1,2,3,4,7,8,9,10];
   var GPIO_OF={ui_in:{},uio:{},uo_out:{}};
@@ -457,11 +457,11 @@ table.pinmat td.piorole.on{font-weight:600}
   var DEVICES = [
     {name:"UART0", sigs:[["TXD (chip RX)","ui_in",3,1],["RXD (chip TX)","uo_out",4,1]], how:"<b>UART0</b> on both Pis: TX on GPIO14, RX on GPIO15."},
     {name:"UART1", sigs:[["TXD (chip RX)","ui_in",7,1],["RXD (chip TX)","uo_out",0,1]], how:"<b>UART</b> on both Pis: TX GPIO4, RX GPIO5 (Pi 4 UART3, Pi 5 UART2)."},
-    {name:"SPI Alt", sigs:[["CS","uo_out",4],["MOSI","uo_out",3],["MISO","ui_in",2],["SCK","uo_out",5]], how:"<b class=\"p\">PIO</b> slave: jmp pin 15, wait pin 25, in pin 24, out pin 18."},
-    {name:"Game Pad", sigs:[["LATCH","ui_in",4],["CLOCK","ui_in",5],["DATA","ui_in",6]], how:"<b class=\"p\">PIO</b> byte-out window 14&ndash;21, or plain GPIO."},
+    {name:"SPI Alt", sigs:[["CS","uo_out",4],["MOSI","uo_out",3],["MISO","ui_in",2],["SCK","uo_out",5]], how:"<b class=\"p\">PIO</b> slave: jmp pin 15, wait pin 21, in pin 25, out pin 18."},
+    {name:"Game Pad", sigs:[["LATCH","ui_in",4],["CLOCK","ui_in",5],["DATA","ui_in",6]], how:"<b class=\"p\">PIO</b> out window 14&ndash;27, or plain GPIO."},
     {name:"VGA", sigs:[["R1","uo_out",0],["G1","uo_out",1],["B1","uo_out",2],["vsync","uo_out",3],["R0","uo_out",4],["G0","uo_out",5],["B0","uo_out",6],["hsync","uo_out",7]], how:"<b class=\"p\">PIO</b> in window; a 25 MHz pixel stream is beyond what the RP1 PIO FIFO path can carry, so sync-level checks only."},
     {name:"UART2", sigs:[["(CTS)","uio",0,0,"l"],["TXD","uio",1,0,"r"],["RXD","uio",2,0,"l"],["(RTS)","uio",3,0,"r"]], how:"<b class=\"p\">PIO</b> UART (rp1-pio-uart). The Pi UART on 8&ndash;11 has TX on 8 and RX on 9, the wrong pins."},
-    {name:"UART3", sigs:[["(CTS)","uio",4,0,"l"],["TXD","uio",5,0,"r"],["RXD","uio",6,0,"l"],["(RTS)","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> UART. Pi RX could be GPIO13 (Pi 4 UART5, Pi 5 UART4) but no Pi TX lands on GPIO6."},
+    {name:"UART3", sigs:[["(CTS)","uio",4,0,"l"],["TXD","uio",5,0,"r"],["RXD","uio",6,0,"l"],["(RTS)","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> UART: no Pi hardware UART has its RX on GPIO12 or its TX on GPIO6."},
     {name:"SPI Top Row", sigs:[["CS","uio",0,1,"r"],["MOSI","uio",1,1,"r"],["MISO","uio",2,1,"l"],["SCK","uio",3,1,"r"]], how:"<b>SPI slave</b> on both Pis (Pi 4 BSC/SPI slave, Pi 5 SPI4)."},
     {name:"SPI Bot Row", sigs:[["CS","uio",4,0,"r"],["MOSI","uio",5,0,"r"],["MISO","uio",6,0,"l"],["SCK","uio",7,0,"r"]], how:"<b class=\"p\">PIO</b> slave inside the uio window 6&ndash;13."},
     {name:"Digilent pmodsf3", sigs:[["CS","uio",0,1,"r"],["MOSI","uio",1,1,"r"],["MISO","uio",2,1,"l"],["SCK","uio",3,1,"r"],["NC","uio",4,0,""],["RST","uio",5,0,"r"],["WP","uio",6,0,"r"],["HLD","uio",7,0,"r"]], how:"<b>SPI slave</b> on both Pis; RST, WP and HLD read as GPIO."},

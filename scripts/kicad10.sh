@@ -5,15 +5,17 @@
 #   scripts/kicad10.sh schematic      write rpi-pmod-adapter.kicad_sch from
 #                                     scripts/pinmap.py (scripts/make_schematic.py)
 #   scripts/kicad10.sh check          ERC, the netlist checked against the
-#                                     pin map, and the pin map against the
-#                                     docs; reports into tmp/; fails if any
-#                                     of them does
+#                                     pin map, the pin map against the
+#                                     docs, and the crossings page against
+#                                     the pin map; reports into tmp/; fails
+#                                     if any of them does
 #   scripts/kicad10.sh images         the schematic as SVG, into images/
 #   scripts/kicad10.sh pcb            write rpi-pmod-adapter.kicad_pcb from
 #                                     the schematic's netlist and routes.json
 #                                     (scripts/make_pcb.py); tmp/pads.json too
-#   scripts/kicad10.sh route [args]   solve routes.json from tmp/pads.json with
-#                                     CP-SAT (scripts/route_pcb.py, on the host;
+#   scripts/kicad10.sh route [args]   write tmp/pads.json afresh, solve
+#                                     routes.json from it with CP-SAT
+#                                     (scripts/route_pcb.py, on the host;
 #                                     --seconds N for the improvement search),
 #                                     then run pcb again
 #   scripts/kicad10.sh pcb-check      DRC with schematic parity, then
@@ -22,8 +24,17 @@
 #                                     into images/
 #   scripts/kicad10.sh assembly       3D renders of the board on a simplified
 #                                     Pi 4B and Arty A7, into images/
-#   scripts/kicad10.sh gerbers        Gerbers and Excellon drill files for a
-#                                     board house, into tmp/gerbers/
+#   scripts/kicad10.sh assembly-tt    3D renders of the board on a simplified
+#                                     Pi 4B, its plugs in the real Tiny
+#                                     Tapeout demoboard (fetched into tmp/),
+#                                     into images/
+#   scripts/kicad10.sh gerbers        Gerbers, Excellon drill files, bom.csv and
+#                                     positions.csv for a board house, into
+#                                     tmp/gerbers/
+#   scripts/kicad10.sh crossings [args]  docs/crossings.md and its diagrams
+#                                     (scripts/crossings.py, on the host;
+#                                     --check to compare, --solve to
+#                                     minimise every case afresh)
 #   scripts/kicad10.sh py <script>    a script under KiCad's Python
 #   scripts/kicad10.sh -- <args...>   any kicad-cli invocation
 #
@@ -61,6 +72,7 @@ case "${1:-}" in
     run python3 scripts/check_schematic.py tmp/netlist.net || status=$?
     # The docs check needs no KiCad: the host's Python, since uv is not in the image.
     uv run --no-project python -I scripts/check_pinmap_docs.py || status=$?
+    uv run --no-project --with 'ortools==9.15.6755' python -I scripts/crossings.py --check || status=$?
     exit $status
     ;;
   images)
@@ -74,12 +86,16 @@ case "${1:-}" in
     ;;
   route)
     shift
-    if [ ! -f tmp/pads.json ]; then
-      run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
-      run python3 scripts/make_pcb.py
-    fi
+    # The pads and the silk as the placement has them now, whatever
+    # routes.json holds: the routes are about to be replaced.
+    run kicad-cli sch export netlist --format kicadsexpr -o tmp/netlist.net "$SCH"
+    run python3 scripts/make_pcb.py --pads-only
     uv run --no-project --with 'ortools==9.15.6755' python -I scripts/route_pcb.py "$@"
     run python3 scripts/make_pcb.py
+    ;;
+  crossings)
+    shift
+    uv run --no-project --with 'ortools==9.15.6755' python -I scripts/crossings.py "$@"
     ;;
   gerbers)
     # The nine layers a two-layer board is made from, then the drills,
@@ -91,6 +107,8 @@ case "${1:-}" in
         -o tmp/gerbers/ "$PCB"
     run kicad-cli pcb export drill --excellon-separate-th --generate-map --map-format gerberx2 \
         -o tmp/gerbers/ "$PCB"
+    # The parts list and the placement list, for an assembly service.
+    run python3 scripts/make_fab.py
     ;;
   pcb-check)
     # DRC's exit code is not used: the unrouted connections count as
@@ -102,10 +120,11 @@ case "${1:-}" in
     uv run --no-project python -I scripts/check_pcb.py
     ;;
   pcb-images)
-    for side in top bottom; do
-      run kicad-cli pcb render --side "$side" -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-          --floor --background opaque -o "images/pcb-$side.png" "$PCB"
-    done
+    # The top with the plug edge up, the way its silk reads.
+    run kicad-cli pcb render --side top --rotate 0,0,180 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
+        --floor --background opaque -o images/pcb-top.png "$PCB"
+    run kicad-cli pcb render --side bottom -w 1600 -h 900 --quality high -D "$DESCRIBE" \
+        --floor --background opaque -o images/pcb-bottom.png "$PCB"
     run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 -D "$DESCRIBE" \
         --quality high --floor --background opaque -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows
@@ -133,6 +152,36 @@ case "${1:-}" in
     run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
         --quality high --background opaque -D "$DESCRIBE" -o images/assembly-plugs.png "$A"
     ;;
+  assembly-tt)
+    # The board on a simplified Pi 4B with its plugs in the Tiny Tapeout
+    # demoboard: the demoboard's KiCad files fetched at a pinned commit,
+    # exported as VRML (which keeps its silk) and hung on the copy of
+    # the board as a model.
+    uv run --no-project python -I scripts/fetch_tt_demo.py
+    uv run --no-project --with 'cadquery==2.8.0' python -I scripts/make_models.py
+    run python3 scripts/render_assembly_tt.py --prepare
+    # In tenths of an inch, the unit KiCad reads a VRML model in, from
+    # the demoboard file's own origin.
+    run kicad-cli pcb export vrml --units tenths --user-origin 0x0mm --force \
+        -o tmp/assembly-tt/tt-demo.wrl tmp/assembly-tt/demo/tinytapeout-demo.kicad_pcb
+    run python3 scripts/render_assembly_tt.py
+    A=tmp/assembly-tt/rpi-pmod-adapter.kicad_pcb
+    # No floor, as for the Arty.  The pivot is moved off the adapter's
+    # middle so the three boards are in the frame.
+    # From over the Pi, the demoboard's silk the right way up.
+    run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.42 --pivot 0,1.2,0 \
+        -w 2000 -h 1400 --quality high --background opaque -D "$DESCRIBE" \
+        -o images/assembly-tt-iso.png "$A"
+    # From above, turned half a turn so the demoboard's silk reads.
+    run kicad-cli pcb render --rotate 0,0,180 --zoom 0.36 --pivot 0,-2.4,0 \
+        -w 2000 -h 2000 --quality high --background opaque -D "$DESCRIBE" \
+        -o images/assembly-tt-top.png "$A"
+    # From over the demoboard, the adapter's silk the right way up: the
+    # plugs in the demoboard's hosts.
+    run kicad-cli pcb render --rotate -50,0,-25 --perspective --zoom 0.75 --pivot 0,-1.5,0 \
+        -w 2000 -h 1320 --quality high --background opaque -D "$DESCRIBE" \
+        -o images/assembly-tt-plugs.png "$A"
+    ;;
   py)
     shift
     run python3 "$@"
@@ -142,7 +191,7 @@ case "${1:-}" in
     run kicad-cli "$@"
     ;;
   *)
-    sed -n 2,28p "$0"
+    sed -n '2,/^set -eu/{/^#/p}' "$0"
     exit 2
     ;;
 esac

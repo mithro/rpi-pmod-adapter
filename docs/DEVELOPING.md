@@ -10,6 +10,7 @@ made, the [README](../README.md) is all you need.
 - [The footprints](#the-footprints)
 - [The mechanical model](#the-mechanical-model)
 - [The pin-map diagrams](#the-pin-map-diagrams)
+- [The crossing diagrams](#the-crossing-diagrams)
 
 ## Generating and checking
 
@@ -24,14 +25,16 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 | Command                         | What it does                                                                                                              |
 |---------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | `scripts/kicad10.sh schematic`  | Writes `rpi-pmod-adapter.kicad_sch` and `.kicad_sym` from the pin map (`make_schematic.py`)                               |
-| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`) and the pin map against the docs (`check_pinmap_docs.py`) |
+| `scripts/kicad10.sh check`      | ERC, then the netlist against the pin map (`check_schematic.py`), the pin map against the docs (`check_pinmap_docs.py`) and the crossings page against the pin map (`crossings.py --check`) |
 | `scripts/kicad10.sh images`     | `images/schematic.svg`                                                                                                    |
 | `scripts/kicad10.sh pcb`        | Writes `rpi-pmod-adapter.kicad_pcb` from the netlist and `routes.json` (`make_pcb.py`)                                    |
 | `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
-| `scripts/kicad10.sh gerbers`    | Gerbers and drill files into `tmp/gerbers/`                                                                               |
+| `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
+| `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams (`crossings.py`); `--solve` minimises each case afresh                         |
+| `scripts/kicad10.sh gerbers`     | Gerbers, drill files, `bom.csv` and `positions.csv` into `tmp/gerbers/`                                                    |
 | `scripts/kicad10.sh py <file>`  | A script under KiCad's own Python, with `pcbnew`                                                                          |
 | `scripts/kicad10.sh -- ...`     | Any `kicad-cli` invocation in the image                                                                                   |
 
@@ -44,7 +47,8 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 
 ## Exporting
 
-`scripts/kicad10.sh gerbers` runs these two commands; run them yourself
+`scripts/kicad10.sh gerbers` runs these two commands, then
+`scripts/make_fab.py` for the parts and placement lists; run them yourself
 to change the layers or the drill format (`scripts/kicad10.sh -- pcb
 export gerbers --help` lists the options):
 
@@ -72,25 +76,46 @@ scripts/kicad10.sh -- pcb export drill --excellon-separate-th --generate-map --m
 | Outline        | 65.65 x 29.5 mm, rounded corners: 0.65 mm over the HAT's 65 mm width, with no tab             |
 | Layers         | 2, 1.6 mm thick                                                                               |
 | Signal tracks  | 0.25 mm                                                                                       |
-| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), necked to 0.38 mm beside the 1.7 mm header pads, 0.25 mm in the last resort |
+| Power tracks   | 0.6 mm (GND, the Pi's 3V3, each plug's VCC), one width from end to end                        |
 | Vias           | 0.8 mm on a 0.4 mm drill                                                                      |
+| 5V pins        | no pad on the back (pins 2 and 4 join nothing): 3V3 from pin 1 passes pin 2's bare hole        |
 | Clearance      | 0.2 mm copper to copper, 0.5 mm copper to edge                                                |
 | Mounting holes | 2.75 mm, unplated, on the Pi's two holes beside the header, with the HAT's 6.2 mm keep-out round each for a standoff |
 
 The widths and clearances are set in `scripts/copper.py`; the outline and
 the thickness in `scripts/make_pcb.py`.
 
+- The tracks and vias are `routes.json`, which `scripts/route_pcb.py`
+  solves on a 1.27 mm grid; the Pi's socket, the plugs and the jumpers
+  are all on that grid, so a track meets a pin square on.
+- Two pieces of `routes.json` are laid by hand, tighter than the
+  router's own rules allow but clear by the checker's and DRC's: GND
+  from JP4 to the Out plug's GND pin, one diagonal, and `/WP` into the
+  EEPROM.  Solving again lays both the router's way.
+- `scripts/check_pcb.py` holds the routing to its rules: one width a
+  net, no jog a single diagonal could replace, and no short straight
+  piece between two diagonals.
+
 ## The silk screen
 
 The labels are laid out by `scripts/labels.py`.
 
-- `G16` at a plug pad means Pi GPIO 16; the labels sit below the pin 1-6
-  row and above the pin 7-12 row, with the plug's title above both.
-- The plug titles are `In Pmod ui_in (ui)`, `Out Pmod uo_out (uo)` and
-  `Bidir Pmod uio (io)`.
-- Under the socket are two bands of upright text, one per socket row:
-  the nearer band names the even pins (2 to 40) and the farther the odd
-  (1 to 39), as the legend at the right end says.
+- The front reads with the plug edge up, the way a Tiny Tapeout
+  demoboard's silk reads when the plugs are in its ports.
+- Each plug is titled as the demoboard titles the port it goes into, to
+  the demoboard's own measures: `INPUT`, `BIDIR` or `OUTPUT` 2.0 mm high,
+  knocked out of a solid block, with the bank's name (`ui_in`) between it
+  and the pads, in the corner of a thin frame.
+- `G16` at a plug pad means Pi GPIO 16; the labels sit beside each row of
+  pads.
+- A solid bar behind each plug's two GND pads joins their `GND` labels,
+  as the demoboard marks its ports' GND pins.  The bar and its two
+  labels are one polygon, cut back round the pads, and a title, its
+  frame and the filled corner are another, so DRC has no silk finding:
+  drawn apart, it reports every place two of them touch.
+- By the socket are two bands of upright text, one per socket row: the
+  nearer band names the even pins (2 to 40) and the farther the odd
+  (1 to 39), as the legend at the end says.
 - A socket label is the Tiny Tapeout signal the Pi's pin carries, `ui0`,
   `uo0` or `io0` for bit 0 of `ui_in`, `uo_out` or `uio`, or its rail;
   `nc` is a pin the board leaves open.
@@ -99,7 +124,10 @@ The labels are laid out by `scripts/labels.py`.
 - On each VCC jumper, the pin labelled `VCC`, the one further from the
   plug edge in line with the plug's pins 7 to 12, is the plug's VCC; the
   pin labelled `3V3`, nearest the plug edge, is the Pi's.
-- JP4 is on the front, in the socket's label bands at pins 27 and 28.
+- JP4 is between the `OUTPUT` and `BIDIR` titles.  The four jumpers are
+  on the back and marked do-not-populate (`dnp` in the schematic, which
+  the footprint and `bom.csv` follow); their references and pin names
+  are on the front.
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
   board's title to its right.
 
@@ -135,6 +163,12 @@ board, and `scripts/render_assembly.py` attaches them for the
   about 11 mm above the Pi: the socket's 8.5 mm and the header's 2.54 mm.
 - On an Arty A7 the model puts the plugs in JB, JC and JD and the Arty's
   top face about 2.7 mm above the Pi's.
+- `scripts/render_assembly_tt.py` puts the plugs in a Tiny Tapeout
+  demoboard instead: the demoboard's own KiCad board (v3 rev 3.4, from
+  [TinyTapeout/tt-demo-pcb](https://github.com/TinyTapeout/tt-demo-pcb),
+  Apache-2.0, fetched by `scripts/fetch_tt_demo.py` at a pinned commit
+  and not kept here).  It fails unless every plug pad is on its port's
+  pad and each of a plug's eight signal pads carries that pad's signal.
 
 ## The pin-map diagrams
 
@@ -146,4 +180,15 @@ board, and `scripts/render_assembly.py` attaches them for the
 - The GPIOs are chosen so the Pi's hardware blocks land where they help:
   the SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) on the QSPI flash and
   PSRAM signals, the two hardware UARTs on the Tiny Tapeout UART0 and
-  UART1 signals, and each bank inside one PIO window on the Pi 5.
+  UART1 signals, and each bank inside one PIO window on the Pi 5 (the
+  In bank's OUT window is GPIO 14 to 27, with GPIO 4 its SET pin).
+
+## The crossing diagrams
+
+- [crossings.md](crossings.md) draws the signals between the Pi's header
+  and the plugs as horizontal and vertical lines, counts where they
+  cross, and compares the pin map with the allocation that has the
+  fewest.  Fewer crossings, fewer vias.
+- `scripts/crossings.py` counts the crossings by trying every choice,
+  minimises them with CP-SAT and draws the page; `check` fails if the
+  page and `scripts/pinmap.py` disagree.

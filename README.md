@@ -21,65 +21,69 @@ the Pmod ports of a Tiny Tapeout demoboard or a Digilent Arty A7.
   design expects, so each plug carries one Tiny Tapeout bank, bit for bit.
 - Every GPIO from 4 to 27 carries one bit.
 
-| Plug          | Bank          | Driver |
-|---------------|---------------|--------|
-| J2 In Pmod    | `ui_in[7:0]`  | Pi     |
-| J3 Out Pmod   | `uo_out[7:0]` | chip   |
-| J4 Bidir Pmod | `uio[7:0]`    | either |
+| Plug          | Bank          | Driver | Demoboard port |
+|---------------|---------------|--------|----------------|
+| J2 Out Pmod   | `uo_out[7:0]` | chip   | `OUTPUT`       |
+| J3 Bidir Pmod | `uio[7:0]`    | either | `BIDIR`        |
+| J4 In Pmod    | `ui_in[7:0]`  | Pi     | `INPUT`        |
+
+- The plugs are in the order of a Tiny Tapeout demoboard's ports. The
+  boards meet edge to edge, half a turn apart, so J4 goes into the
+  demoboard's `INPUT` port and J2 into its `OUTPUT` port.
 
 In the tables below, `Pi` is the pin number on the Pi's 40-pin header and
 `Pmod` is the plug and its Pmod pin.
 
-### In Pmod (J2)
-
-| Pmod  | Signal     | GPIO   | Pi |
-|-------|------------|--------|----|
-| J2-1  | `ui_in[0]` | GPIO16 | 36 |
-| J2-2  | `ui_in[1]` | GPIO17 | 11 |
-| J2-3  | `ui_in[2]` | GPIO18 | 12 |
-| J2-4  | `ui_in[3]` | GPIO14 | 8  |
-| J2-5  | GND        |        |    |
-| J2-6  | VCC        |        |    |
-| J2-7  | `ui_in[4]` | GPIO19 | 35 |
-| J2-8  | `ui_in[5]` | GPIO20 | 38 |
-| J2-9  | `ui_in[6]` | GPIO21 | 40 |
-| J2-10 | `ui_in[7]` | GPIO4  | 7  |
-| J2-11 | GND        |        |    |
-| J2-12 | VCC        |        |    |
-
-### Out Pmod (J3)
+### Out Pmod (J2)
 
 | Pmod  | Signal      | GPIO   | Pi |
 |-------|-------------|--------|----|
-| J3-1  | `uo_out[0]` | GPIO5  | 29 |
-| J3-2  | `uo_out[1]` | GPIO22 | 15 |
-| J3-3  | `uo_out[2]` | GPIO23 | 16 |
-| J3-4  | `uo_out[3]` | GPIO24 | 18 |
-| J3-5  | GND         |        |    |
-| J3-6  | VCC         |        |    |
-| J3-7  | `uo_out[4]` | GPIO15 | 10 |
-| J3-8  | `uo_out[5]` | GPIO25 | 22 |
-| J3-9  | `uo_out[6]` | GPIO26 | 37 |
-| J3-10 | `uo_out[7]` | GPIO27 | 13 |
-| J3-11 | GND         |        |    |
-| J3-12 | VCC         |        |    |
+| J2-1  | `uo_out[0]` | GPIO5  | 29 |
+| J2-2  | `uo_out[1]` | GPIO26 | 37 |
+| J2-3  | `uo_out[2]` | GPIO16 | 36 |
+| J2-4  | `uo_out[3]` | GPIO25 | 22 |
+| J2-5  | GND         |        |    |
+| J2-6  | VCC         |        |    |
+| J2-7  | `uo_out[4]` | GPIO15 | 10 |
+| J2-8  | `uo_out[5]` | GPIO21 | 40 |
+| J2-9  | `uo_out[6]` | GPIO20 | 38 |
+| J2-10 | `uo_out[7]` | GPIO19 | 35 |
+| J2-11 | GND         |        |    |
+| J2-12 | VCC         |        |    |
 
-### Bidir Pmod (J4)
+### Bidir Pmod (J3)
 
 | Pmod  | Signal   | GPIO   | Pi |
 |-------|----------|--------|----|
-| J4-1  | `uio[0]` | GPIO8  | 24 |
-| J4-2  | `uio[1]` | GPIO10 | 19 |
-| J4-3  | `uio[2]` | GPIO9  | 21 |
-| J4-4  | `uio[3]` | GPIO11 | 23 |
-| J4-5  | GND      |        |    |
-| J4-6  | VCC      |        |    |
-| J4-7  | `uio[4]` | GPIO12 | 32 |
-| J4-8  | `uio[5]` | GPIO13 | 33 |
-| J4-9  | `uio[6]` | GPIO6  | 31 |
-| J4-10 | `uio[7]` | GPIO7  | 26 |
-| J4-11 | GND      |        |    |
-| J4-12 | VCC      |        |    |
+| J3-1  | `uio[0]` | GPIO8  | 24 |
+| J3-2  | `uio[1]` | GPIO10 | 19 |
+| J3-3  | `uio[2]` | GPIO9  | 21 |
+| J3-4  | `uio[3]` | GPIO11 | 23 |
+| J3-5  | GND      |        |    |
+| J3-6  | VCC      |        |    |
+| J3-7  | `uio[4]` | GPIO13 | 33 |
+| J3-8  | `uio[5]` | GPIO12 | 32 |
+| J3-9  | `uio[6]` | GPIO6  | 31 |
+| J3-10 | `uio[7]` | GPIO7  | 26 |
+| J3-11 | GND      |        |    |
+| J3-12 | VCC      |        |    |
+
+### In Pmod (J4)
+
+| Pmod  | Signal     | GPIO   | Pi |
+|-------|------------|--------|----|
+| J4-1  | `ui_in[0]` | GPIO24 | 18 |
+| J4-2  | `ui_in[1]` | GPIO23 | 16 |
+| J4-3  | `ui_in[2]` | GPIO18 | 12 |
+| J4-4  | `ui_in[3]` | GPIO14 | 8  |
+| J4-5  | GND        |        |    |
+| J4-6  | VCC        |        |    |
+| J4-7  | `ui_in[4]` | GPIO22 | 15 |
+| J4-8  | `ui_in[5]` | GPIO27 | 13 |
+| J4-9  | `ui_in[6]` | GPIO17 | 11 |
+| J4-10 | `ui_in[7]` | GPIO4  | 7  |
+| J4-11 | GND        |        |    |
+| J4-12 | VCC        |        |    |
 
 ### By header pin
 
@@ -93,21 +97,21 @@ not connect.
 | open        | GPIO3/SCL     | 5  | 6  | GND             | GND         |
 | `ui_in[7]`  | GPIO4/GPCLK0  | 7  | 8  | GPIO14/TXD      | `ui_in[3]`  |
 | GND         | GND           | 9  | 10 | GPIO15/RXD      | `uo_out[4]` |
-| `ui_in[1]`  | GPIO17        | 11 | 12 | GPIO18/PCM_CLK  | `ui_in[2]`  |
-| `uo_out[7]` | GPIO27        | 13 | 14 | GND             | GND         |
-| `uo_out[1]` | GPIO22        | 15 | 16 | GPIO23          | `uo_out[2]` |
-| 3V3         | 3V3           | 17 | 18 | GPIO24          | `uo_out[3]` |
+| `ui_in[6]`  | GPIO17        | 11 | 12 | GPIO18/PCM_CLK  | `ui_in[2]`  |
+| `ui_in[5]`  | GPIO27        | 13 | 14 | GND             | GND         |
+| `ui_in[4]`  | GPIO22        | 15 | 16 | GPIO23          | `ui_in[1]`  |
+| 3V3         | 3V3           | 17 | 18 | GPIO24          | `ui_in[0]`  |
 | `uio[1]`    | GPIO10/MOSI   | 19 | 20 | GND             | GND         |
-| `uio[2]`    | GPIO9/MISO    | 21 | 22 | GPIO25          | `uo_out[5]` |
+| `uio[2]`    | GPIO9/MISO    | 21 | 22 | GPIO25          | `uo_out[3]` |
 | `uio[3]`    | GPIO11/SCLK   | 23 | 24 | GPIO8/CE0       | `uio[0]`    |
 | GND         | GND           | 25 | 26 | GPIO7/CE1       | `uio[7]`    |
 | ID_SD       | GPIO0/ID_SD   | 27 | 28 | GPIO1/ID_SC     | ID_SC       |
 | `uo_out[0]` | GPIO5         | 29 | 30 | GND             | GND         |
-| `uio[6]`    | GPIO6         | 31 | 32 | GPIO12/PWM0     | `uio[4]`    |
-| `uio[5]`    | GPIO13/PWM1   | 33 | 34 | GND             | GND         |
-| `ui_in[4]`  | GPIO19/PCM_FS | 35 | 36 | GPIO16          | `ui_in[0]`  |
-| `uo_out[6]` | GPIO26        | 37 | 38 | GPIO20/PCM_DIN  | `ui_in[5]`  |
-| GND         | GND           | 39 | 40 | GPIO21/PCM_DOUT | `ui_in[6]`  |
+| `uio[6]`    | GPIO6         | 31 | 32 | GPIO12/PWM0     | `uio[5]`    |
+| `uio[4]`    | GPIO13/PWM1   | 33 | 34 | GND             | GND         |
+| `uo_out[7]` | GPIO19/PCM_FS | 35 | 36 | GPIO16          | `uo_out[2]` |
+| `uo_out[1]` | GPIO26        | 37 | 38 | GPIO20/PCM_DIN  | `uo_out[6]` |
+| GND         | GND           | 39 | 40 | GPIO21/PCM_DOUT | `uo_out[5]` |
 
 
 ![40-pin header](docs/pin-map/40-pin-header.svg)
@@ -154,11 +158,16 @@ The GPIOs are chosen so the Pi's hardware blocks land where they help:
 - The SPI slave (BSC on the Pi 4, SPI4 on the Pi 5) is on the QSPI flash
   and PSRAM signals.
 - The two hardware UARTs are on the Tiny Tapeout UART0 and UART1 signals.
-- Each bank sits inside one PIO window on the Pi 5.
+- Each bank sits inside one PIO window on the Pi 5: the In bank's OUT
+  window is GPIO 14 to 27, with GPIO 4 its SET pin.
+
+[docs/crossings.md](docs/crossings.md) shows why each bank has the
+GPIOs it has: the allocation with the fewest trace crossings that keeps
+the Bidir bank's PIO roles.
 
 ## Using a board
 
-![The board on a Pi 4B and an Arty A7](images/assembly-iso.png)
+![The board on a Pi 4B, its plugs in a Tiny Tapeout demoboard](images/assembly-tt-iso.png)
 
 ### Fitting it
 
@@ -168,7 +177,8 @@ The GPIOs are chosen so the Pi's hardware blocks land where they help:
 2. Leave JP1, JP2 and JP3 open unless the host does not power its own
    Pmod VCC pins (see [Jumpers](#jumpers)).
 3. Push the three plugs into three neighbouring Pmod ports of the board
-   beside the Pi.
+   beside the Pi. On a Tiny Tapeout demoboard each plug's title is the
+   title of the port it goes into: `INPUT`, `BIDIR`, `OUTPUT`.
 
 | Fact                     | Value       |
 |--------------------------|-------------|
@@ -177,15 +187,22 @@ The GPIOs are chosen so the Pi's hardware blocks land where they help:
 | Mounting screws          | M2.5        |
 | Arty A7 ports (as drawn) | JB, JC, JD  |
 
-- Pin 1 of each plug is the square pad, at the left end of the row
-  nearest the plug edge seen from above; VCC (pins 6 and 12) is at the
-  right end, beside the plug's jumper.
+- The front silk reads with the plug edge up, as a Tiny Tapeout
+  demoboard's does with the plugs in its ports.
+- Pin 1 of each plug is the square pad in the row nearest the plug
+  edge; VCC (pins 6 and 12) is at the other end, beside the plug's
+  jumper, and the white bar marks the two GND pins (5 and 11).
 - At a plug pad, a label such as `G16` means Pi GPIO 16.
 - The version on the front says which commit the board was made from.
 
-![Along the header from the pin-1 end: Pi, adapter, Arty](images/assembly-end.png)
+![The same from above](images/assembly-tt-top.png)
 
-![The plugs in the Arty's hosts](images/assembly-plugs.png)
+On a Digilent Arty A7 (the plugs are generic there: any three
+neighbouring ports):
+
+![The board on a Pi 4B and an Arty A7](images/assembly-iso.png)
+
+![Along the header from the pin-1 end: Pi, adapter, Arty](images/assembly-end.png)
 
 ### Jumpers
 
@@ -202,8 +219,11 @@ All four are 2-pin headers, open unless you fit a shunt.
   pins.
 - With a host that does, keep them open: a shunt would tie the host's
   3V3 to the Pi's.
-- Each jumper sits beside its plug, on the plug's VCC side; JP4 is on the
-  front, by the socket's pins 27 and 28.
+- Each jumper sits beside its plug, on the plug's VCC side; JP4 is
+  between the `OUTPUT` and `BIDIR` titles.
+- The four jumpers are not populated: the board comes with their holes
+  empty.  Solder a 1x2 header under the board, with every other part,
+  where one is wanted; the pins are named on the top.
 
 ### Power
 
@@ -265,6 +285,8 @@ to JLCPCB or NextPCB as the order.
 | `rpi-pmod-adapter-PTH-drl_map.gbr`  | plated hole map   |
 | `rpi-pmod-adapter-NPTH-drl_map.gbr` | unplated hole map |
 | `rpi-pmod-adapter-job.gbrjob`       | Gerber job file   |
+| `bom.csv`                           | parts list        |
+| `positions.csv`                     | part placement    |
 
 - The script puts the commit's `git describe` on the front silk, so each
   board says which commit it was made from.
@@ -283,12 +305,23 @@ to JLCPCB or NextPCB as the order.
 | Copper to edge | 0.5 mm          |
 | Via pad        | 0.8 mm          |
 | Min drill      | 0.4 mm          |
-| Plated holes   | 105             |
+| Plated holes   | 85              |
 | Unplated holes | 2 x 2.75 mm     |
 
 - The repository does not set a surface finish, a copper weight or a
   solder-mask colour: choose them on the order form.
-- The repository holds no BOM or placement file for an assembly service.
+- `bom.csv` and `positions.csv` are for an assembly service.  They name
+  the connectors and resistors generically (a 2.54 mm pin socket or pin
+  header of a size, a resistor of a value), so any maker's part of that
+  shape fits; the EEPROM is named by its type.
+- Every part is fitted on the bottom of the board; nothing is placed on
+  the top.  `positions.csv` is in mm from the board's bottom-left corner
+  seen from the top, gives pin 1 of each through-hole part, and leaves
+  out the parts that are not populated.
+- Header pins 2 and 4 (5V, joined to nothing) are plated holes with a
+  pad on the front only.  A board house's checker may flag the two
+  holes as having no pad on the back: that is intended, and they must
+  not be given one, as 3V3 passes beside pin 2 there.
 
 ### Parts
 
@@ -296,7 +329,7 @@ to JLCPCB or NextPCB as the order.
 |------------|---|-------------|----------------|--------------|-------|
 | J1         | 1 | 2x20 socket | 2.54 mm pitch  | through-hole | under |
 | J2, J3, J4 | 3 | 2x6 plug    | right-angle    | through-hole | under |
-| JP1 to JP4 | 4 | 1x2 header  | 2.54 mm pitch  | through-hole | top   |
+| JP1 to JP4 | 4 | 1x2 header  | 2.54 mm pitch  | through-hole | under |
 | U1         | 1 | I2C EEPROM  | CAT24C32, SOIC | surface      | back  |
 | R1, R2     | 2 | Resistor    | 3.9k, 0603     | surface      | back  |
 | R3         | 1 | Resistor    | 1k, 0603       | surface      | back  |
@@ -304,10 +337,13 @@ to JLCPCB or NextPCB as the order.
 - `#` is the quantity per board.
 - "Under" means the part's body hangs below the board; the "back" parts
   are surface-mount on the underside.
-- The Pmod plug is the Tiny Tapeout library's Amphenol
-  10129382-912001BLF.
+- Every connector is a generic 2.54 mm part: the plugs are 2x6
+  right-angle pin headers (the Tiny Tapeout library's footprint is drawn
+  for Amphenol's 10129382-912001BLF, one such part).
 - U1 is SOIC-8, 3.9 x 4.9 mm body, 1.27 mm pitch.
-- JP1 to JP4 each want a 2.54 mm shunt when used.
+- JP1 to JP4 are marked do-not-populate: an assembly service leaves
+  them off, and `bom.csv` says so.  Solder a 1x2 header where a jumper
+  is wanted; each wants a 2.54 mm shunt when used.
 - H1 and H2 are the two unplated M2.5 mounting holes; nothing is fitted.
 
 ## Credits and licence

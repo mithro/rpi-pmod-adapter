@@ -371,7 +371,7 @@ def _chamfer(pts: list, clear, ends: tuple[bool, bool]) -> list[tuple[float, flo
 
 if __name__ == "__main__":
     # A 1.7 mm pad at the origin on another net: a power segment through
-    # the neighbouring cell is clear, at the edge it is not.
+    # the neighbouring cell is too near, as is one at the edge.
     pad = (-0.85, -0.85, 0.85, 0.85, "/UI_IN0", "rect", ("F", "B"))
     back = pad[:6] + (("B",),)
     far = lambda p: 10.0  # noqa: E731

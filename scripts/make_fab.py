@@ -15,10 +15,11 @@ A part marked do-not-populate in the schematic (the jumpers: fit one
 by hand where it is wanted) is in bom.csv with "no (DNP)" under
 Populate, and not in positions.csv.
 
-positions.csv gives each part's origin in mm from the board's
-bottom-left corner as seen from the top (x to the right, y up), pin 1
-for a header or socket and the centre for a surface-mount part, with
-the angle KiCad holds for the footprint.
+positions.csv gives each part's place in mm from the board's
+bottom-left corner as seen from the top (x to the right, y up): pin 1
+of a through-hole part (its pad "1", wherever the footprint's own
+origin is) and the centre of a surface-mount part, with the angle
+KiCad holds for the footprint.
 
 Runs under KiCad's own Python (pcbnew).
 """
@@ -73,6 +74,8 @@ def main() -> None:
         if not (fp.IsFlipped() or name in UNDER):
             on_top.append(fp.GetReference())
         pos = fp.GetPosition()
+        if not fp.GetAttributes() & pcbnew.FP_SMD:
+            (pos,) = [pad.GetPosition() for pad in fp.Pads() if pad.GetNumber() == "1"]
         parts.append({"ref": fp.GetReference(), "name": name, "value": fp.GetValue() if name in VALUED else "",
                       "fit": not fp.IsDNP(),
                       "x": pcbnew.ToMM(pos.x - left), "y": pcbnew.ToMM(bottom - pos.y),

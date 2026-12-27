@@ -10,7 +10,7 @@ underside onto the Pi, the plugs' bodies sit under the board, and the two
 M2.5 holes land on the Pi's MT4 and MT3.  A VCC jumper stands in the plug
 rows on each plug's VCC side; the ID EEPROM and its pull-ups are on the
 back just below the socket's body, with the write-protect jumper on the
-front below them, between two plugs' titles.
+back below them, between two plugs' titles.
 
 Every footprint carries its schematic symbol's uuid as its path and every
 pad its net, both read from the netlist kicad-cli exported from the
@@ -147,7 +147,7 @@ PLACE = {
     # right of it, two rows apart as 0603 courtyards need: pad 1 (3V3)
     # on column 24, where one 3V3 track joins the three, pad 2 (the
     # signal) facing the chip; R2 level with its pin, R1 a row above
-    # its and R3 a row below.  The write-protect jumper on the front,
+    # its and R3 a row below.  The write-protect jumper on the back,
     # below the chip and left of it, between the frames of the Out and
     # Bidir plugs' titles: pin 1 (WP) on column 15, pin 2 (GND) on
     # column 13, both on row 5.

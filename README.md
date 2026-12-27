@@ -311,11 +311,17 @@ to JLCPCB or NextPCB as the order.
 - The repository does not set a surface finish, a copper weight or a
   solder-mask colour: choose them on the order form.
 - `bom.csv` and `positions.csv` are for an assembly service.  They name
-  every part generically (a 2.54 mm pin socket or pin header of a size,
-  a resistor of a value), so any maker's part of that shape fits.
+  the connectors and resistors generically (a 2.54 mm pin socket or pin
+  header of a size, a resistor of a value), so any maker's part of that
+  shape fits; the EEPROM is named by its type.
 - Every part is fitted on the bottom of the board; nothing is placed on
   the top.  `positions.csv` is in mm from the board's bottom-left corner
-  seen from the top, and leaves out the parts that are not populated.
+  seen from the top, gives pin 1 of each through-hole part, and leaves
+  out the parts that are not populated.
+- Header pins 2 and 4 (5V, joined to nothing) are plated holes with a
+  pad on the front only.  A board house's checker may flag the two
+  holes as having no pad on the back: that is intended, and they must
+  not be given one, as 3V3 passes beside pin 2 there.
 
 ### Parts
 

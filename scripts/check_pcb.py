@@ -8,12 +8,12 @@ itself: the outline corner by corner with its arcs (the HAT's 65 mm by
 29.5, R2), the Pi socket's pads 1, 2 and 39 where the Pi's pins are (a
 flipped footprint can mirror pad 2 to the wrong side of pad 1 and still
 look right from above), the plugs' twelve pads each on the Pmod pad
-field, the two holes on the Pi's MT4 and MT3, the socket under the board
-and everything else on top, every pad's net the schematic's (from the
+field, the two holes on the Pi's MT4 and MT3, every part under the board (the plugs drawn from the front, the rest
+flipped onto the back), every pad's net the schematic's (from the
 netlist kicad-cli exported), every footprint carrying its symbol's uuid,
 the eight parts the schematic adds each at its place, the EEPROM and
 its pull-ups on the back below the socket's body, the write-protect
-jumper on the front below them and each VCC jumper on
+jumper on the back below them and each VCC jumper on the back on
 its plug's VCC side,
 every pad 0.5 mm in from the edge and every courtyard on the board (the
 plugs' excepted, they overhang the plug edge by design), no two
@@ -100,7 +100,7 @@ GRID_X0, GRID_Y0, GRID = 1.44, 5.40, 1.27
 #: frame and its angle: a VCC jumper standing in the plug rows right of
 #: each plug (its VCC side); the ID EEPROM on the back just below the
 #: socket's body, its pull-ups right of it, and WP's jumper on the
-#: front below them, between two plugs' titles.
+#: back below them, between two plugs' titles.
 PLACED = {
     "JP1": (17.95, 5.40, 180), "JP2": (40.81, 5.40, 180), "JP3": (63.67, 5.40, 180),
     "U1": (24.30, 17.465, 0),
@@ -155,6 +155,15 @@ FRONT_TURN = 180
 #: and the band of y' each stands in, between the pad labels and the
 #: frame's far side.
 PLUG_TITLES = {"ui_in": "INPUT", "uio": "BIDIR", "uo_out": "OUTPUT"}
+#: How many closed counters each capital has.  A title is cut out of
+#: its block, so the silk left inside a letter is a piece of its own:
+#: a title is known by how many such pieces its block holds (INPUT 1,
+#: OUTPUT 2, BIDIR 4), which tells the three apart without drawing
+#: the letters here.
+COUNTERS = {"A": 1, "B": 2, "D": 1, "O": 1, "P": 1, "Q": 1, "R": 1}
+#: The parts not fitted at assembly (the schematic's do-not-populate):
+#: the jumpers, and nothing else.
+DNP = ("JP1", "JP2", "JP3", "JP4")
 PLUG_TITLE_SIZE, PLUG_BANK_SIZE = (2.3, 2.0), (1.4, 1.2)
 PLUG_BANK_BAND, PLUG_TITLE_BAND = (8.0, 9.9), (9.7, 13.0)
 FRAME_OUT = (0.9, 1.3)      # the frame's legs outside pad 1's column and pad 6's
@@ -496,10 +505,19 @@ def read_netlist(path: Path):
     return parts, nets, unrouted
 
 
+def test_dnp(fps):
+    """Exactly the parts in DNP are marked do-not-populate on the board
+    (which is what bom.csv and positions.csv are written from)."""
+    marked = sorted(ref for ref, fp in fps.items()
+                    if child(fp.node, "attr") and "dnp" in [text(a) for a in child(fp.node, "attr")[1:]])
+    if marked != sorted(DNP):
+        fail(f"do-not-populate is set on {marked}, not on {sorted(DNP)}")
+
+
 def test_parts(fps, parts, nets):
     """The schematic's parts and no others, each its symbol's footprint and
-    value, carrying the symbol's uuid, the socket under the board and all
-    else on top, and every pad on the schematic's net."""
+    value, carrying the symbol's uuid, the socket and the parts in BACK under the
+    board, and every pad on the schematic's net."""
     if set(fps) != set(parts):
         fail(f"the footprints are {sorted(fps)}, the schematic's parts {sorted(parts)}")
     for ref, fp in fps.items():
@@ -857,7 +875,8 @@ def test_plug_silk(board):
         xs, ys = [q[0] for q in pts], [q[1] for q in pts]
         polys.append((min(xs), min(ys), max(xs), max(ys)))
     big = []
-    for x1 in PLUG_PIN1_X.values():
+    for plug in pinmap.PLUGS:
+        x1 = PLUG_PIN1_X[plug.ref]
         left, right = x1 - FRAME_OUT[0], x1 + 5 * PITCH + FRAME_OUT[1]
         frames = [q for q in polys if abs(q[0] - left) < 0.1 and abs(q[2] - right) < 0.1]
         if len(frames) != 1 or not (PLUG_TITLE_BAND[0] < frames[0][3] < PLUG_TITLE_BAND[1]
@@ -869,6 +888,12 @@ def test_plug_silk(board):
                                   and bars[0][1] > 0.15 and bars[0][3] < PLUG_BANK_BAND[0]):
             fail(f"the plug at x' {x1}: the bar behind its GND pads is {bars}")
         big += frames + bars
+        inside = lambda q, b: b[0] < q[0] and b[1] < q[1] and q[2] < b[2] and q[3] < b[3]  # noqa: E731
+        islands = [q for q in polys if inside(q, frames[0]) and not any(inside(q, b) or q == b for b in bars)]
+        title = PLUG_TITLES[plug.bank]
+        want = sum(COUNTERS.get(letter, 0) for letter in title)
+        if len(islands) != want:
+            fail(f"{plug.ref}'s title block holds {len(islands)} pieces of silk inside letters, not the {want} of {title!r}")
     for q in polys:
         if q not in big and not any(b[0] < q[0] and b[1] < q[1] and q[2] < b[2] and q[3] < b[3] for b in big):
             fail(f"a filled polygon on the front silk at {_k(q[:2])}..{_k(q[2:])} is part of no plug's title or bar")
@@ -1175,6 +1200,7 @@ def main() -> int:
     test_plugs(fps)
     test_holes(fps)
     test_parts(fps, parts, nets)
+    test_dnp(fps)
     test_placed(fps)
     test_references(board, fps)
     routes = json.loads(ROUTES.read_text()) if ROUTES.exists() else None

@@ -95,7 +95,7 @@ JUMPER_X = {"JP1": 17.95, "JP2": 40.81, "JP3": 63.67}
 JUMPER_LABEL_Y = (7.53, 0.78)   # turned half a turn, a capital's ink reaches 0.496 below its line and 0.424 above
 JUMPER_REF_DX, JUMPER_REF_Y = -2.2, 4.13
 PLUG_REF_DX, PLUG_REF_Y = -2.0, 8.3    # on the back above the plug's body, clear of the jumper beside it
-#: The write-protect jumper, on the front below the EEPROM, lying along
+#: The write-protect jumper, on the back below the EEPROM, lying along
 #: routing row 5 (y' 11.75) between the frames of the Out and Bidir
 #: plugs' titles: pin 1 (WP) at x' 20.49, pin 2 (GND) to its left;
 #: named "WP" above pin 1, clear of the jumper's outline (up to y'

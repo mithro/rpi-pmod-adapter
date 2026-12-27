@@ -88,8 +88,13 @@ the thickness in `scripts/make_pcb.py`.
 - The tracks and vias are `routes.json`, which `scripts/route_pcb.py`
   solves on a 1.27 mm grid; the Pi's socket, the plugs and the jumpers
   are all on that grid, so a track meets a pin square on.
+- Two pieces of `routes.json` are laid by hand, tighter than the
+  router's own rules allow but clear by the checker's and DRC's: GND
+  from JP4 to the Out plug's GND pin, one diagonal, and `/WP` into the
+  EEPROM.  Solving again lays both the router's way.
 - `scripts/check_pcb.py` holds the routing to its rules: one width a
-  net, and no jog a single diagonal could replace.
+  net, no jog a single diagonal could replace, and no short straight
+  piece between two diagonals.
 
 ## The silk screen
 

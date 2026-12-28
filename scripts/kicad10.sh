@@ -125,11 +125,11 @@ case "${1:-}" in
         --background transparent -o images/pcb-top.png "$PCB"
     run kicad-cli pcb render --side bottom -w 1600 -h 900 --quality high -D "$DESCRIBE" \
         --background transparent -o images/pcb-bottom.png "$PCB"
-    run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 -D "$DESCRIBE" \
+    run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.7 -w 1600 -h 900 -D "$DESCRIBE" \
         --quality high --background transparent -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows
     # the plugs under the board and the parts on top.
-    run kicad-cli pcb render --rotate -90,0,0 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
+    run kicad-cli pcb render --rotate -90,0,0 --zoom 0.8 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
         --background transparent -o images/pcb-side.png "$PCB"
     uv run --no-project --with pillow python -I scripts/crop_render.py images/pcb-top.png images/pcb-bottom.png images/pcb-iso.png images/pcb-side.png
     ;;

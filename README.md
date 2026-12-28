@@ -55,33 +55,6 @@ shows JB, JC and JD.
 
 ![The board on a Pi 4B and an Arty A7, from above](images/assembly-top.png)
 
-### Power
-
-| Net | Pi pins                      | State     |
-|-----|------------------------------|-----------|
-| 3V3 | 1, 17                        | connected |
-| 5V  | 2, 4                         | open      |
-| GND | 6, 9, 14, 20, 25, 30, 34, 39 | connected |
-
-- The Pi's 3V3 feeds only the ID EEPROM and its pull-ups.
-- The plugs' VCC pins are not joined to the Pi: the host board powers
-  its own Pmod ports.
-- Pmod pins 5 and 11 are GND and pins 6 and 12 are VCC, as on every Pmod.
-
-### ID EEPROM
-
-| Fact          | Value         |
-|---------------|---------------|
-| Part          | CAT24C32      |
-| Size          | 32 kbit       |
-| Bus           | I2C           |
-| Address       | 0x50          |
-| ID_SD         | GPIO0, pin 27 |
-| ID_SC         | GPIO1, pin 28 |
-| Write protect | on            |
-
-- What to write into the EEPROM is not part of this repository.
-
 ## Pin map
 
 Each plug carries one Tiny Tapeout bank, bit for bit, on GPIO 4 to 27.

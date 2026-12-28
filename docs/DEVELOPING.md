@@ -131,6 +131,29 @@ The labels are laid out by `scripts/labels.py`.
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
   board's title to its right.
 
+## Power and the ID EEPROM
+
+| Net | Pi pins                      | State     |
+|-----|------------------------------|-----------|
+| 3V3 | 1, 17                        | connected |
+| 5V  | 2, 4                         | open      |
+| GND | 6, 9, 14, 20, 25, 30, 34, 39 | connected |
+
+- The Pi's 3V3 feeds only the ID EEPROM and its pull-ups.  The plugs'
+  VCC pins are not joined to the Pi unless a jumper is fitted.
+
+| EEPROM fact   | Value         |
+|---------------|---------------|
+| Part          | CAT24C32      |
+| Size          | 32 kbit       |
+| Bus           | I2C           |
+| Address       | 0x50          |
+| ID_SD         | GPIO0, pin 27 |
+| ID_SC         | GPIO1, pin 28 |
+| Write protect | on, JP4 open  |
+
+- What to write into the EEPROM is not part of this repository.
+
 ## The jumpers
 
 Four 2-pin positions, not populated: the board comes with their holes

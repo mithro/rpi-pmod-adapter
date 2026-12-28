@@ -170,7 +170,7 @@ case "${1:-}" in
         -w 2000 -h 1400 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-iso.png "$A"
     # From above, turned half a turn so the demoboard's silk reads.
-    run kicad-cli pcb render --rotate 0,0,180 --zoom 0.36 --pivot 0,-2.4,0 \
+    run kicad-cli pcb render --rotate 0,0,180 --zoom 0.32 --pivot 0,-2.4,0 \
         -w 2000 -h 2000 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-top.png "$A"
     # From over the demoboard, the adapter's silk the right way up: the

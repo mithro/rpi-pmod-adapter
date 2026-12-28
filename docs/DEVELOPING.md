@@ -31,7 +31,7 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 | `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
-| `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
+| `scripts/kicad10.sh assembly`   | `images/assembly-top.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                      |
 | `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
 | `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams (`crossings.py`); `--solve` minimises each case afresh                         |
 | `scripts/kicad10.sh gerbers`     | Gerbers, drill files, `bom.csv` and `positions.csv` into `tmp/gerbers/`                                                    |
@@ -131,6 +131,23 @@ The labels are laid out by `scripts/labels.py`.
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
   board's title to its right.
 
+## The jumpers
+
+Four 2-pin positions, not populated: the board comes with their holes
+empty, and a 1x2 header can be soldered under the board where one is
+wanted.
+
+| Ref | For    | Shunt fitted | Open or unpopulated |
+|-----|--------|--------------|---------------------|
+| JP1 | J2 VCC | Pi 3V3       | unconnected         |
+| JP2 | J3 VCC | Pi 3V3       | unconnected         |
+| JP3 | J4 VCC | Pi 3V3       | unconnected         |
+| JP4 | EEPROM | writable     | write-protected     |
+
+- JP1 to JP3 are only for a host that does not power its own Pmod VCC
+  pins; with one that does, a shunt would tie the host's 3V3 to the
+  Pi's.
+
 ## The footprints
 
 | Ref        | Footprint                                                                  |
@@ -157,7 +174,14 @@ The labels are laid out by `scripts/labels.py`.
 
 `scripts/make_models.py` models a simplified Pi 4B and Arty A7 round the
 board, and `scripts/render_assembly.py` attaches them for the
-`images/assembly-*.png` renders.
+`images/assembly-top.png` render.
+
+- The models are written as VRML with a material for each part, so
+  the connectors' metal shells shine.  The Arty is white with black
+  sockets, as the real board is; its parts are placed from a photograph,
+  not a drawing.
+- Every render is made on a transparent background and cut to what it
+  shows by `scripts/crop_render.py`, which lays it on one flat colour.
 
 - The socket stands on the Pi's header, so the adapter's underside is
   about 11 mm above the Pi: the socket's 8.5 mm and the header's 2.54 mm.

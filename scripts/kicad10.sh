@@ -166,7 +166,7 @@ case "${1:-}" in
     # No floor, as for the Arty.  The pivot is moved off the adapter's
     # middle so the three boards are in the frame.
     # From over the Pi, the demoboard's silk the right way up.
-    run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.42 --pivot 0,1.2,0 \
+    run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.36 --pivot 0,1.2,0 \
         -w 2000 -h 1400 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-iso.png "$A"
     # From above, turned half a turn so the demoboard's silk reads.
@@ -178,7 +178,8 @@ case "${1:-}" in
     run kicad-cli pcb render --rotate -50,0,-25 --perspective --zoom 0.75 --pivot 0,-1.5,0 \
         -w 2000 -h 1320 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-plugs.png "$A"
-    uv run --no-project --with pillow python -I scripts/crop_render.py images/assembly-tt-iso.png images/assembly-tt-top.png images/assembly-tt-plugs.png
+    uv run --no-project --with pillow python -I scripts/crop_render.py images/assembly-tt-iso.png images/assembly-tt-top.png \
+        --fill images/assembly-tt-plugs.png
     ;;
   py)
     shift

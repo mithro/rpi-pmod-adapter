@@ -41,6 +41,16 @@ Pmod pin and header pin, and the Pi pins that play each Pmod device.
 
 ![The board from below](images/pcb-bottom.png)
 
+Both copper layers seen from the top, the front in red over the back in
+blue.  The rings mark the Pi header's GND (green), 3V3 (orange) and 5V
+(purple) pins.
+
+![Both copper layers](images/copper-both.svg)
+
+| Top, plug edge up | Bottom |
+|-------------------|--------|
+| ![Front copper and silk](images/copper-top.svg) | ![Back copper and silk](images/copper-bottom.svg) |
+
 ### Gerbers
 
 The repository holds no Gerbers; export them from the commit you want

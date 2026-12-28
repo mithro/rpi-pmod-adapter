@@ -30,6 +30,7 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 | `scripts/kicad10.sh pcb`        | Writes `rpi-pmod-adapter.kicad_pcb` from the netlist and `routes.json` (`make_pcb.py`)                                    |
 | `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
+| `scripts/kicad10.sh copper-images` | `images/copper-*.svg`, plots of the copper: front, back and both (`copper_images.py`)                                  |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
 | `scripts/kicad10.sh assembly`   | `images/assembly-top.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                      |
 | `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
@@ -203,8 +204,13 @@ board, and `scripts/render_assembly.py` attaches them for the
   the connectors' metal shells shine.  The Arty is white with black
   sockets, as the real board is; its parts are placed from a photograph,
   not a drawing.
-- Every render is made on a transparent background and cut to what it
-  shows by `scripts/crop_render.py`, which lays it on one flat colour.
+- Every render is made at twice its size on a transparent background
+  and finished by `scripts/crop_render.py`: cut to what it shows, laid
+  on one flat colour and made half the size, which smooths its edges.
+- One light casts the shadows; the others only fill.
+- The two views from above, on the Arty and on the demoboard, share a
+  zoom, a pivot and a crop box, so the adapter and the Pi are the same
+  size in both.
 
 - The socket stands on the Pi's header, so the adapter's underside is
   about 11 mm above the Pi: the socket's 8.5 mm and the header's 2.54 mm.

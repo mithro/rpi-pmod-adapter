@@ -41,19 +41,12 @@ the Pmod ports of a Tiny Tapeout demoboard or a Digilent Arty A7.
 - At a plug pad, a label such as `G16` means Pi GPIO 16.
 - The version on the front says which commit the board was made from.
 
-### On a Tiny Tapeout demoboard
+### On a host board
 
-Each plug's title is the title of the port it goes into: `INPUT`,
-`BIDIR`, `OUTPUT`.
-
-![The board on a Pi 4B and a Tiny Tapeout demoboard, from above](images/assembly-tt-top.png)
-
-### On a Digilent Arty A7
-
-The plugs are generic there: any three neighbouring ports.  The render
-shows JB, JC and JD.
-
-![The board on a Pi 4B and an Arty A7, from above](images/assembly-top.png)
+| Tiny Tapeout demoboard | Digilent Arty A7 |
+|------------------------|------------------|
+| ![The board on a Pi 4B and a Tiny Tapeout demoboard, from above](images/assembly-tt-top.png) | ![The board on a Pi 4B and an Arty A7, from above](images/assembly-top.png) |
+| Each plug's title is the title of the port it goes into: `INPUT`, `BIDIR`, `OUTPUT`. | Any three neighbouring ports; the render shows JB, JC and JD. |
 
 ## Pin map
 

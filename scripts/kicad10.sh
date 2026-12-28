@@ -122,15 +122,16 @@ case "${1:-}" in
   pcb-images)
     # The top with the plug edge up, the way its silk reads.
     run kicad-cli pcb render --side top --rotate 0,0,180 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-        --floor --background opaque -o images/pcb-top.png "$PCB"
+        --background transparent -o images/pcb-top.png "$PCB"
     run kicad-cli pcb render --side bottom -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-        --floor --background opaque -o images/pcb-bottom.png "$PCB"
+        --background transparent -o images/pcb-bottom.png "$PCB"
     run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 -D "$DESCRIBE" \
-        --quality high --floor --background opaque -o images/pcb-iso.png "$PCB"
+        --quality high --background transparent -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows
     # the plugs under the board and the parts on top.
     run kicad-cli pcb render --rotate -90,0,0 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-        --floor --background opaque -o images/pcb-side.png "$PCB"
+        --background transparent -o images/pcb-side.png "$PCB"
+    uv run --no-project --with pillow python -I scripts/crop_render.py images/pcb-top.png images/pcb-bottom.png images/pcb-iso.png images/pcb-side.png
     ;;
   assembly)
     # The board on a simplified Pi 4B and Arty A7: the models from the
@@ -140,17 +141,13 @@ case "${1:-}" in
     A=tmp/assembly/rpi-pmod-adapter.kicad_pcb
     # No floor: KiCad lays it at the board's underside, and the Pi and
     # the Arty are below that.
-    run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.6 -w 1600 -h 1000 \
-        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-iso.png "$A"
-    run kicad-cli pcb render --side top --zoom 0.38 -w 1600 -h 1000 --quality high \
-        --background opaque -D "$DESCRIBE" -o images/assembly-top.png "$A"
-    # Along the header from the pin-1 end: the Pi, the adapter and the
-    # Arty stacked, plugs into hosts.
-    run kicad-cli pcb render --rotate -90,0,-90 --zoom 0.75 -w 1600 -h 600 --quality high \
-        --background opaque -D "$DESCRIBE" -o images/assembly-end.png "$A"
-    # From over the Arty, looking back at the plugs going into its hosts.
-    run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
-        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-plugs.png "$A"
+    # From above, turned half a turn so the adapter's silk reads, as in
+    # the Tiny Tapeout render.  The pivot is moved off the adapter's
+    # middle so the three boards are in the frame.
+    run kicad-cli pcb render --rotate 0,0,180 --zoom 0.33 --pivot -1.3,-2.0,0 \
+        -w 2000 -h 2000 --quality high --background transparent -D "$DESCRIBE" \
+        -o images/assembly-top.png "$A"
+    uv run --no-project --with pillow python -I scripts/crop_render.py images/assembly-top.png
     ;;
   assembly-tt)
     # The board on a simplified Pi 4B with its plugs in the Tiny Tapeout
@@ -170,17 +167,18 @@ case "${1:-}" in
     # middle so the three boards are in the frame.
     # From over the Pi, the demoboard's silk the right way up.
     run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.42 --pivot 0,1.2,0 \
-        -w 2000 -h 1400 --quality high --background opaque -D "$DESCRIBE" \
+        -w 2000 -h 1400 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-iso.png "$A"
     # From above, turned half a turn so the demoboard's silk reads.
     run kicad-cli pcb render --rotate 0,0,180 --zoom 0.36 --pivot 0,-2.4,0 \
-        -w 2000 -h 2000 --quality high --background opaque -D "$DESCRIBE" \
+        -w 2000 -h 2000 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-top.png "$A"
     # From over the demoboard, the adapter's silk the right way up: the
     # plugs in the demoboard's hosts.
     run kicad-cli pcb render --rotate -50,0,-25 --perspective --zoom 0.75 --pivot 0,-1.5,0 \
-        -w 2000 -h 1320 --quality high --background opaque -D "$DESCRIBE" \
+        -w 2000 -h 1320 --quality high --background transparent -D "$DESCRIBE" \
         -o images/assembly-tt-plugs.png "$A"
+    uv run --no-project --with pillow python -I scripts/crop_render.py images/assembly-tt-iso.png images/assembly-tt-top.png images/assembly-tt-plugs.png
     ;;
   py)
     shift

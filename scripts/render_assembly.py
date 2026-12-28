@@ -40,7 +40,7 @@ def main() -> int:
     fp.SetAttributes(pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_BOARD_ONLY)
     fp.SetPosition(at(0, 0))
     for name in MODELS:
-        path = args.models / f"{name}.step"
+        path = args.models / f"{name}.wrl"
         if not path.exists():
             raise SystemExit(f"{path} is missing: run scripts/make_models.py first")
         model = pcbnew.FP_3DMODEL()

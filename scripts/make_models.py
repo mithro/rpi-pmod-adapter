@@ -22,7 +22,9 @@ makers' drawings:
   Pi's; the plug bodies stop 0.25 short of the host faces.
 
 Run: uv run --no-project --with cadquery python -I scripts/make_models.py
-Writes tmp/models/rpi4b.step and tmp/models/arty-a7.step.
+Writes tmp/models/rpi4b and tmp/models/arty-a7, each as .step and as
+.wrl.  The renders use the VRML: it carries a material for each part,
+so the metal shells of the connectors shine, which a STEP colour cannot say.
 """
 
 from __future__ import annotations
@@ -36,12 +38,19 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tmp/models"
 
 PCB_GREEN = cq.Color(0.05, 0.35, 0.15)
-ARTY_GREEN = cq.Color(0.10, 0.30, 0.20)
+#: The Arty A7's solder mask is white, its silk black; its sockets,
+#: switches, power jack and chips are black, the Ethernet jack bare metal.
+ARTY_WHITE = cq.Color(0.93, 0.93, 0.91)
 BLACK = cq.Color(0.08, 0.08, 0.08)
-SILVER = cq.Color(0.75, 0.75, 0.78)
+SILVER = cq.Color(0.62, 0.62, 0.64)
 GOLD = cq.Color(0.85, 0.70, 0.25)
 GREY = cq.Color(0.30, 0.30, 0.32)
 RUBBER = cq.Color(0.15, 0.15, 0.15)
+#: How each colour's surface takes the light in the VRML: (specular,
+#: shininess), both 0 to 1.  The connectors' metal shells and the pins
+#: are polished; everything else is the dull DULL.
+DULL = (0.10, 0.10)
+SHINE = {SILVER.toTuple()[:3]: (0.95, 0.95), GOLD.toTuple()[:3]: (0.90, 0.85)}
 
 #: The adapter's underside above the Pi's top face: header body 2.54 and
 #: the socket's 8.5.  Its top face is the frame's z = 0.
@@ -105,7 +114,7 @@ def pi4b() -> cq.Assembly:
 
 def arty_a7() -> cq.Assembly:
     a = cq.Assembly(name="arty-a7")
-    a.add(box(0, 0, 109, 87, -ARTY_THICK, 0), name="pcb", color=ARTY_GREEN)
+    a.add(box(0, 0, 109, 87, -ARTY_THICK, 0), name="pcb", color=ARTY_WHITE)
     w, y0, y1, legs, tall = HOST_BODY
     for name, cx in zip("ABCD", HOST_CENTRES):
         a.add(box(cx - w / 2, y0, cx + w / 2, y1, legs, legs + tall), name=f"pmod-J{name}", color=BLACK)
@@ -115,13 +124,19 @@ def arty_a7() -> cq.Assembly:
                   name=f"pmod-J{name}-row{row}", color=GREY)
     a.add(box(-0.24, 34.56, 26.057, 53.4, 0, 13.5), name="ethernet", color=SILVER)
     a.add(box(-0.65, 61.32, 4.56, 68.76, 0, 3.0), name="usb", color=SILVER)
-    a.add(box(42.0, 32.0, 65.0, 55.0, 0, 2.5), name="fpga", color=GREY)
-    a.add(box(40.0, 2.0, 100.0, 4.54, 0, 8.5), name="shield-header-bottom", color=BLACK)
-    a.add(box(103.0, 12.0, 105.54, 70.0, 0, 8.5), name="shield-header-right", color=BLACK)
+    a.add(box(42.0, 32.0, 65.0, 55.0, 0, 2.5), name="fpga", color=BLACK)
+    a.add(box(-1.0, 14.0, 13.0, 23.0, 0, 11.0), name="power-jack", color=BLACK)
+    # The shield sockets, double rows on the Arduino's 1.9 inch spacing
+    # across the right half of the board: the digital line below the
+    # Pmod hosts, the power and analogue line above the buttons.  Placed
+    # from a photograph, not a drawing.
+    a.add(box(57.0, 61.6, 105.3, 66.68, 0, 8.5), name="shield-digital", color=BLACK)
+    a.add(box(66.0, 13.34, 86.3, 18.42, 0, 8.5), name="shield-power", color=BLACK)
+    a.add(box(90.0, 13.34, 105.3, 18.42, 0, 8.5), name="shield-analog", color=BLACK)
     for i in range(4):
-        a.add(box(8.16 + 7.0 * i, 3.195, 9.76 + 7.0 * i, 4.803, 0, 1.0), name=f"rgb-led{i}", color=GREY)
-        a.add(box(8.16 + 7.0 * i, 9.545, 9.76 + 7.0 * i, 10.46, 0, 0.6), name=f"led{i}", color=GREY)
-        a.add(box(60.0 + 9.0 * i, 8.0, 66.0 + 9.0 * i, 14.0, 0, 3.5), name=f"button{i}", color=BLACK)
+        a.add(box(8.16 + 7.0 * i, 3.195, 9.76 + 7.0 * i, 4.803, 0, 1.0), name=f"rgb-led{i}", color=SILVER)
+        a.add(box(8.16 + 7.0 * i, 9.545, 9.76 + 7.0 * i, 10.46, 0, 0.6), name=f"led{i}", color=SILVER)
+        a.add(box(66.0 + 9.0 * i, 3.0, 72.0 + 9.0 * i, 9.0, 0, 3.5), name=f"button{i}", color=BLACK)
         a.add(box(35.0 + 5.0 * i, 8.0, 38.0 + 5.0 * i, 16.0, 0, 4.5), name=f"switch{i}", color=BLACK)
     for i, (x, y) in enumerate(ARTY_FEET):
         a.add(cq.Workplane("XY").circle(ARTY_FEET_DIA / 2).extrude(ARTY_FEET_TALL)
@@ -138,6 +153,25 @@ def placed(a: cq.Assembly, rotate_z: float, shift: tuple[float, float, float]) -
     return out
 
 
+def write_vrml(a: cq.Assembly, path: Path) -> None:
+    """The assembly as VRML 2: each part a triangle mesh with a material
+    of its colour and its SHINE.  KiCad reads a VRML model in tenths of
+    an inch, so the millimetres are divided by 2.54."""
+    out = ["#VRML V2.0 utf8"]
+    for child in a.children:
+        r, g, b = child.color.toTuple()[:3]
+        specular, shininess = SHINE.get((r, g, b), DULL)
+        vertices, triangles = child.obj.val().tessellate(0.05)
+        points = ", ".join(f"{v.x / 2.54:.4f} {v.y / 2.54:.4f} {v.z / 2.54:.4f}" for v in vertices)
+        index = ", ".join(f"{i}, {j}, {k}, -1" for i, j, k in triangles)
+        out.append(
+            f"Shape {{ appearance Appearance {{ material Material {{ diffuseColor {r:.3f} {g:.3f} {b:.3f} "
+            f"specularColor {specular:.2f} {specular:.2f} {specular:.2f} shininess {shininess:.2f} "
+            f"ambientIntensity 0.3 }} }} geometry IndexedFaceSet {{ solid FALSE creaseAngle 0.5 "
+            f"coord Coordinate {{ point [ {points} ] }} coordIndex [ {index} ] }} }}")
+    path.write_text("\n".join(out) + "\n")
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     pi = placed(pi4b(), 180, (PI_ROT_ORIGIN[0], PI_ROT_ORIGIN[1], PI_TOP_Z))
@@ -146,6 +180,8 @@ def main() -> int:
         path = OUT / f"{name}.step"
         a.export(str(path))
         print(f"wrote {path.relative_to(ROOT)}")
+        write_vrml(a, path.with_suffix(".wrl"))
+        print(f"wrote {path.with_suffix('.wrl').relative_to(ROOT)}")
     return 0
 
 

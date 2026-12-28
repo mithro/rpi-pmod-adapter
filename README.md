@@ -19,30 +19,6 @@ the Pmod ports of a Tiny Tapeout demoboard or a Digilent Arty A7.
 
 ![The board on a Pi 4B, its plugs in a Tiny Tapeout demoboard](images/assembly-tt-iso.png)
 
-### Fitting it
-
-1. Push the 2x20 socket under the board onto the Pi's 40-pin header, pin
-   1 on pin 1; the two mounting holes land on the Pi's holes beside the
-   header.
-2. Push the three plugs into three neighbouring Pmod ports of the board
-   beside the Pi.
-
-| Fact                     | Value       |
-|--------------------------|-------------|
-| Plug pitch               | 22.86 mm    |
-| Board underside above Pi | about 11 mm |
-| Mounting screws          | M2.5        |
-
-- The front silk reads with the plug edge up, as a Tiny Tapeout
-  demoboard's does with the plugs in its ports.
-- Pin 1 of each plug is the square pad in the row nearest the plug
-  edge; VCC (pins 6 and 12) is at the other end, and the white bar
-  marks the two GND pins (5 and 11).
-- At a plug pad, a label such as `G16` means Pi GPIO 16.
-- The version on the front says which commit the board was made from.
-
-### On a host board
-
 | Tiny Tapeout demoboard | Digilent Arty A7 |
 |------------------------|------------------|
 | ![The board on a Pi 4B and a Tiny Tapeout demoboard, from above](images/assembly-tt-top.png) | ![The board on a Pi 4B and an Arty A7, from above](images/assembly-top.png) |
@@ -75,28 +51,10 @@ Docker (the `kicad/kicad:10.0-full` image) and `uv`.
 scripts/kicad10.sh gerbers
 ```
 
-That writes the files below into `tmp/gerbers/` (a folder of generated
-files, not kept in the repository); zip them all and upload the zip to
-JLCPCB or NextPCB as the order.
-
-| File                                | Holds             |
-|-------------------------------------|-------------------|
-| `rpi-pmod-adapter-F_Cu.gtl`         | front copper      |
-| `rpi-pmod-adapter-B_Cu.gbl`         | back copper       |
-| `rpi-pmod-adapter-F_Mask.gts`       | front solder mask |
-| `rpi-pmod-adapter-B_Mask.gbs`       | back solder mask  |
-| `rpi-pmod-adapter-F_Silkscreen.gto` | front silk        |
-| `rpi-pmod-adapter-B_Silkscreen.gbo` | back silk         |
-| `rpi-pmod-adapter-F_Paste.gtp`      | front paste       |
-| `rpi-pmod-adapter-B_Paste.gbp`      | back paste        |
-| `rpi-pmod-adapter-Edge_Cuts.gm1`    | outline           |
-| `rpi-pmod-adapter-PTH.drl`          | plated holes      |
-| `rpi-pmod-adapter-NPTH.drl`         | unplated holes    |
-| `rpi-pmod-adapter-PTH-drl_map.gbr`  | plated hole map   |
-| `rpi-pmod-adapter-NPTH-drl_map.gbr` | unplated hole map |
-| `rpi-pmod-adapter-job.gbrjob`       | Gerber job file   |
-| `bom.csv`                           | parts list        |
-| `positions.csv`                     | part placement    |
+That writes the Gerbers, the drill files, `bom.csv` and `positions.csv`
+into `tmp/gerbers/` (a folder of generated files, not kept in the
+repository); zip them all and upload the zip to JLCPCB or NextPCB as the
+order.
 
 - The script puts the commit's `git describe` on the front silk, so each
   board says which commit it was made from.

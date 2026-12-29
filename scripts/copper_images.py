@@ -12,8 +12,8 @@ All three have the plug edge up, as the renders do.
   edge is up, the way the front silk reads.
 * copper-bottom: the back copper and silk, mirrored by kicad-cli and
   turned: the board as seen from the back.
-* copper-both: both layers seen from the top, the front over the back,
-  turned like copper-top, with a ring round each of the socket's power
+* copper-both: both layers seen from the back (mirrored by kicad-cli),
+  the back over the front, turned like copper-bottom, with a ring round each of the socket's power
   pins: RINGS gives the colours.
 """
 from __future__ import annotations
@@ -52,6 +52,7 @@ def finish(name: str, turned: bool, rings: bool) -> None:
         for _, pins, colour in RINGS:
             for pin in pins:
                 x = PIN1[0] - PITCH * ((pin - 1) // 2) - ox
+                x = w - x       # the plot is mirrored
                 y = BOARD[1] - ROWS[(pin - 1) % 2] - oy
                 extra += (f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{RING_R}" fill="none" '
                           f'stroke="{colour}" stroke-width="{RING_W}"/>\n')

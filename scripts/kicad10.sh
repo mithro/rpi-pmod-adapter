@@ -138,7 +138,9 @@ case "${1:-}" in
     P="--mode-single --exclude-drawing-sheet --page-size-mode 2"
     run kicad-cli pcb export svg $P -D "$DESCRIBE" -l F.Cu,F.SilkS,Edge.Cuts -o images/copper-top.svg "$PCB"
     run kicad-cli pcb export svg $P -D "$DESCRIBE" --mirror -l B.Cu,B.SilkS,Edge.Cuts -o images/copper-bottom.svg "$PCB"
-    run kicad-cli pcb export svg $P -l B.Cu,F.Cu,Edge.Cuts -o images/copper-both.svg "$PCB"
+    # Both from the back, as the render of the underside is: the back
+    # copper over the front.
+    run kicad-cli pcb export svg $P --mirror -l F.Cu,B.Cu,Edge.Cuts -o images/copper-both.svg "$PCB"
     uv run --no-project python -I scripts/copper_images.py
     ;;
   pcb-images)

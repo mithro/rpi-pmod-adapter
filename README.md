@@ -50,7 +50,7 @@ Pmod pin and header pin, and the Pi pins that play each Pmod device.
     <td colspan="2" align="center"><img src="images/copper-both.svg" width="100%" alt="Both copper layers"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center">Both copper layers from the top: front red, back blue; rings on the Pi header's GND (green), 3V3 (orange) and 5V (purple) pins</td>
+    <td colspan="2" align="center">Both copper layers from below, as in the render: back blue over front red; rings on the Pi header's GND (green), 3V3 (orange) and 5V (purple) pins</td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="images/copper-top.svg" width="100%" alt="Front copper and silk"></td>

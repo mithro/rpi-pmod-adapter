@@ -41,7 +41,7 @@ DEMO_SRC = ROOT / "tmp/tt-demo-pcb/tinytapeout-demo.kicad_pcb"
 WORK = ROOT / "tmp/assembly-tt"
 DEMO_COPY = WORK / "demo/tinytapeout-demo.kicad_pcb"
 DEMO_VRML = WORK / "tt-demo.wrl"
-PI_MODEL = ROOT / "tmp/models/rpi4b.step"
+PI_MODEL = ROOT / "tmp/models/rpi4b.wrl"
 
 #: The plug bodies' faces in the tab frame, as scripts/make_models.py has
 #: them, and the gap left to the host faces.

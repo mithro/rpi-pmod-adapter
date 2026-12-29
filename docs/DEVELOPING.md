@@ -30,8 +30,9 @@ Everything runs through `scripts/kicad10.sh`, which runs KiCad 10's
 | `scripts/kicad10.sh pcb`        | Writes `rpi-pmod-adapter.kicad_pcb` from the netlist and `routes.json` (`make_pcb.py`)                                    |
 | `scripts/kicad10.sh route`      | Solves `routes.json` with CP-SAT (`route_pcb.py`), then runs `pcb`                                                        |
 | `scripts/kicad10.sh pcb-check`  | DRC with schematic parity, then the board against its spec (`check_pcb.py`)                                               |
+| `scripts/kicad10.sh copper-images` | `images/copper-*.svg`, plots of the copper: front, back and both (`copper_images.py`)                                  |
 | `scripts/kicad10.sh pcb-images` | `images/pcb-*.png`                                                                                                        |
-| `scripts/kicad10.sh assembly`   | `images/assembly-*.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                       |
+| `scripts/kicad10.sh assembly`   | `images/assembly-top.png`, on a simplified Pi 4B and Arty A7 (`make_models.py`, `render_assembly.py`)                      |
 | `scripts/kicad10.sh assembly-tt` | `images/assembly-tt-*.png`, on a simplified Pi 4B with the plugs in the real Tiny Tapeout demoboard (`fetch_tt_demo.py`, `make_models.py`, `render_assembly_tt.py`) |
 | `scripts/kicad10.sh crossings`  | Writes `docs/crossings.md` and its diagrams (`crossings.py`); `--solve` minimises each case afresh                         |
 | `scripts/kicad10.sh gerbers`     | Gerbers, drill files, `bom.csv` and `positions.csv` into `tmp/gerbers/`                                                    |
@@ -126,10 +127,51 @@ The labels are laid out by `scripts/labels.py`.
   pin labelled `3V3`, nearest the plug edge, is the Pi's.
 - JP4 is between the `OUTPUT` and `BIDIR` titles.  The four jumpers are
   on the back and marked do-not-populate (`dnp` in the schematic, which
-  the footprint and `bom.csv` follow); their references and pin names
+  the footprint follows, and which keeps them out of `bom.csv` and
+  `positions.csv`); their references and pin names
   are on the front.
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
   board's title to its right.
+
+## Power and the ID EEPROM
+
+| Net | Pi pins                      | State     |
+|-----|------------------------------|-----------|
+| 3V3 | 1, 17                        | connected |
+| 5V  | 2, 4                         | open      |
+| GND | 6, 9, 14, 20, 25, 30, 34, 39 | connected |
+
+- The Pi's 3V3 feeds only the ID EEPROM and its pull-ups.  The plugs'
+  VCC pins are not joined to the Pi unless a jumper is fitted.
+
+| EEPROM fact   | Value         |
+|---------------|---------------|
+| Part          | CAT24C32      |
+| Size          | 32 kbit       |
+| Bus           | I2C           |
+| Address       | 0x50          |
+| ID_SD         | GPIO0, pin 27 |
+| ID_SC         | GPIO1, pin 28 |
+| Write protect | on, JP4 open  |
+
+- What to write into the EEPROM is not part of this repository.
+
+## The jumpers
+
+Four 2-pin positions, not populated: the board comes with their holes
+empty, and a 1x2 header can be soldered under the board where one is
+wanted.
+
+| Ref | For    | Shunt fitted | Open or unpopulated |
+|-----|--------|--------------|---------------------|
+| JP1 | J2 VCC | Pi 3V3       | unconnected         |
+| JP2 | J3 VCC | Pi 3V3       | unconnected         |
+| JP3 | J4 VCC | Pi 3V3       | unconnected         |
+| JP4 | EEPROM | writable     | write-protected     |
+
+- JP1 to JP3 are only for a host that does not power its own Pmod VCC
+  pins; with one that does, a shunt would tie the host's 3V3 to the
+  Pi's.
 
 ## The footprints
 
@@ -157,7 +199,19 @@ The labels are laid out by `scripts/labels.py`.
 
 `scripts/make_models.py` models a simplified Pi 4B and Arty A7 round the
 board, and `scripts/render_assembly.py` attaches them for the
-`images/assembly-*.png` renders.
+`images/assembly-top.png` render.
+
+- The models are written as VRML with a material for each part, so
+  the connectors' metal shells shine.  The Arty is white with black
+  sockets, as the real board is; its parts are placed from a photograph,
+  not a drawing.
+- Every render is made at twice its size on a transparent background
+  and finished by `scripts/crop_render.py`: cut to what it shows, laid
+  on one flat colour and made half the size, which smooths its edges.
+- One light casts the shadows; the others only fill.
+- The two views from above, on the Arty and on the demoboard, share a
+  zoom, a pivot and a crop box, so the adapter and the Pi are the same
+  size in both.
 
 - The socket stands on the Pi's header, so the adapter's underside is
   about 11 mm above the Pi: the socket's 8.5 mm and the header's 2.54 mm.

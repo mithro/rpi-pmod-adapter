@@ -20,6 +20,8 @@
 #                                     then run pcb again
 #   scripts/kicad10.sh pcb-check      DRC with schematic parity, then
 #                                     scripts/check_pcb.py; reports into tmp/
+#   scripts/kicad10.sh copper-images  plots of the copper, front, back and both,
+#                                     into images/
 #   scripts/kicad10.sh pcb-images     3D renders top, bottom, iso and side-on,
 #                                     into images/
 #   scripts/kicad10.sh assembly       3D renders of the board on a simplified
@@ -48,6 +50,18 @@ PCB=rpi-pmod-adapter.kicad_pcb
 #: export of the board resolves it from git on the host (scripts/
 #: describe.py: git describe, -dirty if anything but images/ is modified).
 DESCRIBE="GIT_DESCRIBE=$(uv run --no-project python -I scripts/describe.py)"
+# Every 3D render: ray traced, on a transparent background for
+# scripts/crop_render.py to cut, at twice the size it is kept at.  One
+# light casts the shadows, from one side; the lights round the board
+# stand nearly overhead and only fill, so nothing has a shadow on every
+# side, and the camera has no light of its own to glare off the mask.
+RENDER="--quality high --background transparent --light-top 0.6 --light-side 0.12 --light-side-elevation 75 --light-camera 0"
+# The two views of the board between a Pi and a host, from above, turned
+# half a turn so the silk reads: one zoom, one pivot and one box cut out
+# of the frame, so the adapter and the Pi are the same size and in the
+# same place in both.  The box holds both hosts with a margin.
+TOP_VIEW="--rotate 0,0,180 --zoom 0.30 --pivot -0.7,-2.2,0 -w 4000 -h 4000"
+TOP_BOX="1093,356,3129,3588"
 #: The image ships KiCad's libraries but no user configuration, so
 #: kicad-cli would report every library as missing.  The container's home
 #: is tmp/kicad-home, seeded with the default global library tables.
@@ -119,18 +133,33 @@ case "${1:-}" in
     run python3 scripts/make_pcb.py --out tmp/regen.kicad_pcb
     uv run --no-project python -I scripts/check_pcb.py
     ;;
+  copper-images)
+    # The copper as plots: the front, the back and both together.
+    P="--mode-single --exclude-drawing-sheet --page-size-mode 2"
+    run kicad-cli pcb export svg $P -D "$DESCRIBE" -l F.Cu,F.SilkS,Edge.Cuts -o images/copper-top.svg "$PCB"
+    run kicad-cli pcb export svg $P -D "$DESCRIBE" --mirror -l B.Cu,B.SilkS,Edge.Cuts -o images/copper-bottom.svg "$PCB"
+    # Both from the back, as the render of the underside is: the back
+    # copper over the front.
+    run kicad-cli pcb export svg $P --mirror -l F.Cu,B.Cu,Edge.Cuts -o images/copper-both.svg "$PCB"
+    uv run --no-project python -I scripts/copper_images.py
+    ;;
   pcb-images)
     # The top with the plug edge up, the way its silk reads.
-    run kicad-cli pcb render --side top --rotate 0,0,180 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-        --floor --background opaque -o images/pcb-top.png "$PCB"
-    run kicad-cli pcb render --side bottom -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-        --floor --background opaque -o images/pcb-bottom.png "$PCB"
-    run kicad-cli pcb render --rotate -35,0,30 --perspective -w 1600 -h 900 -D "$DESCRIBE" \
-        --quality high --floor --background opaque -o images/pcb-iso.png "$PCB"
+    # Flat on, KiCad's own lights: with nothing standing over the board
+    # they cast no shadow, and they leave no bright patch on the mask.
+    FLAT="--zoom 1.45 -w 3200 -h 2000 --quality high --background transparent"
+    run kicad-cli pcb render --side top --rotate 0,0,180 -D "$DESCRIBE" \
+        $FLAT -o images/pcb-top.png "$PCB"
+    # The bottom the same way up, so it sits over the copper plots.
+    run kicad-cli pcb render --side bottom --rotate 0,0,180 -D "$DESCRIBE" \
+        $FLAT -o images/pcb-bottom.png "$PCB"
+    run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.7 -w 3200 -h 1800 -D "$DESCRIBE" \
+        $RENDER -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows
     # the plugs under the board and the parts on top.
-    run kicad-cli pcb render --rotate -90,0,0 -w 1600 -h 900 --quality high -D "$DESCRIBE" \
-        --floor --background opaque -o images/pcb-side.png "$PCB"
+    run kicad-cli pcb render --rotate -90,0,0 --zoom 0.8 -w 3200 -h 1800 -D "$DESCRIBE" \
+        $RENDER -o images/pcb-side.png "$PCB"
+    uv run --no-project --with pillow python -I scripts/crop_render.py images/pcb-top.png images/pcb-bottom.png images/pcb-iso.png images/pcb-side.png
     ;;
   assembly)
     # The board on a simplified Pi 4B and Arty A7: the models from the
@@ -140,17 +169,13 @@ case "${1:-}" in
     A=tmp/assembly/rpi-pmod-adapter.kicad_pcb
     # No floor: KiCad lays it at the board's underside, and the Pi and
     # the Arty are below that.
-    run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.6 -w 1600 -h 1000 \
-        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-iso.png "$A"
-    run kicad-cli pcb render --side top --zoom 0.38 -w 1600 -h 1000 --quality high \
-        --background opaque -D "$DESCRIBE" -o images/assembly-top.png "$A"
-    # Along the header from the pin-1 end: the Pi, the adapter and the
-    # Arty stacked, plugs into hosts.
-    run kicad-cli pcb render --rotate -90,0,-90 --zoom 0.75 -w 1600 -h 600 --quality high \
-        --background opaque -D "$DESCRIBE" -o images/assembly-end.png "$A"
-    # From over the Arty, looking back at the plugs going into its hosts.
-    run kicad-cli pcb render --rotate -50,0,180 --perspective --zoom 0.8 -w 1600 -h 900 \
-        --quality high --background opaque -D "$DESCRIBE" -o images/assembly-plugs.png "$A"
+    # From above, turned half a turn so the adapter's silk reads, as in
+    # the Tiny Tapeout render.  The pivot is moved off the adapter's
+    # middle so the three boards are in the frame.
+    run kicad-cli pcb render $TOP_VIEW \
+        $RENDER -D "$DESCRIBE" \
+        -o images/assembly-top.png "$A"
+    uv run --no-project --with pillow python -I scripts/crop_render.py --box "$TOP_BOX" images/assembly-top.png
     ;;
   assembly-tt)
     # The board on a simplified Pi 4B with its plugs in the Tiny Tapeout
@@ -169,18 +194,20 @@ case "${1:-}" in
     # No floor, as for the Arty.  The pivot is moved off the adapter's
     # middle so the three boards are in the frame.
     # From over the Pi, the demoboard's silk the right way up.
-    run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.42 --pivot 0,1.2,0 \
-        -w 2000 -h 1400 --quality high --background opaque -D "$DESCRIBE" \
+    run kicad-cli pcb render --rotate -40,0,160 --perspective --zoom 0.36 --pivot 0,1.2,0 \
+        -w 4000 -h 2800 $RENDER -D "$DESCRIBE" \
         -o images/assembly-tt-iso.png "$A"
     # From above, turned half a turn so the demoboard's silk reads.
-    run kicad-cli pcb render --rotate 0,0,180 --zoom 0.36 --pivot 0,-2.4,0 \
-        -w 2000 -h 2000 --quality high --background opaque -D "$DESCRIBE" \
+    run kicad-cli pcb render $TOP_VIEW \
+        $RENDER -D "$DESCRIBE" \
         -o images/assembly-tt-top.png "$A"
     # From over the demoboard, the adapter's silk the right way up: the
     # plugs in the demoboard's hosts.
     run kicad-cli pcb render --rotate -50,0,-25 --perspective --zoom 0.75 --pivot 0,-1.5,0 \
-        -w 2000 -h 1320 --quality high --background opaque -D "$DESCRIBE" \
+        -w 4000 -h 2640 $RENDER -D "$DESCRIBE" \
         -o images/assembly-tt-plugs.png "$A"
+    uv run --no-project --with pillow python -I scripts/crop_render.py images/assembly-tt-iso.png \
+        --box "$TOP_BOX" images/assembly-tt-top.png --fill images/assembly-tt-plugs.png
     ;;
   py)
     shift

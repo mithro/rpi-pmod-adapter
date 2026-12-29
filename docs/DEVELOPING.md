@@ -127,7 +127,8 @@ The labels are laid out by `scripts/labels.py`.
   pin labelled `3V3`, nearest the plug edge, is the Pi's.
 - JP4 is between the `OUTPUT` and `BIDIR` titles.  The four jumpers are
   on the back and marked do-not-populate (`dnp` in the schematic, which
-  the footprint and `bom.csv` follow); their references and pin names
+  the footprint follows, and which keeps them out of `bom.csv` and
+  `positions.csv`); their references and pin names
   are on the front.
 - On the back, the `ID EEPROM` label marks the EEPROM cluster, with the
   board's title to its right.

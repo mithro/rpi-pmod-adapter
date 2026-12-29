@@ -143,10 +143,14 @@ case "${1:-}" in
     ;;
   pcb-images)
     # The top with the plug edge up, the way its silk reads.
-    run kicad-cli pcb render --side top --rotate 0,0,180 -w 3200 -h 1800 -D "$DESCRIBE" \
-        $RENDER -o images/pcb-top.png "$PCB"
-    run kicad-cli pcb render --side bottom -w 3200 -h 1800 -D "$DESCRIBE" \
-        $RENDER -o images/pcb-bottom.png "$PCB"
+    # Flat on, KiCad's own lights: with nothing standing over the board
+    # they cast no shadow, and they leave no bright patch on the mask.
+    FLAT="--zoom 1.45 -w 3200 -h 2000 --quality high --background transparent"
+    run kicad-cli pcb render --side top --rotate 0,0,180 -D "$DESCRIBE" \
+        $FLAT -o images/pcb-top.png "$PCB"
+    # The bottom the same way up, so it sits over the copper plots.
+    run kicad-cli pcb render --side bottom --rotate 0,0,180 -D "$DESCRIBE" \
+        $FLAT -o images/pcb-bottom.png "$PCB"
     run kicad-cli pcb render --rotate -35,0,30 --perspective --zoom 0.7 -w 3200 -h 1800 -D "$DESCRIBE" \
         $RENDER -o images/pcb-iso.png "$PCB"
     # Side-on is looking along the header, plug edge nearest: it shows

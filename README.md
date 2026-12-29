@@ -39,17 +39,30 @@ Pmod pin and header pin, and the Pi pins that play each Pmod device.
 
 ## Getting boards made
 
-![The board from below](images/pcb-bottom.png)
+<table>
+  <tr>
+    <td colspan="2" align="center"><img src="images/pcb-bottom.png" width="100%" alt="The board from below"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">The underside, where every part is fitted</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="images/copper-both.svg" width="100%" alt="Both copper layers"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Both copper layers from the top: front red, back blue; rings on the Pi header's GND (green), 3V3 (orange) and 5V (purple) pins</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="images/copper-top.svg" width="100%" alt="Front copper and silk"></td>
+    <td width="50%" align="center"><img src="images/copper-bottom.svg" width="100%" alt="Back copper and silk"></td>
+  </tr>
+  <tr>
+    <td align="center">Top</td>
+    <td align="center">Bottom</td>
+  </tr>
+</table>
 
-Both copper layers seen from the top, the front in red over the back in
-blue.  The rings mark the Pi header's GND (green), 3V3 (orange) and 5V
-(purple) pins.
-
-![Both copper layers](images/copper-both.svg)
-
-| Top, plug edge up | Bottom |
-|-------------------|--------|
-| ![Front copper and silk](images/copper-top.svg) | ![Back copper and silk](images/copper-bottom.svg) |
+All four have the plug edge up.
 
 ### Gerbers
 
@@ -96,8 +109,7 @@ order.
   shape fits; the EEPROM is named by its type.
 - Every part is fitted on the bottom of the board; nothing is placed on
   the top.  `positions.csv` is in mm from the board's bottom-left corner
-  seen from the top, gives pin 1 of each through-hole part, and leaves
-  out the parts that are not populated.
+  seen from the top and gives pin 1 of each through-hole part.
 - Header pins 2 and 4 (5V, joined to nothing) are plated holes with a
   pad on the front only.  A board house's checker may flag the two
   holes as having no pad on the back: that is intended, and they must
@@ -121,8 +133,7 @@ order.
   for Amphenol's 10129382-912001BLF, one such part).
 - U1 is SOIC-8, 3.9 x 4.9 mm body, 1.27 mm pitch.
 - Nothing is fitted at JP1 to JP4, the four 2-pin positions on the
-  board: `bom.csv` lists them as do-not-populate and `positions.csv`
-  leaves them out.
+  board: they are in neither `bom.csv` nor `positions.csv`.
 - H1 and H2 are the two unplated M2.5 mounting holes; nothing is fitted.
 
 ## Credits and licence

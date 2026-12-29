@@ -12,8 +12,7 @@ fails if one is not: a footprint must be flipped onto the back, or be
 the plug's, which is drawn from the front with its body under the board.
 
 A part marked do-not-populate in the schematic (the jumpers: fit one
-by hand where it is wanted) is in bom.csv with "no (DNP)" under
-Populate, and not in positions.csv.
+by hand where it is wanted) is in neither file.
 
 positions.csv gives each part's place in mm from the board's
 bottom-left corner as seen from the top (x to the right, y up): pin 1
@@ -64,7 +63,7 @@ def main() -> None:
     # The outline's own corner, not its drawn line's outer edge.
     edge = [q for d in board.GetDrawings() if d.GetLayer() == pcbnew.Edge_Cuts for q in (d.GetStart(), d.GetEnd())]
     left, bottom = min(q.x for q in edge), max(q.y for q in edge)
-    parts, on_top = [], []
+    parts, on_top, dnp = [], [], []
     for fp in board.Footprints():
         if fp.GetAttributes() & pcbnew.FP_EXCLUDE_FROM_BOM:
             continue        # the mounting holes: nothing is fitted
@@ -76,30 +75,31 @@ def main() -> None:
         pos = fp.GetPosition()
         if not fp.GetAttributes() & pcbnew.FP_SMD:
             (pos,) = [pad.GetPosition() for pad in fp.Pads() if pad.GetNumber() == "1"]
+        if fp.IsDNP():
+            dnp.append(fp.GetReference())
+            continue        # not bought, not placed
         parts.append({"ref": fp.GetReference(), "name": name, "value": fp.GetValue() if name in VALUED else "",
-                      "fit": not fp.IsDNP(),
                       "x": pcbnew.ToMM(pos.x - left), "y": pcbnew.ToMM(bottom - pos.y),
                       "angle": fp.GetOrientationDegrees() % 360})
     if on_top:
         sys.exit(f"fitted on the top of the board: {', '.join(sorted(on_top, key=ref_key))}")
     parts.sort(key=lambda p: ref_key(p["ref"]))
     args.out.mkdir(parents=True, exist_ok=True)
-    groups: dict[tuple[str, str, bool], list[str]] = {}
+    groups: dict[tuple[str, str], list[str]] = {}
     for p in parts:
-        groups.setdefault((p["name"], p["value"], p["fit"]), []).append(p["ref"])
+        groups.setdefault((p["name"], p["value"]), []).append(p["ref"])
     with (args.out / "bom.csv").open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["Designator", "Quantity", "Description", "Value", "Package", "Populate"])
-        for (name, value, fit), refs in sorted(groups.items(), key=lambda g: ref_key(g[1][0])):
-            w.writerow([",".join(refs), len(refs), GENERIC[name][0], value, GENERIC[name][1], "yes" if fit else "no (DNP)"])
+        w.writerow(["Designator", "Quantity", "Description", "Value", "Package"])
+        for (name, value), refs in sorted(groups.items(), key=lambda g: ref_key(g[1][0])):
+            w.writerow([",".join(refs), len(refs), GENERIC[name][0], value, GENERIC[name][1]])
     with (args.out / "positions.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["Designator", "X (mm)", "Y (mm)", "Side", "Rotation"])
-        placed = [p for p in parts if p["fit"]]
-        for p in placed:
+        for p in parts:
             w.writerow([p["ref"], f"{p['x']:.3f}", f"{p['y']:.3f}", "bottom", f"{p['angle']:g}"])
-    print(f"wrote {args.out}/bom.csv ({len(groups)} lines) and positions.csv ({len(placed)} parts, all on the bottom; "
-          f"{len(parts) - len(placed)} not populated)")
+    print(f"wrote {args.out}/bom.csv ({len(groups)} lines) and positions.csv ({len(parts)} parts, all on the bottom); "
+          f"left out as not populated: {', '.join(sorted(dnp, key=ref_key)) or 'none'}")
 
 
 if __name__ == "__main__":
